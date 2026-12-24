@@ -1,0 +1,24 @@
+// mod.json: what the platform reads to build and list Whoop Gates.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { satisfies } from "semver";
+import { validateManifest } from "../../../host/core/src/mod/manifest.ts";
+import { ROOT } from "./support/unit.ts";
+
+test("the manifest is a valid mod with the ID and name the owner chose", () => {
+  const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
+  assert.deepEqual([m.id, m.name], ["whoopgates", "Whoop Gates"]);
+});
+
+test("every mod that Send over Wi-Fi tells the user to switch on is required", () => {
+  const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
+  assert.deepEqual(Object.keys(m.requires ?? {}).sort(), ["airdrop", "core.display", "core.menu", "network"]);
+});
+
+test("it can be installed with the versions of Network and AirDrop there are, and their next ones before 1.0.0", () => {
+  const { requires } = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
+  for (const [id, versions] of Object.entries({ network: ["0.3.0", "0.4.0", "0.5.0"], airdrop: ["0.2.1", "0.3.0"] }))
+    for (const v of versions) assert.ok(satisfies(v, requires![id]), `${id} ${v}, wanted ${requires![id]}`);
+});

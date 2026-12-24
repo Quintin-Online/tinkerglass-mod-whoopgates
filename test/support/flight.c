@@ -1,0 +1,709 @@
+// Host driver for the flight tests: one command per line on stdin, numbers separated by blanks, one answer
+// line per command. SPDX-License-Identifier: AGPL-3.0-or-later
+#define _GNU_SOURCE
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../camera/noise.h"
+#include "../camera/view.h"
+#include "fly/ar.h"
+#include "fly/flight.h"
+#include "fly/neon.h"
+#include "fly/cost.h"
+#include "fly/pace.h"
+#include "fly/pane.h"
+#include "fly/search.h"
+#include "fly/shape.h"
+#include "fly/switch.h"
+#include "fly/track.h"
+#include "lens/calibrate.h"
+#include "lens/fit.h"
+#include "lens/keep.h"
+#include "print/tag.h"
+#include "screens/drone.h"
+#include "see/find.h"
+#include "see/panel.h"
+#include "see/pose.h"
+#include "see/torn.h"
+#include "tgc.h"
+
+static double num[64];           /* the last numbers read */
+static char *words[4];
+
+/* the numbers of a command after its words */
+static int numbers(char *s) {
+    int n = 0;
+    memset(num, 0, sizeof num);
+    for (char *t; n < 64 && (t = strsep(&s, " "));) if (*t) num[n++] = atof(t);
+    return n;
+}
+static void say(const double *v, int n) { for (int i = 0; i < n; i++) printf("%s%.6f", i ? " " : "", v[i]); }
+
+static char *whole(const char *path) {
+    static char text[2][65536];
+    static int turn;
+    char *t = text[turn ^= 1];
+    FILE *f = fopen(path, "r");
+    size_t n = f ? fread(t, 1, sizeof text[0] - 1, f) : 0;
+    if (f) fclose(f);
+    t[n] = 0;
+    return t;
+}
+
+static wg_lens lens(const double *v) { return (wg_lens){ v[0], v[1], v[2], v[3], v[4], v[5] }; }
+
+/* a line through points with errors, for wg_fit: y = p0 + p1 x */
+static void line_errors(const double *p, double *e, const void *about) {
+    const double *xy = about;
+    for (int i = 0; i < 4; i++) e[i] = p[0] + p[1] * xy[2 * i] - xy[2 * i + 1];
+}
+
+/* the calibration page seen through a lens in a pose, with noise on its corners */
+static int page_marks(const wg_lens *l, const wg_pose *p, double noise, unsigned *seed, wg_mark *out) {
+    for (int i = 0; i < WG_PAGE_MARKS; i++) {
+        double at[4][2];
+        out[i].number = TG_CALIBRATION_FIRST + i;
+        wg_mark_corners((i % TG_CALIBRATION_COLUMNS - (TG_CALIBRATION_COLUMNS - 1) / 2.0) * TG_CALIBRATION_PITCH_MM,
+                        (i / TG_CALIBRATION_COLUMNS - (TG_CALIBRATION_ROWS - 1) / 2.0) * TG_CALIBRATION_PITCH_MM, TG_CALIBRATION_MARKER_MM, at);
+        for (int k = 0; k < 4; k++) {
+            double point[3];
+            wg_pose_point(p, (double[3]){ at[k][0], at[k][1], 0 }, point);
+            wg_lens_pixel(l, point, out[i].corner[k]);
+            for (int a = 0; a < 2; a++) out[i].corner[k][a] += noise * gauss(seed);
+        }
+    }
+    return WG_PAGE_MARKS;
+}
+
+/* The calibration page as the lens shows it, 2 x 2 rays a pixel. */
+static void page_picture(int w, int h, const double *with, const double *at, const char *path) {
+    wg_lens l = lens(with);
+    wg_pose p = wg_pose_of(at);
+    const double cell = TG_CALIBRATION_MARKER_MM / (double)WG_TAG_CELLS, half[2] = { 105, 148 };       /* A4 */
+    double across[3], down[3], away[3], x0 = w, x1 = 0, y0 = h, y1 = 0;
+    wg_turn(p.turn, (double[3]){ 1, 0, 0 }, across);
+    wg_turn(p.turn, (double[3]){ 0, 1, 0 }, down);
+    wg_turn(p.turn, (double[3]){ 0, 0, 1 }, away);
+    for (int i = 0; i < 40; i++) {              /* round the page's edge: only those pixels are worked out */
+        double t = i % 10 / 5.0 - 1, side[4][2] = { { t, -1 }, { t, 1 }, { -1, t }, { 1, t } }, point[3], px[2];
+        wg_pose_point(&p, (double[3]){ side[i / 10][0] * half[0], side[i / 10][1] * half[1], 0 }, point);
+        wg_lens_pixel(&l, point, px);
+        x0 = fmin(x0, px[0]); x1 = fmax(x1, px[0]);
+        y0 = fmin(y0, px[1]); y1 = fmax(y1, px[1]);
+    }
+    uint8_t *lum = malloc((size_t)w * (size_t)h);
+    memset(lum, 110, (size_t)w * (size_t)h);
+    for (int y = (int)fmax(y0 - 2, 0); y < h && y < y1 + 2; y++) for (int x = (int)fmax(x0 - 2, 0); x < w && x < x1 + 2; x++) {
+        double sum = 0;
+        for (int s = 0; s < 4; s++) {
+            double px[2] = { x - 0.25 + s % 2 * 0.5, y - 0.25 + s / 2 * 0.5 }, ray[3] = { 0, 0, -1 }, u = 0, v = 0, facing, far;
+            int on = wg_lens_ray(&l, px, ray) == 0;
+            facing = ray[0] * away[0] + ray[1] * away[1] + ray[2] * away[2];
+            far = (p.at[0] * away[0] + p.at[1] * away[1] + p.at[2] * away[2]) / facing;
+            for (int k = 0; k < 3; k++) { u += (far * ray[k] - p.at[k]) * across[k]; v += (far * ray[k] - p.at[k]) * down[k]; }
+            if (!on || !(far > 0) || fabs(u) > half[0] || fabs(v) > half[1]) { sum += 110; continue; }
+            double gx = u / TG_CALIBRATION_PITCH_MM + TG_CALIBRATION_COLUMNS / 2.0, gy = v / TG_CALIBRATION_PITCH_MM + TG_CALIBRATION_ROWS / 2.0;
+            int c = (int)floor(gx), r = (int)floor(gy), ink = 1;
+            if (c >= 0 && r >= 0 && c < TG_CALIBRATION_COLUMNS && r < TG_CALIBRATION_ROWS) {
+                int i = (int)floor((gx - c - 0.5) * TG_CALIBRATION_PITCH_MM / cell + WG_TAG_CELLS / 2.0), j = (int)floor((gy - r - 0.5) * TG_CALIBRATION_PITCH_MM / cell + WG_TAG_CELLS / 2.0);
+                if (i >= 0 && j >= 0 && i < WG_TAG_CELLS && j < WG_TAG_CELLS) ink = !wg_tag_black(TG_CALIBRATION_FIRST + r * TG_CALIBRATION_COLUMNS + c, j, i);
+            }
+            sum += ink ? 200 : 40;
+        }
+        lum[y * w + x] = (uint8_t)(sum / 4);
+    }
+    FILE *out = fopen(path, "w");
+    fwrite(lum, 1, (size_t)w * (size_t)h, out);
+    fclose(out);
+    free(lum);
+}
+
+/* The markers in a part of the picture in a file. */
+static int find_in(int w, int h, wg_box b, const char *file, wg_mark *out, int max) {
+    uint8_t *px = malloc((size_t)w * (size_t)h);
+    FILE *in = fopen(file, "r");
+    wg_finder *finder = wg_finder_open(1);
+    int n = 0;
+    if (px && in && finder && fread(px, (size_t)w, (size_t)h, in) == (size_t)h) n = wg_find(finder, px + b.y0 * w + b.x0, b.x1 - b.x0, b.y1 - b.y0, w, out, max);
+    if (finder) wg_finder_close(finder);
+    if (in) fclose(in);
+    free(px);
+    return n;
+}
+
+/* what the commands work on, from one to the next */
+static wg_flight flight;
+static wg_canvas canvas;
+static wg_cost cost;
+static wg_pane *pane;
+static wg_calibration cal;
+static wg_track track;
+static unsigned seed = 1;
+
+/* lens, point */
+static void on_pixel(void) {
+    wg_lens l = lens(num);
+    double px[2];
+    wg_lens_pixel(&l, num + 6, px);
+    say(px, 2);
+}
+
+/* lens, pixel */
+static void on_ray(void) {
+    wg_lens l = lens(num);
+    double r[3];
+    if (wg_lens_ray(&l, num + 6, r) < 0) printf("none");
+    else say(r, 3);
+}
+
+/* lens, from, to */
+static void on_scale(void) {
+    wg_lens l = lens(num), s;
+    if (wg_lens_scale(&l, num[6], num[7], num[8], num[9], &s) < 0) printf("none");
+    else say(&s.fx, 6);
+}
+
+/* 4 points */
+static void on_line(void) {
+    double p[2] = { 0, 0 }, spread[2] = { -1, -1 }, e = wg_fit(p, 2, 4, line_errors, num, spread);
+    if (e < 0) printf("none");
+    else { say(p, 2); printf(" "); say(&e, 1); printf(" "); say(spread, 2); }
+}
+
+/* lens, pose, half the square, noise: the two answers and their errors */
+static void on_pose(void) {
+    wg_lens l = lens(num);
+    wg_pose p = wg_pose_of(num + 6), found[2];
+    double at[4][2], px[4][2], e[2];
+    wg_mark_corners(0, 0, 2 * num[12], at);
+    for (int k = 0; k < 4; k++) {
+        double point[3];
+        wg_pose_point(&p, (double[3]){ at[k][0], at[k][1], 0 }, point);
+        wg_lens_pixel(&l, point, px[k]);
+        for (int a = 0; a < 2; a++) px[k][a] += num[13] * gauss(&seed);
+    }
+    if (wg_pose_find(&l, at, px, 4, found, e) < 0) printf("none");
+    else { say(found[0].turn, 6); printf(" "); say(found[1].turn, 6); printf(" "); say(e, 2); }
+}
+
+/* lens, half the square, the pixels its corners are seen at: as "pose" */
+static void on_corners(void) {
+    wg_lens l = lens(num);
+    wg_pose found[2];
+    double at[4][2], e[2];
+    wg_mark_corners(0, 0, 2 * num[6], at);
+    if (wg_pose_find(&l, at, (const double (*)[2])(num + 7), 4, found, e) < 0) printf("none");
+    else { say(found[0].turn, 6); printf(" "); say(found[1].turn, 6); printf(" "); say(e, 2); }
+}
+
+/* a gate's four places: its marker */
+static void on_number(void) {
+    static wg_course one = { .n = 1 };
+    for (int i = 0; i < WG_PICKS; i++) one.gate[0].pick[i] = (int)num[i];
+    printf("%d", wg_course_marker(&one, 0));
+}
+
+/* a gate's four places */
+static void on_shape(void) {
+    wg_shape s;
+    wg_shape_make(&(wg_gate){ { (int)num[0], (int)num[1], (int)num[2], (int)num[3] } }, &s);
+    printf("%d", s.closed);
+    for (int i = 0; i < s.n; i++) printf(" %.3f %.3f", s.at[i][0], s.at[i][1]);
+}
+
+static void on_forget(void) {
+    memset(&track, 0, sizeof track);
+}
+
+/* ms, two poses, two errors */
+static void on_see(void) {
+    wg_track_see(&track, (wg_pose[2]){ wg_pose_of(num + 1), wg_pose_of(num + 7) }, num + 13, (int64_t)num[0]);
+}
+
+/* ms */
+static void on_at(void) {
+    wg_pose p;
+    if (wg_track_at(&track, (int64_t)num[0], &p) < 0) printf("lost");
+    else say(p.turn, 6);
+}
+
+/* w, h, closed, rgb; beads; pixels to tell. Lit pixels: all, those without a tile,
+ * those left after a wipe; then the pixels */
+static void on_neon(void) {
+    int w = (int)num[0], h = (int)num[1], closed = (int)num[2], n = 0, lit = 0, untold = 0, left = 0;
+    uint32_t rgb = (uint32_t)num[3], *px = calloc((size_t)w * (size_t)h, 4);
+    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
+    wg_canvas c = { px, tiles, w, h };
+    wg_bead bead[20];
+    for (int all = numbers(words[1]); 3 * n + 2 < all; n++) bead[n] = (wg_bead){ num[3 * n], num[3 * n + 1], num[3 * n + 2] };
+    wg_neon_tube(&c, (wg_box){ 0, 0, w, h }, bead, n, closed, rgb);
+    for (int i = 0; i < w * h; i++) if (px[i]) { lit++; untold += !tiles[i / w / WG_TILE * WG_TILES(w) + i % w / WG_TILE]; }
+    uint32_t told[20];
+    int tell = numbers(words[2]) / 2;
+    for (int i = 0; i < tell; i++) told[i] = px[(int)num[2 * i + 1] * w + (int)num[2 * i]];
+    wg_canvas_wipe(&c);
+    for (int i = 0; i < w * h; i++) left += px[i] != 0;
+    for (int i = 0; i < WG_TILES(w) * WG_TILES(h); i++) left += tiles[i];
+    printf("%d %d %d", lit, untold, left);
+    for (int i = 0; i < tell; i++) printf(" %08x", told[i]);
+    free(px);
+    free(tiles);
+}
+
+/* a step's times, ms: what it usually takes after them */
+static void on_usual(void) {
+    cost = (wg_cost){ 0 };
+    for (int i = 0; num[i] > 0; i++) wg_cost_add(&cost, WG_DRAW, num[i]);
+    printf("%.3f", cost.usual[WG_DRAW]);
+}
+
+/* ms: this thread's own time for sleeping and for working so long */
+static void on_busy(void) {
+    double from = wg_cost_busy();
+    tgc_sleep_ms((int)num[0]);
+    double slept = wg_cost_busy() - from;
+    while (wg_cost_busy() - from - slept < num[0]) if (wg_cost_now() > from + 1e12) break;
+    printf("%.2f %.2f", slept, wg_cost_busy() - from - slept);
+}
+
+static void on_usual_told(void) {
+    wg_cost_tell(&cost, 0);
+    printf("%.3f", cost.usual[WG_DRAW]);
+}
+
+/* file */
+static void on_switch_on(void) {
+    printf("%d", wg_switch_on(words[0]));
+}
+
+/* file: the program that runs, and whether one was killed */
+static void on_switch(void) {
+    printf("%d %d", (int)wg_switch_running(words[0]), wg_switch_killed(words[0]));
+}
+
+/* n, then of n places whether for the marker before, and whether it was there: markers looked for and read */
+static void on_markers(void) {
+    wg_cost c = { 0 };
+    for (int i = 0; i < (int)num[0]; i++) wg_cost_marker(&c, (int)num[1 + 2 * i], (int)num[2 + 2 * i]);
+    printf("%d %d", c.wanted, c.read);
+}
+
+/* of each time following: ms, of those work, places, pixels: told in the log, then told again after one of 1 ms */
+static void on_follows(void) {
+    wg_cost c = { .since = tgc_mono_ms() - 1000 };
+    for (int i = 0; num[i] > 0; i += 4) wg_cost_follow(&c, num[i], num[i + 1], (int)num[i + 2], (int)num[i + 3]);
+    wg_cost_tell(&c, 0);
+    wg_cost_follow(&c, 1, 1, 1, 100);
+    wg_cost_tell(&c, 0);
+    printf("told");
+}
+
+/* of five searches the markers and whether the picture was overwritten: told in the log */
+static void on_searches(void) {
+    wg_cost c = { .since = tgc_mono_ms() - 1000 };
+    for (int i = 0; i < 5; i++) wg_cost_search(&c, 90, 120, 30, (int)num[2 * i], (int)num[2 * i + 1]);
+    wg_cost_tell(&c, 0);
+    printf("told");
+}
+
+/* phases of how often a picture comes, whether in another buffer, and for how long, ms: pictures taken and looks in each */
+static void on_pace(void) {
+    wg_pace p = { 0 };
+    uint64_t buffer = 0;
+    int64_t now = 1000;
+    for (int i = 0; num[i]; i += 3) {
+        int taken = 0, looks = 0;
+        for (int64_t end = now + (int64_t)num[i + 2]; now < end;) {
+            if (wg_pace_look(&p, now)) {
+                looks++;
+                buffer = 7 + (num[i + 1] ? (uint64_t)(now / (int)num[i]) : 0);
+            }
+            int wait = wg_pace_wait(&p, buffer, now);
+            taken += !wait;
+            now += wait ? wait : 1;             /* taking one takes a while too */
+        }
+        printf("%s%d %d", i ? " " : "", taken, looks);
+    }
+}
+
+/* how long to wait, ms; an earlier run was killed */
+static void on_ar(void) {
+    static const volatile sig_atomic_t never;
+    printf("%d", wg_ar_stop((int)num[0], (int)num[1], &never));
+}
+
+static void on_ar_start(void) {
+    wg_ar_start();
+}
+
+/* w, h */
+static void on_pane_open(void) {
+    int w = (int)num[0], h = (int)num[1];
+    canvas = (wg_canvas){ calloc((size_t)w * (size_t)h, 4), calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1), w, h };
+    pane = wg_pane_open(w, h);
+    printf(pane ? "open" : "none");
+}
+
+/* x, y, w, h, 0xAARRGGBB: a canvas with nothing but this on it */
+static void on_pane_show(void) {
+    wg_canvas_wipe(&canvas);
+    for (int y = (int)num[1]; y < (int)(num[1] + num[3]); y++) for (int x = (int)num[0]; x < (int)(num[0] + num[2]); x++) {
+        canvas.px[y * canvas.w + x] = (uint32_t)num[4];
+        canvas.tiles[y / WG_TILE * WG_TILES(canvas.w) + x / WG_TILE] = 1;
+    }
+    printf("%d", wg_pane_show(pane, &canvas));
+}
+
+static void on_pane_close(void) {
+    wg_pane_close(pane);
+    printf("closed");
+}
+
+/* two files */
+static void on_video(void) {
+    wg_video v;
+    if (wg_video_parse(whole(words[0]), whole(words[1]), &v) < 0) printf("none");
+    else printf("%d %d %d %d %d %llx %d %d", v.panel_w, v.panel_h, v.w, v.h, v.stride, (unsigned long long)v.address, v.dx, v.dy);
+}
+
+/* what the panel under TG_ROOT shows in x, y, w, h (none: all of it): the sum of each row's bytes */
+static void on_panel(void) {
+    wg_panel *p = wg_panel_open();
+    wg_video v;
+    if (!p) printf("closed");
+    else if (wg_panel_look(p, &v) < 0) printf("none");
+    else {
+        int part = num[2] > 0, x0 = part ? (int)num[0] : 0, y0 = part ? (int)num[1] : 0, w = part ? (int)num[2] : v.w, h = part ? (int)num[3] : v.h;
+        uint8_t *px = malloc((size_t)w * (size_t)h);
+        if (wg_panel_copy(p, &v, x0, y0, w, h, px, w) < 0) printf("unread");
+        else for (int y = 0; y < h; y++) {
+            long sum = 0;
+            for (int x = 0; x < w; x++) sum += px[y * w + x];
+            printf("%s%ld", y ? " " : "", sum);
+        }
+        free(px);
+    }
+    if (p) wg_panel_close(p);
+}
+
+/* rows of before, copy, after: whether the copy is torn. Each stands for as many as are not looked at */
+static void on_torn(void) {
+    enum { W = 4, MOST = 8 };
+    static uint8_t was[W * MOST], copy[W * MOST * WG_TORN_EVERY], is[W * MOST];
+    int rows = 0;
+    for (; num[3 * rows]; rows++) {
+        memset(was + W * rows, (int)num[3 * rows], W);
+        memset(copy + W * WG_TORN_EVERY * rows, (int)num[3 * rows + 1], W * WG_TORN_EVERY);
+        memset(is + W * rows, (int)num[3 * rows + 2], W);
+    }
+    printf("%d", wg_torn(was, copy, is, W, rows * WG_TORN_EVERY));
+}
+
+/* the first byte of each row looked at */
+static void on_torn_rows(void) {
+    wg_panel *p = wg_panel_open();
+    wg_video v;
+    uint8_t rows[4096] = { 0 };
+    if (!p || wg_panel_look(p, &v) < 0) printf("none");
+    else if (wg_torn_rows(p, &v, rows) < 0) printf("unread");
+    else for (int i = 0; i < WG_TORN_ROWS(v.h); i++) printf("%s%d", i ? " " : "", rows[i * v.w]);
+    if (p) wg_panel_close(p);
+}
+
+/* marker, fov, noise, aside, turned, mm: what is found in a simulated picture and its pose */
+static void on_look(void) {
+    view_camera cam = { 1440, 1080, num[1], 0.7, 0.7, num[2] };
+    picture im = view_sheet(&cam, (int)num[0], TG_GATE_MARKER_MM, num[5], num[3], num[4], 1);
+    double focal = 1080 / (num[1] * M_PI / 180 / 2 / hypot(0.5 * 4 / 3, 0.5));
+    wg_lens l = { focal, focal, 720, 540, 0, 0 };
+    wg_finder *finder = wg_finder_open(2);
+    wg_mark m[4];
+    int n = finder ? wg_find(finder, im.px, im.w, im.h, im.w, m, 4) : 0;
+    printf("%d", n);
+    if (n) {
+        wg_pose p[2];
+        double e[2], at[4][2];
+        wg_mark_corners(0, 0, TG_GATE_MARKER_MM, at);
+        printf(" %d ", m[0].number);
+        if (wg_pose_find(&l, at, m[0].corner, 4, p, e) == 0) { say(p[0].turn, 6); printf(" "); say(e, 2); }
+    }
+    if (finder) wg_finder_close(finder);
+    free(im.px);
+}
+
+/* lens */
+static void on_widest(void) {
+    wg_lens l = lens(num);
+    printf("%.6f", wg_lens_widest(&l));
+}
+
+/* lens, w, h: begins one */
+static void on_flight(void) {
+    wg_lens l = lens(num);
+    wg_flight_begin(&flight, &l, (int)num[6], (int)num[7]);
+}
+
+/* ms, pose, number, hint: a gate's marker is seen, or was some time ago */
+static void on_marker(void) {
+    wg_mark m = { .number = (int)num[7] };
+    wg_pose p = wg_pose_of(num + 1);
+    double at[4][2];
+    wg_mark_corners(0, 0, TG_GATE_MARKER_MM, at);
+    for (int k = 0; k < 4; k++) {
+        double point[3];
+        wg_pose_point(&p, (double[3]){ at[k][0], at[k][1], 0 }, point);
+        wg_lens_pixel(&flight.lens, point, m.corner[k]);
+    }
+    if (num[8]) wg_flight_hint(&flight, &m, 1, (int64_t)num[0]);
+    else wg_flight_see(&flight, &m, 1, (int64_t)num[0]);
+}
+
+/* ms */
+static void on_windows(void) {
+    wg_window b[8];
+    int n = wg_flight_windows(&flight, (int64_t)num[0], b, 8);
+    printf("%d", n);
+    for (int i = 0; i < n; i++) printf(" %d %d %d %d %d", b[i].box.x0, b[i].box.y0, b[i].box.x1, b[i].box.y1, b[i].number);
+}
+
+/* ms; a picture's file, of the size of "flight": each window looked at as fly does. Whether a marker was read, and where the middle of the first window's is then */
+static void on_part(void) {
+    const int64_t ms = (int64_t)num[0];
+    const int w = flight.w, h = flight.h;
+    uint8_t *px = malloc((size_t)w * (size_t)h), *room = malloc((size_t)w * (size_t)h);
+    FILE *in = fopen(words[1], "r");
+    wg_finder *finder = wg_finder_open(1);
+    wg_window look[WG_MARKS];
+    int first = 0, number = 0;
+    if (px && room && in && finder && fread(px, (size_t)w, (size_t)h, in) == (size_t)h) {
+        const int n = wg_flight_windows(&flight, ms, look, WG_MARKS);
+        for (int i = 0; i < n; i++) {
+            const wg_box b = look[i].box;
+            const wg_part part = { room, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0 };
+            wg_mark m[WG_MARKS];
+            for (int y = 0; y < part.h; y++) memcpy(room + y * part.w, px + (b.y0 + y) * w + b.x0, (size_t)part.w);
+            const int found = wg_find(finder, room, part.w, part.h, part.w, m, WG_MARKS);
+            for (int j = 0; j < found; j++) for (int k = 0; k < 4; k++) { m[j].corner[k][0] += b.x0; m[j].corner[k][1] += b.y0; }
+            const int read = wg_flight_part(&flight, &look[i], &part, m, found, ms);
+            first |= read;
+            number = look[0].number;
+        }
+    }
+    wg_pose p;
+    double at[2];
+    if (number && wg_track_at(&flight.track[number - 1], ms, &p) == 0) {
+        wg_lens_pixel(&flight.lens, p.at, at);
+        printf("%d ", first);
+        say(at, 2);
+    } else printf("none");
+    if (finder) wg_finder_close(finder);
+    if (in) fclose(in);
+    free(px);
+    free(room);
+}
+
+/* ms, dx, dy, canvas w, h: gates, then the solid pixels' box and one of their colours */
+static void on_draw(void) {
+    int w = (int)num[3], h = (int)num[4], x0 = w, y0 = h, x1 = 0, y1 = 0;
+    uint32_t *px = calloc((size_t)w * (size_t)h, 4), edge = 0;
+    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
+    int n = wg_flight_draw(&flight, (int64_t)num[0], &(wg_canvas){ px, tiles, w, h }, (int)num[1], (int)num[2]);
+    for (int i = 0; i < w * h; i++) if (px[i] >> 24 > 240) {
+        int x = i % w, y = i / w;
+        x0 = x < x0 ? x : x0; x1 = x > x1 ? x : x1;
+        y0 = y < y0 ? y : y0; y1 = y > y1 ? y : y1;
+        edge = px[i];
+    }
+    printf("%d %d %d %d %d %u", n, x0, y0, x1, y1, edge & 0xffffff);
+    free(px);
+    free(tiles);
+}
+
+/* marker, fov, noise, aside, turned, mm, w, h (none: a sharp camera's 1440 x 1080); the file to write its bytes to */
+static void on_marker_picture(void) {
+    view_camera cam = num[6] ? (view_camera){ (int)num[6], (int)num[7], num[1], 0, 0, num[2] } : (view_camera){ 1440, 1080, num[1], 0.7, 0.7, num[2] };
+    picture im = view_sheet(&cam, (int)num[0], TG_GATE_MARKER_MM, num[5], num[3], num[4], 1);
+    FILE *out = fopen(words[1], "w");
+    fwrite(im.px, (size_t)im.w, (size_t)im.h, out);
+    printf("%d", fclose(out));
+    free(im.px);
+}
+
+/* w, h; the file: its first marker's number and middle */
+static void on_middle(void) {
+    wg_mark m;
+    if (find_in((int)num[0], (int)num[1], (wg_box){ 0, 0, (int)num[0], (int)num[1] }, words[1], &m, 1))
+        printf("%d %.2f %.2f", m.number, (m.corner[0][0] + m.corner[1][0] + m.corner[2][0] + m.corner[3][0]) / 4, (m.corner[0][1] + m.corner[1][1] + m.corner[2][1] + m.corner[3][1]) / 4);
+}
+
+/* w, h, a box in it; the file: the markers there */
+static void on_find(void) {
+    wg_mark m[WG_MARKS];
+    int n = find_in((int)num[0], (int)num[1], (wg_box){ (int)num[2], (int)num[3], (int)num[4], (int)num[5] }, words[1], m, WG_MARKS);
+    for (int i = 0; i < n; i++) printf("%s%d", i ? " " : "", m[i].number);
+}
+
+/* w, h, lens, pose; the file */
+static void on_page_picture(void) {
+    page_picture((int)num[0], (int)num[1], num + 2, num + 8, words[1]);
+    printf("0");
+}
+
+/* w, h */
+static void on_begin(void) {
+    wg_calibration_begin(&cal, (int)num[0], (int)num[1]);
+}
+
+/* lens, pose, noise, how many of its markers, ms */
+static void on_page(void) {
+    wg_lens l = lens(num);
+    wg_pose p = wg_pose_of(num + 6);
+    wg_mark m[WG_PAGE_MARKS];
+    int all = page_marks(&l, &p, num[12], &seed, m), n = 0;
+    for (int i = 0; i < all && n < (int)num[13]; i++) {
+        int in = 1;                     /* a marker that is partly outside is not found */
+        for (int k = 0; k < 4; k++) in &= m[i].corner[k][0] >= 0 && m[i].corner[k][1] >= 0 && m[i].corner[k][0] < cal.w && m[i].corner[k][1] < cal.h;
+        if (in) m[n++] = m[i];
+    }
+    int todo = wg_calibration_see(&cal, m, n, (int64_t)num[14]);
+    printf("%d %d", todo, cal.n);
+}
+
+static void on_distance(void) {
+    printf("%d", cal.distance_pct);
+}
+
+/* ms; a picture's file, of the size of "begin" */
+static void on_page_seen(void) {
+    uint8_t *px = malloc((size_t)cal.w * (size_t)cal.h);
+    FILE *in = fopen(words[1], "r");
+    wg_finder *finder = wg_finder_open(2);
+    wg_mark m[WG_PAGE_MARKS];
+    if (px && in && finder && fread(px, (size_t)cal.w, (size_t)cal.h, in) == (size_t)cal.h) {
+        int todo = wg_calibration_see(&cal, m, wg_find(finder, px, cal.w, cal.h, cal.w, m, WG_PAGE_MARKS), (int64_t)num[0]);
+        printf("%d %d", todo, cal.n);
+    }
+    if (finder) wg_finder_close(finder);
+    if (in) fclose(in);
+    free(px);
+}
+
+/* what is to be done; x0, y0, x1, y1: the drone drawn there on 600 x 400: pixels lit, those outside, those in the arrow's green, their middle */
+static void on_drone(void) {
+    enum { W = 600, H = 400 };
+    static uint32_t px[W * H];
+    static uint8_t tiles[WG_TILES(W) * WG_TILES(H)];
+    const wg_canvas c = { px, tiles, W, H };
+    const wg_box in = { (int)num[1], (int)num[2], (int)num[3], (int)num[4] };
+    int lit = 0, outside = 0, green = 0;
+    double x = 0, y = 0;
+    wg_drone_draw(&c, in, (int)num[0]);
+    for (int i = 0; i < W * H; i++) {
+        const int solid = px[i] >> 24 == 255;
+        lit += solid;
+        outside += px[i] && (i % W < in.x0 || i % W >= in.x1 || i / W < in.y0 || i / W >= in.y1);
+        if (!solid || (px[i] >> 8 & 255) < (px[i] >> 16 & 255) + 40 || (px[i] >> 8 & 255) < (px[i] & 255) + 40) continue;
+        green++;
+        x += i % W;
+        y += i / W;
+    }
+    printf("%d %d %d %.1f %.1f", lit, outside, green, green ? x / green : 0, green ? y / green : 0);
+}
+static void on_lens(void) {
+    wg_lens l;
+    wg_fitted how;
+    if (wg_calibration_lens(&cal, &l, &how) < 0) printf("none");
+    else { say(&l.fx, 6); printf(" "); say(&how.error, 1); }
+}
+
+/* w, h, lens; the folder */
+static void on_save(void) {
+    wg_lens l = lens(num + 2);
+    printf("%d", wg_lens_save(words[1], num[0], num[1], &l));
+}
+
+/* w, h; the folder */
+static void on_load(void) {
+    wg_lens l;
+    double size[2];
+    int r = wg_lens_load(words[1], size, &l);
+    if (r > 0 && wg_lens_scale(&l, size[0], size[1], num[0], num[1], &l) < 0) r = -2;
+    printf("%d", r);
+    if (r > 0) { printf(" "); say(&l.fx, 6); }
+}
+
+static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
+    { "pixel", on_pixel },
+    { "ray", on_ray },
+    { "scale", on_scale },
+    { "line", on_line },
+    { "pose", on_pose },
+    { "corners", on_corners },
+    { "number", on_number },
+    { "shape", on_shape },
+    { "forget", on_forget },
+    { "see", on_see },
+    { "at", on_at },
+    { "neon", on_neon },
+    { "usual", on_usual },
+    { "busy", on_busy },
+    { "usual_told", on_usual_told },
+    { "switch_on", on_switch_on },
+    { "switch", on_switch },
+    { "markers", on_markers },
+    { "follows", on_follows },
+    { "searches", on_searches },
+    { "pace", on_pace },
+    { "ar", on_ar },
+    { "ar_start", on_ar_start },
+    { "pane_open", on_pane_open },
+    { "pane_show", on_pane_show },
+    { "pane_close", on_pane_close },
+    { "video", on_video },
+    { "panel", on_panel },
+    { "torn", on_torn },
+    { "torn_rows", on_torn_rows },
+    { "look", on_look },
+    { "widest", on_widest },
+    { "flight", on_flight },
+    { "marker", on_marker },
+    { "windows", on_windows },
+    { "part", on_part },
+    { "draw", on_draw },
+    { "marker_picture", on_marker_picture },
+    { "middle", on_middle },
+    { "find", on_find },
+    { "page_picture", on_page_picture },
+    { "begin", on_begin },
+    { "page", on_page },
+    { "distance", on_distance },
+    { "page_seen", on_page_seen },
+    { "lens", on_lens },
+    { "drone", on_drone },
+    { "save", on_save },
+    { "load", on_load },
+};
+enum { COMMANDS_N = sizeof COMMANDS / sizeof *COMMANDS };
+
+static void run(const char *name) {
+    for (int i = 0; i < COMMANDS_N; i++) if (!strcmp(name, COMMANDS[i].name)) { COMMANDS[i].run(); return; }
+    printf("?");
+}
+
+int main(void) {
+    static char line[65536];
+    while (fgets(line, sizeof line, stdin)) {
+        line[strcspn(line, "\n")] = 0;
+        char *rest = line, *cmd = strsep(&rest, "\t");
+        for (int i = 0; i < 4; i++) words[i] = rest ? strsep(&rest, "\t") : "";
+        numbers(words[0]);
+        run(cmd);
+        puts("");
+        fflush(stdout);
+    }
+    free(canvas.px);
+    free(canvas.tiles);
+    return 0;
+}

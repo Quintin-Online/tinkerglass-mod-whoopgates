@@ -1,0 +1,86 @@
+// panel.c: the video layer from the display driver's own texts and memory, on a fake goggles tree.
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { linuxC } from "../../../../host/testing.ts";
+import { tmpDir } from "../../../../host/leftovers.ts";
+import contract from "../../contract.json" with { type: "json" };
+import { Flight } from "../support/flight.ts";
+import { displayTexts, type Layer, putVideo } from "../support/display.ts";
+
+const { after, before, test } = linuxC;
+const TMP = tmpDir("whoopgates-panel-");
+let f: Flight;
+before(() => { f = new Flight(TMP); });
+after(() => rmSync(TMP, { recursive: true, force: true }));
+
+function parse(layer: Partial<Layer>, change = (s: string) => s) {
+  const dir = mkdtempSync(join(TMP, "texts-")), { regcfg, plane } = displayTexts(layer);
+  writeFileSync(join(dir, "r"), change(regcfg));
+  writeFileSync(join(dir, "p"), change(plane));
+  return f.ask(["video", join(dir, "r"), join(dir, "p")])[0];
+}
+
+test("the picture's place in memory and on the panel", () => {
+  assert.equal(parse({}), "1920 1080 1440 1080 1536 23a00000 240 0");
+  assert.equal(parse({ panel: [1280, 720], w: 1280, h: 720, stride: 1280, x: 0 }), "1280 720 1280 720 1280 23a00000 0 0");
+});
+
+test("a cropped picture keeps its pixels' places", () => assert.equal(parse({ crop: [40, 8, 1360, 1064], x: 280, y: 8 }), "1920 1080 1440 1080 1536 23a00000 240 0"));
+
+test("without a video layer, or one of another kind, there is no picture", () => {
+  assert.equal(parse({ on: false }), "none");
+  assert.equal(parse({ format: "yuv420sp-10" }), "none");
+  assert.equal(parse({ address: 0 }), "none");
+  assert.equal(parse({ w: 0 }), "none");
+  assert.equal(parse({ stride: 1000 }), "none");
+  assert.equal(parse({}, () => ""), "none");
+  assert.equal(parse({}, () => "rubbish"), "none");
+});
+
+/** The rows' sums of what the panel shows, all of it or x, y, w, h. */
+function panel(layer: Partial<Layer>, memory: boolean, part: number[] = []) {
+  const root = mkdtempSync(join(TMP, "root-")), l = { w: 32, h: 4, stride: 64, ...layer };
+  putVideo(root, l, memory ? Buffer.concat(Array.from({ length: l.h }, (_, y) => Buffer.alloc(l.w, y + 1))) : undefined);
+  process.env.TG_ROOT = root;
+  try { return f.ask(["panel", part])[0]; } finally { delete process.env.TG_ROOT; }
+}
+
+test("the brightness is read row by row, also from an address inside a memory page", () => {
+  assert.equal(panel({}, true), "32 64 96 128");
+  assert.equal(panel({ address: 0x23a00410 }, true), "32 64 96 128");
+});
+
+test("a driver whose texts say something else, or that are missing, shows no picture", () => {
+  const without = (name: string, layer: Partial<Layer> = {}) => parse(layer, (s) => s.replace(new RegExp(`\t\t"${name}" : \\S+ ,?\n`), "\n"));
+  assert.equal(parse({}, (s) => s.replace("VOP 0", "VOP 7")), "none");
+  assert.equal(parse({}, (s) => s.replace("plane 4 -", "plane 3 -")), "none");
+  assert.equal(parse({}, (s) => s.replace("vop_id: 0", "vop_id: 7")), "none");
+  for (const name of ["video_crop_hoffset", "video_crop_voffset"]) assert.equal(without(name, { crop: [40, 8, 1360, 1064] }), "none", name);
+  assert.equal(parse({ w: 5000, stride: 5120 }), "none");
+  assert.equal(parse({ stride: 9000 }), "none");
+  for (const text of Object.values(contract.display).filter((v) => String(v).startsWith("/proc"))) {
+    const root = mkdtempSync(join(TMP, "root-"));
+    putVideo(root, { w: 32, h: 4, stride: 64 }, Buffer.alloc(128));
+    rmSync(join(root, text as string));
+    assert.equal(f.ask({ TG_ROOT: root }, ["panel"])[0], "none", String(text));
+  }
+});
+
+test("another display's registers are not taken for the panel's", () => {
+  assert.equal(parse({}, (s) => s.replace(/\t\t"video_res_hsize" : 1440 ,\n/, "")), "none");
+});
+
+test("memory that cannot be mapped is not read", () => {
+  process.env.FAULT_MMAP = "1";
+  try { assert.equal(panel({}, true), "unread"); } finally { delete process.env.FAULT_MMAP; }
+});
+
+test("a part of the picture can be read, but nothing beside it", () => {
+  assert.equal(panel({}, true, [30, 1, 2, 3]), "4 6 8");
+  assert.equal(panel({}, true, [30, 1, 3, 3]), "unread");
+  assert.equal(panel({}, true, [0, 2, 1, 3]), "unread");
+  for (const part of [[-1, 0, 2, 2], [0, -1, 2, 2], [0, 0, 2, 0]]) assert.equal(panel({}, true, part), "unread", part.join());
+});
+
+test("without the memory there is nothing to open", () => assert.equal(panel({}, false), "closed"));

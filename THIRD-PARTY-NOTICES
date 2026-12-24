@@ -1,0 +1,65 @@
+Whoop Gates includes the third-party code below.
+
+It is built against the tinkerglass mod SDK headers (tgc.h, tg_status.h, tg_ui.h), which are
+part of tinkerglass (AGPL-3.0-or-later; see NOTICE and LICENSE).
+
+-------------------------------------------------------------------------------
+OverLap (src/fly/hal.h, src/fly/pane.c)
+https://github.com/juliensnz/tinkerglass-mod-overlap
+
+The calls of DJI's display library, the frame descriptor and the blending are as
+in its src/pane.c, which has them from tinkerglass's PC Display bridge.
+
+AGPL-3.0-or-later; see LICENSE.
+
+-------------------------------------------------------------------------------
+NAPA (third_party/napa)
+https://github.com/zwatx/NAPA
+commit 0e8046a83dc29e0bfa90b82151c9b4aefa033d50
+
+Copyright (c) 2026 Zachary Wilson
+
+It finds the AprilTags in the picture, and has the codes of those on the printed
+pages. Its C core is included, unchanged but for
+families.h, which has one of the nine tag families left; the other eight files
+of families/ are left out.
+
+GPL-3.0-only; see third_party/napa/NOTICE and third_party/napa/LICENSE.
+
+-------------------------------------------------------------------------------
+AprilTag (third_party/napa/families/tag36h11.h)
+https://github.com/AprilRobotics/apriltag
+commit b7c0ebe9aa20f82ec7a828579004f9e706bfecd9
+
+The codes of the tag36h11 AprilTags, as NAPA has them from AprilTag's
+tag36h11.c. No other part of AprilTag is included.
+
+BSD 2-Clause License
+
+Copyright (C) 2013-2016, The Regents of The University of Michigan.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The views and conclusions contained in the software and documentation are those
+of the authors and should not be interpreted as representing official policies,
+either expressed or implied, of the Regents of The University of Michigan.

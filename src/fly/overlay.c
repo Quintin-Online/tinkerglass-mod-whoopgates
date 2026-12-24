@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "fly/overlay.h"
+
+#include <stdlib.h>
+
+#include "tg_whoopgates_contract.h"
+#include "tgc.h"
+
+void wg_overlay_close(wg_overlay *o) {
+    if (o->pane) wg_pane_close(o->pane);
+    free(o->canvas.px);
+    free(o->canvas.tiles);
+    o->pane = NULL;
+    o->canvas = (wg_canvas){ 0 };
+}
+
+int wg_overlay_fit(wg_overlay *o, int w, int h) {
+    if (o->canvas.w == w && o->canvas.h == h) return 0;
+    wg_overlay_close(o);
+    o->canvas = (wg_canvas){ calloc((size_t)w * (size_t)h, sizeof(uint32_t)), calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1), w, h };
+    if (o->canvas.px && o->canvas.tiles) o->pane = wg_pane_open(w, h);
+    return o->pane ? 0 : -1;
+}
+
+void wg_overlay_draw(wg_overlay *o, const wg_flight *f, const wg_video *v, wg_cost *cost) {
+    if (!v && !o->shown) return;
+    const double from = wg_cost_now();
+    wg_canvas_wipe(&o->canvas);
+    const int64_t seen = tgc_mono_ms() + TG_FLY_AHEAD_MS + (int64_t)(cost->usual[WG_DRAW] + cost->usual[WG_SHOW]);
+    const int gates = v ? wg_flight_draw(f, seen, &o->canvas, v->dx, v->dy) : 0;
+    const double drawn = wg_cost_now();
+    wg_cost_add(cost, WG_DRAW, drawn - from);
+    if (!gates && !o->shown) return;            /* nothing there and nothing to take away */
+    if (wg_pane_show(o->pane, &o->canvas) == 0) o->shown = gates;
+    wg_cost_add(cost, WG_SHOW, wg_cost_now() - drawn);
+}

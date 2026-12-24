@@ -1,0 +1,82 @@
+{
+  "$comment": "Values only Whoop Gates uses (docs/mods.md, A mod's own contract). gen/tg_whoopgates_contract.h is generated from this file.",
+  "gate": {
+    "shapes": ["square", "circle", "arch", "hexagon", "octagon"],
+    "sizes": ["small", "medium", "large"],
+    "colours": ["red", "orange", "yellow", "green", "blue", "purple"],
+    "$sides": "where the gate stands, seen by the pilot who faces its marker: beside it, so that nobody flies into the marker",
+    "sides": ["left", "right"],
+    "$alike": "so many gates that look the same have markers of their own: a marker's number stands for the look and which of them it is",
+    "alike": 3,
+    "$max": "gates in one course: a marker for every look there is, as many times",
+    "max": 540,
+    "$marker_mm": "the printed marker's black square, the same on every paper",
+    "marker_mm": 160,
+    "$openings_mm": "the openings of real gates, a size's in its place: NewBeeDrone Micro Race Gate 16.5 in (racedayquads.com), MultiGP Tiny Whoop class (multigp.com/?p=17105), Tiny Whoop Cube Gate V2 62 cm (tinywhoop.com)",
+    "openings_mm": [420, 483, 620],
+    "$rgb": "a colour's in its place",
+    "rgb": ["ff1e1e", "ff7808", "ffdc00", "14e63c", "1e6eff", "a028ff"],
+    "$tube_mm": "the radius of the tube a gate is drawn as",
+    "tube_mm": 19,
+    "$clear_mm": "between the widest sheet and the tube",
+    "clear_mm": 60
+  },
+  "store": {
+    "$lens": "the calibrated lens, in the mod's data folder",
+    "lens": "lens"
+  },
+  "fly": {
+    "$hold_ms": "a gate whose marker is not seen stays where it was, or was going, for this long",
+    "hold_ms": 700,
+    "$ahead_ms": "from pushing the gates to the display to their being seen, about one picture of the panel (not measured): they are drawn as they will stand then",
+    "ahead_ms": 20,
+    "$search_pct": "how much of one processor core the search of the whole picture may take",
+    "search_pct": 40,
+    "$log_ms": "how often the log tells how long everything took",
+    "log_ms": 10000,
+    "$state": "in the mod's run folder: whose process shows the gates, for the switch in the console",
+    "state": "fly.state",
+    "$status": "there too: what the mod's page and Home say",
+    "status": "status"
+  },
+  "calibration": {
+    "$first": "the sheet's markers are numbered from here, left to right and down: the last ones of the family",
+    "first": 567,
+    "columns": 4,
+    "rows": 5,
+    "marker_mm": 32,
+    "$pitch_mm": "from one marker's edge to the same edge of the next",
+    "pitch_mm": 44,
+    "$parts": "the page is to be seen in every one of so many parts of the picture",
+    "parts_across": 4,
+    "parts_down": 3,
+    "$marks_min": "fewer of the page's markers than this are not a picture of it",
+    "marks_min": 8,
+    "$height_pct": "the page's markers are to be this high, in parts of the picture's height; an analog picture of a smaller page does not show them all (test/camera/calibrate.test.ts)",
+    "height_min_pct": 40,
+    "height_max_pct": 67,
+    "$move_px": "the page is moved slowly enough when it moves no more than this from one picture to the next, in a picture 1080 high: a line of an analog picture, whose two fields may be one apart",
+    "move_px": 5,
+    "$move_px_s": "and this for every second between them: a camera takes its picture from the top down in up to 1/60 s",
+    "move_px_s": 150,
+    "$error_max_permille": "a lens that leaves more than this part of the picture's height between where corners are and where they should be is no good: 4 of 1080 pixels, less than a line of an analog picture",
+    "error_max_permille": 3.7
+  },
+  "paper": {
+    "$names": "A4 is ISO 216; Letter is 8.5 x 11 in (ANSI/ASME Y14.1, size A)",
+    "names": ["A4", "Letter"],
+    "width_mm": [210, 215.9],
+    "height_mm": [297, 279.4]
+  },
+  "display": {
+    "$regcfg": "the display driver's texts: its registers, and which layers are on",
+    "regcfg": "/proc/display/regcfg",
+    "plane": "/proc/display/plane"
+  },
+  "card": {
+    "$path": "where the goggles mount the microSD card",
+    "path": "/mnt/media_rw/sdcard0",
+    "$folder": "the sheets' folder on it: below DCIM, whose files the AirDrop mod sends (its README)",
+    "folder": "DCIM/WhoopGates"
+  }
+}

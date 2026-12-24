@@ -1,0 +1,45 @@
+// The program on a fake goggles tree, driven button by button as the platform's tg ui does (docs/dev.md, Driving the UI).
+import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import device from "../../../../contract/device.json" with { type: "json" };
+import { PLATFORM } from "./unit.ts";
+
+export async function until<T>(what: string, f: () => T | undefined | false | null): Promise<T> {
+  for (const end = Date.now() + 5000; Date.now() < end; await sleep(10)) { const v = f(); if (v) return v; }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+const running: Goggles[] = [];
+export class Goggles {
+  private readonly child: ChildProcess;
+  private readonly state: string;
+  readonly root: string;
+  constructor(bin: string, tmp: string, env: Record<string, string | undefined>, args: string[] = [], root = mkdtempSync(join(tmp, "goggles-"))) {
+    this.root = root;
+    const run = join(root, device.paths.run);
+    for (const d of [join(root, device.paths.log), join(run, dirname(device.files.popup))]) mkdirSync(d, { recursive: true });
+    writeFileSync(join(run, device.files.ui_state_req), "test");
+    this.state = join(run, device.files.ui_state);
+    this.child = spawn(bin, args, { stdio: ["pipe", "ignore", "ignore"],
+      env: { ...process.env, TG_ROOT: root, TG_UI_KEYS: "-", TG_UI_FONTS: join(PLATFORM, "device/lib/ui/font"), ...env } });
+    this.child.stdin!.on("error", () => {});            // keys pressed after the program has ended
+    running.push(this);
+  }
+  press(...keys: string[]) { this.child.stdin!.write(keys.map((k) => k + "\n").join("")); }
+  screen(): string { return existsSync(this.state) ? readFileSync(this.state, "utf8") : ""; }
+  async shows(what: string) {
+    try { await until(what, () => this.screen().includes(what)); } catch (e) { throw new Error(`${(e as Error).message} in ${this.screen()}`); }
+  }
+  /** Its exit status, once it has ended. */
+  async ended(): Promise<number | null> {
+    await until("the program to end", () => this.child.exitCode !== null || this.child.signalCode !== null);
+    return this.child.exitCode;
+  }
+  stop(signal: NodeJS.Signals = "SIGTERM") { this.child.kill(signal); }
+  async off() { this.child.kill("SIGKILL"); await this.ended(); }
+}
+
+/** Ends every program a test has left running. */
+export async function allOff() { for (const g of running.splice(0)) await g.off(); }

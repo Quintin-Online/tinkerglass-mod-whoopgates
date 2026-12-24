@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "fly/search.h"
+
+#include <pthread.h>
+#include <stdlib.h>
+
+#include "app.h"
+#include "fly/cost.h"
+#include "see/panel.h"
+#include "see/torn.h"
+#include "tg_whoopgates_contract.h"
+#include "tgc.h"
+
+struct wg_search {
+    pthread_t thread;
+    pthread_mutex_t lock;
+    int fresh;                  /* under lock */
+    wg_sighting last;           /* under lock */
+    wg_panel *panel;
+    wg_finder *finder;
+};
+
+/* 0, or -1 when there is no picture; room grows with the picture: the copy, and twice the rows that tell whether it is torn */
+static int look(wg_search *s, uint8_t **room, size_t *size, wg_sighting *out) {
+    wg_video v;
+    if (wg_panel_look(s->panel, &v) < 0) return -1;
+    const size_t whole = (size_t)v.w * (size_t)v.h, some = (size_t)v.w * WG_TORN_ROWS(v.h), need = whole + 2 * some;
+    if (need > *size) {
+        free(*room);
+        *room = malloc(need);
+        *size = *room ? need : 0;
+        if (!*room) return -1;
+    }
+    *out = (wg_sighting){ .w = v.w, .h = v.h };
+    const double from = wg_cost_busy(), began = wg_cost_now();
+    uint8_t *before = *room + whole, *after = before + some;
+    if (wg_torn_rows(s->panel, &v, before) < 0) return -1;
+    const double copying = wg_cost_now();
+    if (wg_panel_copy(s->panel, &v, 0, 0, v.w, v.h, *room, v.w) < 0) return -1;
+    out->copy_ms = wg_cost_now() - copying;
+    if (wg_torn_rows(s->panel, &v, after) < 0) return -1;
+    out->torn = wg_torn(before, *room, after, v.w, v.h);
+    out->n = wg_find(s->finder, *room, v.w, v.h, v.w, out->mark, WG_MARKS);
+    out->took_ms = wg_cost_busy() - from;
+    out->all_ms = wg_cost_now() - began;
+    return 0;
+}
+
+static void *work(void *arg) {
+    wg_search *s = arg;
+    uint8_t *room = NULL;
+    size_t size = 0;
+    for (;;) {
+        wg_sighting now;
+        if (look(s, &room, &size, &now) < 0) { tgc_sleep_ms(WG_NO_PICTURE_MS); continue; }
+        pthread_mutex_lock(&s->lock);
+        s->last = now;
+        s->fresh = 1;
+        pthread_mutex_unlock(&s->lock);
+        tgc_sleep_ms((int)(now.took_ms * (100 - TG_FLY_SEARCH_PCT) / TG_FLY_SEARCH_PCT) + 1);
+    }
+    return NULL;
+}
+
+wg_search *wg_search_begin(void) {
+    wg_search *s = calloc(1, sizeof *s);
+    if (!s) return NULL;
+    pthread_mutex_init(&s->lock, NULL);
+    s->panel = wg_panel_open();
+    s->finder = s->panel ? wg_finder_open(1) : NULL;
+    if (s->finder && pthread_create(&s->thread, NULL, work, s) == 0) return s;
+    if (s->panel) tgc_log('E', WG_APP, "cannot search the picture: no memory or no thread");
+    if (s->finder) wg_finder_close(s->finder);
+    if (s->panel) wg_panel_close(s->panel);
+    pthread_mutex_destroy(&s->lock);
+    free(s);
+    return NULL;
+}
+
+int wg_search_take(wg_search *s, wg_sighting *out) {
+    pthread_mutex_lock(&s->lock);
+    int fresh = s->fresh;
+    if (fresh) *out = s->last;
+    s->fresh = 0;
+    pthread_mutex_unlock(&s->lock);
+    return fresh;
+}

@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "see/panel.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+#include "app.h"
+#include "see/lines.h"
+#include "tg_whoopgates_contract.h"
+#include "tgc.h"
+
+#define TEXT 65536
+#define MAPS 8                  /* the video's buffers take turns: each is mapped once */
+#define PAGE 4096u
+
+struct wg_panel {
+    int memory, next;
+    struct { uint64_t from; size_t size; const uint8_t *at; } map[MAPS];
+    char regcfg[TEXT], plane[TEXT];
+};
+
+/* A register's number in the text of one display controller, which ends where the next one's begins. */
+static int reg(const char *text, const char *name, long long *out) {
+    char key[64];
+    int n = snprintf(key, sizeof key, "\"%s\"", name);
+    const char *at = strstr(text, key), *next = strstr(text + 1, "vop_id: ");
+    return at && (!next || at < next) && sscanf(at + n, " : %lld", out) == 1 ? 0 : -1;
+}
+
+/* the video layer is on, and in the one format the platform's screenshot reads too */
+static int shown(const char *plane) {
+    const char *vop = strstr(plane, "VOP 0"), *next = vop ? strstr(vop + 1, "VOP ") : NULL, *at = vop ? strstr(vop, "plane 4 -") : NULL;
+    if (!at || (next && at > next)) return 0;
+    const char *end = strstr(at + 1, "plane "), *on = strstr(at, "actually enabled"), *format = strstr(at, "fmt: yuv420sp-8,");
+    return on && format && (!end || (on < end && format < end));
+}
+
+int wg_video_parse(const char *regcfg, const char *plane, wg_video *v) {
+    long long r[8], crop = 0, crop_x = 0, crop_y = 0;
+    static const char *const names[8] = { "frame_fmt0_hactive", "frame_fmt0_vactive", "video_res_hsize", "video_res_vsize", "video_y_stride_stride",
+                                          "video_rd_y_y_addr_addr", "video_offset_hoffset", "video_offset_voffset" };
+    const char *vop = strstr(regcfg, "vop_id: 0");
+    if (!vop || !shown(plane)) return -1;
+    for (int i = 0; i < 8; i++) if (reg(vop, names[i], &r[i]) < 0) return -1;
+    if (reg(vop, "video_crop_en", &crop) == 0 && crop && (reg(vop, "video_crop_hoffset", &crop_x) < 0 || reg(vop, "video_crop_voffset", &crop_y) < 0)) return -1;
+    for (int i = 0; i < 4; i++) if (r[i] < 1 || r[i] > 4096) return -1;
+    if (r[4] < r[2] || r[4] > 8192 || r[5] < 1) return -1;
+    *v = (wg_video){ (int)r[0], (int)r[1], (int)r[2], (int)r[3], (int)r[4], (uint64_t)r[5] * 16, (int)(r[6] - crop_x), (int)(r[7] - crop_y) };
+    return 0;
+}
+
+wg_panel *wg_panel_open(void) {
+    char path[TGC_PATH_MAX];
+    int memory = open(tgc_path(path, sizeof path, TG_PATH_DEV_MEM), O_RDONLY | O_CLOEXEC);
+    if (memory < 0) {
+        tgc_log('E', WG_APP, "cannot open the panel's memory: %s", strerror(errno));
+        return NULL;
+    }
+    wg_panel *p = calloc(1, sizeof *p);
+    if (p) p->memory = memory;
+    else close(memory);
+    return p;
+}
+
+int wg_panel_look(wg_panel *p, wg_video *v) {
+    char path[TGC_PATH_MAX];
+    if (tgc_read(tgc_path(path, sizeof path, TG_DISPLAY_REGCFG), p->regcfg, TEXT) < 0) return -1;
+    if (tgc_read(tgc_path(path, sizeof path, TG_DISPLAY_PLANE), p->plane, TEXT) < 0) return -1;
+    return wg_video_parse(p->regcfg, p->plane, v);
+}
+
+static void unmap(wg_panel *p, int i) {
+    if (p->map[i].at) munmap((void *)(uintptr_t)p->map[i].at, p->map[i].size);
+    p->map[i].at = NULL;
+}
+
+static const uint8_t *mapped(wg_panel *p, uint64_t from, size_t size) {
+    for (int i = 0; i < MAPS; i++) if (p->map[i].at && p->map[i].from == from && p->map[i].size == size) return p->map[i].at;
+    void *at = mmap(NULL, size, PROT_READ, MAP_SHARED, p->memory, (off_t)from);
+    if (at == MAP_FAILED) return NULL;
+    int i = p->next;
+    p->next = (i + 1) % MAPS;
+    unmap(p, i);
+    p->map[i].from = from;
+    p->map[i].size = size;
+    p->map[i].at = at;
+    return at;
+}
+
+int wg_panel_copy(wg_panel *p, const wg_video *v, int x, int y, int w, int h, uint8_t *to, int to_stride) {
+    if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > v->w || y + h > v->h) return -1;
+    size_t in = (size_t)(v->address % PAGE), size = in + (size_t)v->stride * (size_t)v->h, stride = (size_t)v->stride;
+    const uint8_t *at = mapped(p, v->address - in, (size + PAGE - 1) / PAGE * PAGE);
+    if (!at) return -1;
+    at += in + (size_t)y * stride + (size_t)x;
+    for (int i = 0; i < h; i++) wg_lines_drop(at + (size_t)i * stride, (size_t)w);
+    wg_lines_done();
+    for (int i = 0; i < h; i++) memcpy(to + (size_t)i * (size_t)to_stride, at + (size_t)i * stride, (size_t)w);
+    return 0;
+}
+
+void wg_panel_close(wg_panel *p) {
+    for (int i = 0; i < MAPS; i++) unmap(p, i);
+    close(p->memory);
+    free(p);
+}

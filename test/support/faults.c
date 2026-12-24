@@ -1,0 +1,68 @@
+// Failures the host tests cannot cause from outside, linked in with ld's --wrap (unit.ts) and
+// switched on by environment variables. SPDX-License-Identifier: AGPL-3.0-or-later
+#include <errno.h>
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+
+#include "napa_core.h"
+
+int __real_fsync(int fd);
+int __wrap_fsync(int fd);
+void *__real_realloc(void *p, size_t n);
+void *__wrap_realloc(void *p, size_t n);
+void *__real_malloc(size_t n);
+void *__wrap_malloc(size_t n);
+void *__real_calloc(size_t k, size_t n);
+void *__wrap_calloc(size_t k, size_t n);
+int __real_pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *arg);
+int __wrap_pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *arg);
+
+/* FAULT_FSYNC: the errno of a disk that does not take what was written */
+int __wrap_fsync(int fd) {
+    const char *v = getenv("FAULT_FSYNC");
+    if (!v) return __real_fsync(fd);
+    errno = atoi(v);
+    return -1;
+}
+
+/* FAULT_REALLOC: no more memory for what the mod's own code wants to enlarge */
+void *__wrap_realloc(void *p, size_t n) { return getenv("FAULT_REALLOC") ? NULL : __real_realloc(p, n); }
+
+/* FAULT_ALLOC=n: the n-th piece of memory the mod's own code asks for is not to be had; n+: nor any after it */
+static int none_left(void) {
+    static int asked;
+    const char *v = getenv("FAULT_ALLOC");
+    if (!v) return 0;
+    const int n = __atomic_add_fetch(&asked, 1, __ATOMIC_RELAXED), from = atoi(v);
+    return n == from || (n > from && strchr(v, '+'));
+}
+void *__wrap_malloc(size_t n) { return none_left() ? NULL : __real_malloc(n); }
+void *__wrap_calloc(size_t k, size_t n) { return none_left() ? NULL : __real_calloc(k, n); }
+
+/* FAULT_THREAD: no more threads */
+int __wrap_pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *arg) {
+    return getenv("FAULT_THREAD") ? EAGAIN : __real_pthread_create(t, a, f, arg);
+}
+/* FAULT_MMAP: memory that cannot be mapped */
+void *__real_mmap(void *at, size_t n, int prot, int flags, int fd, off_t from);
+void *__wrap_mmap(void *at, size_t n, int prot, int flags, int fd, off_t from);
+void *__wrap_mmap(void *at, size_t n, int prot, int flags, int fd, off_t from) {
+    return getenv("FAULT_MMAP") ? MAP_FAILED : __real_mmap(at, n, prot, flags, fd, from);
+}
+
+/* FAULT_FINDER: NAPA cannot make its detector */
+napa_detector *__real_napa_create(void);
+napa_detector *__wrap_napa_create(void);
+napa_detector *__wrap_napa_create(void) { return getenv("FAULT_FINDER") ? NULL : __real_napa_create(); }
+/* FAULT_THREADS: nor its threads (napa_core.h: -2) */
+int __real_napa_set_threads(napa_detector *d, int threads);
+int __wrap_napa_set_threads(napa_detector *d, int threads);
+int __wrap_napa_set_threads(napa_detector *d, int threads) { return getenv("FAULT_THREADS") ? -2 : __real_napa_set_threads(d, threads); }
+/* FAULT_FIND: no memory while it looks (napa_core.h: -2) */
+int __real_napa_detect(napa_detector *d, const uint8_t *px, int w, int h, int stride, const napa_params *how, napa_detection *out, int max);
+int __wrap_napa_detect(napa_detector *d, const uint8_t *px, int w, int h, int stride, const napa_params *how, napa_detection *out, int max);
+int __wrap_napa_detect(napa_detector *d, const uint8_t *px, int w, int h, int stride, const napa_params *how, napa_detection *out, int max) {
+    return getenv("FAULT_FIND") ? -2 : __real_napa_detect(d, px, w, h, stride, how, out, max);
+}

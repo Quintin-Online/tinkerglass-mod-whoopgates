@@ -1,0 +1,338 @@
+// fly.c: the program behind Show gates, on a fake goggles tree: a picture with a marker in, a gate over it out.
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { getPriority } from "node:os";
+import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import device from "../../../contract/device.json" with { type: "json" };
+import { linuxC } from "../../../host/testing.ts";
+import { tmpDir } from "../../../host/leftovers.ts";
+import contract from "../contract.json" with { type: "json" };
+import { putVideo } from "./support/display.ts";
+import { Flight } from "./support/flight.ts";
+import { allOff, Goggles, until } from "./support/goggles.ts";
+import { buildDisplay, buildProgram, putAr, putBoot } from "./support/unit.ts";
+
+const { after, afterEach, before, test } = linuxC;
+const TMP = tmpDir("whoopgates-fly-");
+let bin = "", display = "", picture = Buffer.alloc(0);
+const FOV = 117.6, FOCAL = 1080 / (FOV * Math.PI / 180 / 2 / Math.hypot(0.5 * 4 / 3, 0.5));
+before(() => {
+  bin = buildProgram(TMP, "fly");
+  display = buildDisplay(TMP);
+  const file = join(TMP, "picture");
+  const flight = new Flight(TMP);
+  flight.ask(["marker_picture", [flight.marker("circle medium green right"), FOV, 1, 0, 0, 2000], file]);
+  picture = readFileSync(file);
+});
+afterEach(allOff);
+after(() => rmSync(TMP, { recursive: true, force: true }));
+
+interface Setup { lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; before?: (run: string) => void }
+const LENS = `1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`;
+function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
+  const root = from?.root ?? mkdtempSync(join(TMP, "goggles-")), data = join(root, "data-dir"), run = join(root, "run-dir");
+  if (!from) {
+    for (const d of [data, run]) mkdirSync(d);
+    if (o.lens !== "") writeFileSync(join(data, contract.store.lens), o.lens ?? LENS);
+    putVideo(root, {}, o.memory === null ? undefined : o.memory ?? picture);
+    putCores(root, 1);
+    putAr(root);
+    putBoot(root, "one");
+    o.before?.(run);
+  }
+  const g = new Goggles(bin, TMP, { TG_DATA_DIR: data, TG_RUN_DIR: run, WG_PANE: join(root, "pane"), HAL_CALLS: join(root, "calls"), LD_LIBRARY_PATH: o.pane === false ? "/nowhere" : display, ...o.env }, args, root);
+  const read = (p: string) => existsSync(p) ? readFileSync(p, "utf8") : "";
+  return { g, pane: join(root, "pane"), calls: () => read(join(root, "calls")).split("\n"), ar: () => read(join(root, "props/dji.arhome_service")), status: () => read(join(run, contract.fly.status)), state: join(run, contract.fly.state),
+           log: () => read(join(root, device.paths.log, device.files.log)) };
+}
+/** The cores' time so far: a hundred ticks a turn, 30 of them idle. */
+const putCores = (root: string, turn: number) => {
+  mkdirSync(join(root, "proc"), { recursive: true });
+  writeFileSync(join(root, "proc/stat"), `cpu ${50 * turn} 0 ${20 * turn} ${25 * turn} ${5 * turn} 0 0 0\n`);
+};
+/** How many solid green pixels the overlay has, left and right of the marker. */
+function green(pane: string) {
+  if (!existsSync(pane)) return null;
+  const px = readFileSync(pane), n = [0, 0];
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 240 && px[i + 1] > px[i] + 60 && px[i + 1] > px[i + 2] + 60) n[i / 4 % 1920 < 960 ? 0 : 1]++;
+  return n;
+}
+
+test("a marker in the picture brings its gate, on its side", async () => {
+  const p = fly();
+  const [left, right] = await until("the gate", () => { const n = green(p.pane); return n && n[1] > 500 && n; });
+  assert.ok(left === 0 && right > 500, `${left} ${right}`);
+  assert.match(p.status(), /pid=\d+[\s\S]*tone=green\nvalue=On\n/);
+});
+
+test("it says in the log how long everything takes", async () => {
+  const p = fly({}, ["toggle"]);
+  await until("the gate", () => green(p.pane));
+  putCores(p.g.root, 2);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.match(p.log(), /pictures\/s.*AprilTags read (?!0 of)\d+ of \d+.*look [\d.]+.*track [\d.]+.*draw [\d.]+.*show [\d.]+.*search [\d.]+ ms, [\d.]+\/s, each done after [\d.]+ ms, copied in [\d.]+ ms, tags in [1-9]\d* of \d+; rows of two pictures in 0, tags in 0; cores idle 30 %/);
+});
+
+test("without a marker nothing is drawn", async () => {
+  const p = fly({ memory: Buffer.alloc(1440 * 1080, 110) });
+  await until("its status", () => p.status().includes("value=On"));
+  await sleep(600);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.ok(Number(p.log().match(/search \d+ ms, ([\d.]+)\/s/)?.[1]) > 0, "it has searched");
+  assert.ok(!p.calls().includes("display_push_frame"));
+});
+
+test("a picture whose memory cannot be read brings no gates, and the switch still ends it", async () => {
+  const p = fly({ env: { FAULT_MMAP: "1" } });
+  await until("its status", () => p.status().includes("value=On"));
+  await sleep(300);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.ok(!p.calls().includes("display_push_frame"));
+  assert.match(p.log(), /tags in 0 of 0/);
+});
+
+test("the search does not wait for all that other programs do", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  const pid = /pid=(\d+)/.exec(p.status())![1], nice = readdirSync(`/proc/${pid}/task`).map((t) => Number(readFileSync(`/proc/${pid}/task/${t}/stat`, "utf8").split(") ")[1].split(" ")[16]));   // proc(5): the 19th field
+  assert.deepEqual(nice, [getPriority(), getPriority()], "as the program that started it");
+});
+
+test("the switch again ends it, and the overlay with it", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  assert.ok(existsSync(p.state));
+  const again = fly({}, ["toggle"], p.g);
+  assert.equal(await again.g.ended(), 0);
+  assert.equal(await p.g.ended(), 0);
+  assert.deepEqual([p.pane, p.state].map(existsSync), [false, false]);
+  assert.equal(p.status(), "");
+});
+
+test("the mod's page says why it does not start", async () => {
+  for (const [o, why] of [[{ pane: false }, "The overlay cannot be shown"], [{ env: { AR_STUCK: "1" } }, "The overlay cannot be shown"],
+                          [{ memory: null }, "The picture cannot be read"], [{ env: { FAULT_THREAD: "1" } }, "The picture cannot be read"], [{ env: { FAULT_FINDER: "1" } }, "The picture cannot be read"], [{ env: { FAULT_THREADS: "1" } }, "The picture cannot be read"]] as [Setup, string][]) {
+    const p = fly(o);
+    assert.equal(await p.g.ended(), 1, why);
+    assert.ok(p.status().includes(`value=${why}\n`) && !p.status().includes("pid="), `${why}: ${p.status()}`);
+    assert.ok(!existsSync(p.state));
+    assert.equal(p.ar(), "1", why);
+  }
+});
+
+test("without a calibrated lens it says so over the picture, with DJI's AR service back, and shows no gates", async () => {
+  for (const [lens, why] of [["", "Calibrate the lens first"], ["rubbish", "Calibrate the lens again"]]) {
+    const p = fly({ lens });
+    await p.g.shows(why);
+    assert.equal(p.ar(), "1", why);
+    assert.ok(p.status().includes(`value=${why}\n`) && !p.status().includes("pid="), p.status());
+    p.g.press("OK");
+    assert.equal(await p.g.ended(), 1);
+    assert.deepEqual([p.pane, p.state].map(existsSync), [false, false]);
+  }
+});
+
+/** The console, or an app it has started, is open. */
+const popup = (p: { g: Goggles }) => join(p.g.root, device.paths.run, device.files.popup);
+const consoleOpen = (run: string) => { const at = join(run, "..", device.paths.run, device.files.popup); mkdirSync(dirname(at), { recursive: true }); writeFileSync(at, ""); };
+
+test("it says so only when the console is closed and has started no app", async () => {
+  const p = fly({ lens: "", before: consoleOpen });
+  await until("its status", () => p.status().includes("Calibrate the lens first"));
+  await sleep(2500);
+  assert.equal(p.g.screen(), "", "the console is open");
+  rmSync(popup(p));
+  await sleep(500);
+  writeFileSync(popup(p), "");
+  await sleep(2500);
+  assert.equal(p.g.screen(), "", "an app is open");
+  rmSync(popup(p));
+  await p.g.shows("Calibrate the lens first");
+});
+
+test("it says nothing when the lens was calibrated meanwhile", async () => {
+  const p = fly({ lens: "", before: consoleOpen });
+  await until("its status", () => p.status().includes("Calibrate the lens first"));
+  writeFileSync(join(p.g.root, "data-dir", contract.store.lens), LENS);
+  rmSync(popup(p));
+  assert.equal(await p.g.ended(), 1);
+  assert.equal(p.g.screen(), "");
+  assert.ok(!existsSync(p.state));
+});
+
+test("when it cannot say so over the picture, the mod's page and the log do", async () => {
+  const p = fly({ lens: "", env: { TG_UI_FONTS: "/nowhere" } });
+  assert.equal(await p.g.ended(), 1);
+  assert.match(p.status(), /value=Calibrate the lens first\n/);
+  assert.match(p.log(), /cannot show the message: Calibrate the lens first/);
+  assert.ok(!existsSync(p.state));
+});
+
+test("the switch again ends the wait for the console", async () => {
+  const p = fly({ lens: "", before: consoleOpen });
+  await until("its status", () => p.status().includes("Calibrate the lens first"));
+  assert.ok(existsSync(p.state));
+  assert.equal(await fly({}, ["toggle"], p.g).g.ended(), 0);
+  assert.equal(await p.g.ended(), 1);
+  assert.equal(p.g.screen(), "");
+  assert.ok(!existsSync(p.state));
+});
+
+test("without a picture it waits for one", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  putVideo(p.g.root, { on: false });
+  await until("its status", () => p.status().includes("value=No picture"));
+  putVideo(p.g.root, {});
+  await until("its status", () => p.status().includes("value=On"));
+});
+
+test("another panel mode gets another overlay, while DJI's AR service stays stopped and its library loaded", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  putVideo(p.g.root, { panel: [1600, 1200], x: 80 });
+  await until("the new overlay", () => existsSync(p.pane) && readFileSync(p.pane).length === 1600 * 1200 * 4);
+  const props = p.calls();
+  assert.deepEqual(["initialize", "ar 0", "ar 1"].map((c) => props.filter((x) => x === c).length), [1, 1, 0]);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.equal(p.ar(), "1");
+});
+
+test("while a picture of another shape is shown, a video from the Album or another camera, it waits without gates; DJI's AR service stays stopped", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  putVideo(p.g.root, { w: 1920, x: 0, stride: 1920 }, Buffer.alloc(1920 * 1080, 110));
+  await until("its status", () => /tone=amber\nvalue=Waiting\n/.test(p.status()));
+  await until("no gate", () => green(p.pane)!.join() === "0,0");
+  await sleep(300);
+  assert.deepEqual([p.ar(), existsSync(p.state), p.calls().includes("ar 1"), p.calls().includes("display_release_plane")], ["0", true, false, false]);
+  putVideo(p.g.root, {}, picture);
+  await until("the gate again", () => green(p.pane)![1] > 500);
+  assert.match(p.status(), /value=On\n/);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.equal(p.ar(), "1");
+  const told = p.log().split("\n").map((l) => /(DJI's AR service: .*|picture .* on a panel .*|Show gates: .*)/.exec(l)?.[1].replace(/\d+ ms/, "N ms")).filter(Boolean);
+  assert.deepEqual(told, ["DJI's AR service: stopped by us, in N ms", "picture 1440 x 1080 on a panel of 1920 x 1080", "Show gates: On", "picture 1920 x 1080 on a panel of 1920 x 1080", "Show gates: Waiting",
+                          "picture 1440 x 1080 on a panel of 1920 x 1080", "Show gates: On", "DJI's AR service: started again"], "the log has each event, once");
+});
+
+test("a display that refuses the overlay does not end it", async () => {
+  const p = fly({ env: { HAL_FAIL: "display_push_frame" } });
+  await until("some tries", () => p.calls().filter((c) => c === "display_push_frame").length > 2);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.equal(p.ar(), "1");
+  assert.match(p.log(), /the overlay is closed: 0 shown, [1-9]\d* refused/);
+});
+
+test("an AR service that a killed run left stopped is started again", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  await p.g.off();
+  assert.equal(p.ar(), "0");
+  const next = fly({}, ["toggle"], p.g);
+  await until("the next run", () => next.log().match(/the overlay shows/g)?.length === 2);
+  next.g.stop();
+  assert.equal(await next.g.ended(), 0);
+  assert.equal(p.ar(), "1");
+});
+
+test("after a restart of the goggles a service another mod has stopped is left to that mod, also when a run was cut off before it", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  await p.g.off();
+  putBoot(p.g.root, "two");
+  const next = fly({}, ["toggle"], p.g);
+  await until("the next run", () => next.log().match(/the overlay shows/g)?.length === 2);
+  next.g.stop();
+  assert.equal(await next.g.ended(), 0);
+  assert.equal(p.ar(), "0");
+});
+
+test("pictures that all come in one buffer are taken as fast as fields come", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  await sleep(1000);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  const rate = Number(p.log().match(/([\d.]+) pictures\/s/)?.[1]);
+  assert.ok(rate > 20, `${rate} pictures/s`);
+});
+
+test("the layer is given back before DJI's AR service starts", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.ok(p.calls().indexOf("display_release_plane") > 0 && p.calls().indexOf("display_release_plane") < p.calls().indexOf("ar 1"));
+  assert.ok(!p.calls().includes("display_close") && !p.calls().includes("mem_free"));
+});
+
+test("a crash gives DJI's AR service back too", async () => {
+  for (const signal of ["SIGSEGV", "SIGABRT"] as const) {
+    const p = fly();
+    await until("the gate", () => green(p.pane));
+    p.g.stop(signal);
+    assert.notEqual(await p.g.ended(), 0);
+    assert.equal(p.ar(), "1", signal);
+  }
+});
+
+test("a crash ends it also when the AR service cannot be told", async () => {
+  const p = fly({ env: { PROP_HANGS: "1" } });
+  await until("the gate", () => green(p.pane));
+  p.g.stop("SIGSEGV");
+  assert.notEqual(await p.g.ended(), 0);
+});
+
+test("an AR service that a killed run left stopped is started again also when the gates cannot be shown", async () => {
+  const p = fly({ lens: "", before: (run) => {
+    writeFileSync(join(run, contract.fly.state), "pid=999999\nboot=one\n");
+    for (const [name, value] of [["dji.arhome_service", "0"], ["init.svc.dji_arhome", "stopped"]]) writeFileSync(join(run, "../props", name), value);
+  } });
+  await p.g.shows("Calibrate the lens first");
+  p.g.press("OK");
+  assert.equal(await p.g.ended(), 1);
+  assert.match(p.status(), /Calibrate the lens first/);
+  assert.equal(p.ar(), "1");
+});
+
+test("switched off while the AR service is still stopping, it ends at once", async () => {
+  const p = fly({ env: { AR_STUCK: "1" } });
+  await until("the wait", () => p.ar() === "0");
+  const from = Date.now();
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.ok(Date.now() - from < 1000, `${Date.now() - from} ms`);
+  assert.deepEqual([p.ar(), p.status(), existsSync(p.state)], ["1", "", false]);
+});
+
+test("a switch that cannot show its state still shows the gates", async () => {
+  const p = fly({ before: (run) => mkdirSync(join(run, contract.fly.state)) });
+  await until("the gate", () => green(p.pane));
+  assert.match(p.log(), /the switch cannot show/);
+});
+
+test("started by hand without the console's folders it does not run", async () => {
+  assert.equal(await new Goggles(bin, TMP, {}, ["toggle"]).ended(), 1);
+});
+
+test("without memory it ends, and gives everything back", async () => {
+  let ended = 0;
+  for (let n = 1; n <= 12; n++) {
+    const p = fly({ env: { FAULT_ALLOC: String(n) } });
+    const code = await Promise.race([p.g.ended(), until("the gate", () => green(p.pane)).then(() => "runs", () => "runs")]);
+    if (code === "runs") continue;
+    ended++;
+    assert.equal(code, 1, `piece ${n}`);
+    assert.match(p.status(), /tone=red\nvalue=(The picture cannot be read|Not enough memory|The overlay cannot be shown)\n/, `piece ${n}`);
+    assert.equal(readFileSync(join(p.g.root, "props/dji.arhome_service"), "utf8"), "1");
+  }
+  assert.ok(ended >= 6, String(ended));
+});

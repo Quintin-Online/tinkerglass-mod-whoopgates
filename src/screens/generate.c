@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "screens/generate.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "print/card.h"
+#include "screens/frame.h"
+#include "print/sheet.h"
+#include "tg_whoopgates_contract.h"
+#include "tgc.h"
+
+enum { ROW_PAPER, ROW_SEND, ROW_SAVE, ROWS };
+
+/* Makes the sheets, saves them on the card and tells what to do next; -1 when the user leaves the console. */
+static int make(tg_ui *ui, const wg_course *c, int paper, int row) {
+    char card[TGC_PATH_MAX], name[32], text[200];
+    size_t n;
+    char *bytes = wg_sheets(c, paper, &n);
+    if (!bytes) return tg_ui_detail(ui, "Generate Gates", "Not enough memory for the sheets.", 2);
+    snprintf(name, sizeof name, "gates-%s.pdf", wg_papers[paper]);
+    const int did = wg_card_save(tgc_path(card, sizeof card, TG_CARD_PATH), name, bytes, n);
+    free(bytes);
+    if (did == WG_CARD_SAVED && row == ROW_SEND)
+        snprintf(text, sizeof text, "%s is ready. Switch Network on, then AirDrop. Open the address AirDrop shows and download the file there.", name);
+    else if (did == WG_CARD_SAVED)
+        snprintf(text, sizeof text, "Saved as %s/%s. Take the card out and print the file from a computer.", TG_CARD_FOLDER, name);
+    else
+        snprintf(text, sizeof text, "%s", did == WG_CARD_NONE ? "No microSD card. Put one in and try again." :
+                 did == WG_CARD_FULL ? "The card is full. Nothing was saved." : "The card could not be written. Nothing was saved.");
+    return tg_ui_detail(ui, did == WG_CARD_SAVED ? "Print all pages at 100 % size" : "Nothing to print yet", text, did == WG_CARD_SAVED ? 0 : 1);
+}
+
+int wg_generate(tg_ui *ui, const wg_course *c) {
+    for (int paper = 0, sel = ROW_PAPER;;) {
+        const tg_ui_item rows[ROWS] = {
+            [ROW_PAPER] = { .label = "Paper", .value = wg_papers[paper], .kind = TG_ITEM_CHOICE },
+            [ROW_SEND] = { .label = "Send over Wi-Fi", .detail = "With the AirDrop mod", .kind = TG_ITEM_ACTION },
+            [ROW_SAVE] = { .label = "Save to microSD", .detail = "Then print it from a computer", .kind = TG_ITEM_ACTION },
+        };
+        wg_frame_show(ui, &(wg_frame){ .title = "Generate Gates", .note = "", .rows = rows, .n = ROWS, .sel = sel, .back = "all gates" });
+        int key = tg_ui_key(ui, -1);
+        if (key == TG_UI_EXIT) return -1;
+        if (key == TG_UI_BACK) return 0;
+        if (key == TG_UI_UP && sel > 0) sel--;
+        if (key == TG_UI_DOWN && sel < ROWS - 1) sel++;
+        if (sel == ROW_PAPER) {
+            int step = (key == TG_UI_RIGHT || key == TG_UI_OK) - (key == TG_UI_LEFT);
+            paper = (paper + step + TG_PAPER_NAMES_COUNT) % TG_PAPER_NAMES_COUNT;
+        } else if (key == TG_UI_OK && make(ui, c, paper, sel) < 0) return -1;
+    }
+}
