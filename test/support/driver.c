@@ -74,7 +74,7 @@ int main(void) {
         } else if (n == 2 && !strcmp(f[0], "screen")) {
             /* f[1]: keys by their first letter, "o" for OK. The title and note, the rows ("*" at the selected one, a second line in brackets) and what the last key did. */
             static wg_gates g;
-            static const char *const did[] = { "nothing", "changed", "generate", "close" };
+            static const char *const did[] = { "nothing", "changed", "generate", "back", "close" };
             int last = WG_NOTHING;
             wg_gates_begin(&g);
             for (const char *k = f[1]; *k; k++)

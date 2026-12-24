@@ -52,15 +52,17 @@ async function hold(g: Goggles, which: Buffer[], end: string) {
   }
 }
 
-test("the page moved over the picture gives the lens, and it says that it is done and what comes next", async () => {
+test("the page moved over the picture gives the lens, it says that it is done and what comes next, and then opens the console again", async () => {
   const { g, lens } = calibrate();
   await hold(g, pages, "Calibration is done");
   await g.shows("You can fly the gates now");
   const [w, h, ...got] = readFileSync(lens, "utf8").trim().split(" ").map(Number);
   assert.deepEqual([w, h], [W, H]);
   near(got.slice(0, 4), LENS.slice(0, 4), 12);
+  assert.deepEqual(g.asked(), []);
   g.press("OK");
   assert.equal(await g.ended(), 0);
+  assert.deepEqual(g.asked(), ["core.settings\n"]);
 });
 
 test("it says which way the nose goes: a page seen at the top left has to come right or down", async () => {
@@ -69,12 +71,23 @@ test("it says which way the nose goes: a page seen at the top left has to come r
   assert.match(log(g).at(-1)!, /Turn the nose (left|up)$/);
 });
 
-test("BACK leaves without saving", async () => {
+test("BACK goes back to the console without saving", async () => {
   const { g, lens } = calibrate();
   await says(g, "Turn the nose");
   g.press("BACK");
   assert.equal(await g.ended(), 0);
   assert.ok(!existsSync(lens));
+  assert.deepEqual(g.asked(), ["core.settings\n"]);
+});
+
+test("holding BACK leaves the console closed, also from a message", async () => {
+  for (const [which, end] of [[[], ""], [pages, "Calibration is done"], [wrong, "The pictures do not fit together"]] as [Buffer[], string][]) {
+    const { g } = calibrate();
+    if (end) await hold(g, which, end); else await says(g, "Turn the nose");
+    g.press("EXIT");
+    assert.equal(await g.ended(), 0);
+    assert.deepEqual(g.asked(), []);
+  }
 });
 
 test("without a picture it says so, and goes on when there is one", async () => {
@@ -126,6 +139,7 @@ test("pictures that do not fit together are said not to, and can be taken anew",
   await hold(g, wrong, "The pictures do not fit together");
   g.press("BACK");
   assert.equal(await g.ended(), 0);
+  assert.deepEqual(g.asked(), ["core.settings\n"]);
 });
 
 test("a lens that cannot be saved is said to be", { skip: process.getuid?.() === 0 && "root writes anything" }, async () => {
@@ -134,6 +148,7 @@ test("a lens that cannot be saved is said to be", { skip: process.getuid?.() ===
   try { await hold(g, pages, "The lens could not be saved"); } finally { chmodSync(data, 0o755); }
   g.press("OK");
   assert.equal(await g.ended(), 1);
+  assert.deepEqual(g.asked(), ["core.settings\n"]);
 });
 
 test("without the screen or without memory it does not start", async () => {

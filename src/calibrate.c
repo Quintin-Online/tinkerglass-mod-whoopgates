@@ -10,6 +10,7 @@
 #include "app.h"
 #include "lens/calibrate.h"
 #include "lens/keep.h"
+#include "screens/console.h"
 #include "screens/drone.h"
 #include "see/panel.h"
 #include "tg_ui.h"
@@ -71,8 +72,8 @@ static const char *const TODO[] = {
     [WG_SLOWER] = "Hold the drone still", [WG_TILT] = "Move to one side, turn back to the page",
 };
 
-/* Has the drone turned until its pictures tell the lens. 1, or 0 when the user leaves, -1 without memory, -2 when
- * there are as many pictures as there can be and they do not tell it. */
+/* Has the drone turned until its pictures tell the lens. 1, or 0 when the user goes back, -1 without memory, -2 when
+ * there are as many pictures as there can be and they do not tell it, -3 when the user leaves the console. */
 static int pictures(tg_ui *ui, eye *e, wg_calibration *c, wg_lens *lens) {
     int64_t took = 0;
     for (int shown = -1, looks = 0;;) {
@@ -108,23 +109,29 @@ static int pictures(tg_ui *ui, eye *e, wg_calibration *c, wg_lens *lens) {
             shown = now;
         }
         int key = tg_ui_key(ui, BETWEEN_MS);
-        if (key == TG_UI_BACK || key == TG_UI_EXIT) return 0;
+        if (key == TG_UI_BACK) return 0;
+        if (key == TG_UI_EXIT) return -3;
     }
 }
 
-static int run(tg_ui *ui, eye *e, const char *data) {
+/* 0, or -1 when it fails. back: whether the user goes back to the console. */
+static int run(tg_ui *ui, eye *e, const char *data, int *back) {
     static wg_calibration c;
     for (;;) {
         wg_lens lens;
         int done = pictures(ui, e, &c, &lens);
-        if (done == 0 || done == -1) return done;
+        *back = done == 0;
+        if (done == -1) return -1;
+        if (done == 0 || done == -3) return 0;
         if (done == 1) {
             int saved = wg_lens_save(data, c.w, c.h, &lens) == 0;
-            tg_ui_detail(ui, saved ? "Calibration is done" : "The lens could not be saved", saved ? "The lens is saved. You can fly the gates now: put up their AprilTags and switch Show gates on. If it is on already, switch it off and on again." : "Is the storage full? Open Calibrate lens and try again.", saved ? 0 : 2);
+            *back = tg_ui_detail(ui, saved ? "Calibration is done" : "The lens could not be saved", saved ? "The lens is saved. You can fly the gates now: put up their AprilTags and switch Show gates on. If it is on already, switch it off and on again." : "Is the storage full? Open Calibrate lens and try again.", saved ? 0 : 2) >= 0;
             return saved ? 0 : -1;
         }
         tgc_log('W', WG_APP, "the pictures do not tell the lens");
-        if (tg_ui_dialog(ui, "The pictures do not fit together", "Put the page up flat, hold the drone in one place in front of it and only turn it.", "Start again", "Close", 0) <= 0) return 0;
+        int again = tg_ui_dialog(ui, "The pictures do not fit together", "Put the page up flat, hold the drone in one place in front of it and only turn it.", "Start again", "Close", 0);
+        *back = again == 0;
+        if (again <= 0) return 0;
         wg_calibration_begin(&c, e->w, e->h);
     }
 }
@@ -132,7 +139,7 @@ static int run(tg_ui *ui, eye *e, const char *data) {
 int main(void) {
     const char *data = getenv("TG_DATA_DIR");
     eye e = { 0 };
-    int result = -1;
+    int result = -1, back = 0;
     if (!data) {
         tgc_log('E', WG_APP, "no TG_DATA_DIR: start it from the console");
         return 1;
@@ -142,8 +149,9 @@ int main(void) {
     tg_ui *ui = e.panel && e.finder ? tg_ui_open_popup_at(WG_APP, 0, 0, TG_UI_W, TG_UI_H) : NULL;
     if (ui) {
         tg_ui_key_sounds(ui);
-        result = run(ui, &e, data);
+        result = run(ui, &e, data, &back);
         tg_ui_close(ui);
+        if (back) wg_console_open();
     } else tgc_log('E', WG_APP, "cannot show the Calibrate lens screen");
     if (e.finder) wg_finder_close(e.finder);
     if (e.panel) wg_panel_close(e.panel);

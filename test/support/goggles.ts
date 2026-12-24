@@ -1,6 +1,6 @@
 // The program on a fake goggles tree, driven button by button as the platform's tg ui does (docs/dev.md, Driving the UI).
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import device from "../../../../contract/device.json" with { type: "json" };
@@ -16,10 +16,12 @@ export class Goggles {
   private readonly child: ChildProcess;
   private readonly state: string;
   readonly root: string;
+  readonly menu: string;           // where core.menu finds launch requests
   constructor(bin: string, tmp: string, env: Record<string, string | undefined>, args: string[] = [], root = mkdtempSync(join(tmp, "goggles-"))) {
     this.root = root;
     const run = join(root, device.paths.run);
-    for (const d of [join(root, device.paths.log), join(run, dirname(device.files.popup))]) mkdirSync(d, { recursive: true });
+    this.menu = join(run, dirname(device.files.launch));
+    for (const d of [join(root, device.paths.log), join(run, dirname(device.files.popup)), this.menu]) mkdirSync(d, { recursive: true });
     writeFileSync(join(run, device.files.ui_state_req), "test");
     this.state = join(run, device.files.ui_state);
     this.child = spawn(bin, args, { stdio: ["pipe", "ignore", "ignore"],
@@ -37,6 +39,8 @@ export class Goggles {
     await until("the program to end", () => this.child.exitCode !== null || this.child.signalCode !== null);
     return this.child.exitCode;
   }
+  /** What core.menu has been asked to start. */
+  asked(): string[] { return readdirSync(this.menu).map((f) => readFileSync(join(this.menu, f), "utf8")); }
   stop(signal: NodeJS.Signals = "SIGTERM") { this.child.kill(signal); }
   async off() { this.child.kill("SIGKILL"); await this.ended(); }
 }

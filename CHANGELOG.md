@@ -1,3 +1,7 @@
+# 0.2.2
+
+- BACK from the Gates and Calibrate lens screens opens the tinkerglass menu again, and so does closing the message that the calibration is done. Holding BACK closes everything, as before.
+
 # 0.2.1
 
 - Built with tinkerglass SDK 1.6.0, before with 1.9.0.

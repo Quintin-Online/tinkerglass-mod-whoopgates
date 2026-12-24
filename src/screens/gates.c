@@ -74,7 +74,7 @@ static int go_to(wg_gates *g, int open, int sel) {
 /* step: 1 for Right, -1 for Left */
 static int list_key(wg_gates *g, int key, int step) {
     int gate = g->sel - ROW_GATES;
-    if (key == TG_UI_BACK) return WG_CLOSE;
+    if (key == TG_UI_BACK) return WG_BACK;
     if (g->sel == ROW_COUNT) {
         int n = g->course.n + step;
         if (!step || n < 1 || n > TG_GATE_MAX) return WG_NOTHING;
