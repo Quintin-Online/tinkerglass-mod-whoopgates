@@ -7,7 +7,7 @@
   "sdk": "^1.6.0",
   "id": "whoopgates",
   "name": "Whoop Gates",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "summary": "Virtual AR racing gates for tiny whoops: print an AprilTag for each gate, calibrate the drone lens and fly through it in the goggles.",
   "description": "Set up the gates on the goggles: how many, and each one's shape, size, colour and side. The goggles make a PDF with an AprilTag for each gate and a lens calibration page and save it on the microSD card. Send it over Wi-Fi with the AirDrop mod, or copy it from the microSD card to your computer yourself, and print it. Calibrate the lens with the last page, and again for another drone camera: the screen shows you how to turn the drone. Then put up the AprilTags and switch Show gates on: each gate is drawn over the video beside its AprilTag, turned as the AprilTag is seen. The AprilTag says what its gate looks like, so the goggles save no gates.",
   "images": ["docs/screenshots/gate.jpg"],

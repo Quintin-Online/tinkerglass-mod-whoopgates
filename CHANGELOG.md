@@ -1,3 +1,7 @@
+# 0.2.1
+
+- Built with tinkerglass SDK 1.6.0, before with 1.9.0.
+
 # 0.2.0
 
 - Beta: calibrating the lens and showing the gates work on Goggles 3, with an analog camera and with a DJI O4 Wide.
