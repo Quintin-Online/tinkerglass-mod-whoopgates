@@ -64,10 +64,10 @@ test("OK takes the next choice too", () => {
   assert.deepEqual(screen(TWO, "ddoo"), screen(TWO, "ddor"));
 });
 
-test("BACK goes from a gate's page to its row in the list, and from the list out", () => {
+test("BACK goes from a gate's page to its row in the list, and from the list back to the console", () => {
   assert.deepEqual(screen(TWO, "ddorb"), ["Gates", "Number of gates: 2", "Gate 1 (Square · Small · Green · Left)",
     "*Gate 2 (Arch · Medium · Orange · Right)", "Generate Gates", "changed"]);
-  assert.equal(screen(TWO, "b").at(-1), "close");
+  assert.equal(screen(TWO, "b").at(-1), "back");
 });
 
 test("holding BACK leaves from anywhere", () => {

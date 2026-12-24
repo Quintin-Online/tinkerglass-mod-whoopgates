@@ -21,8 +21,9 @@ typedef struct {
     const char *note;                       /* what is to be put right, or "" */
 } wg_gates;
 
-/* what a key did; WG_CHANGED: the screen is another now; WG_GENERATE: show the Generate Gates screen */
-enum { WG_NOTHING, WG_CHANGED, WG_GENERATE, WG_CLOSE };
+/* what a key did; WG_CHANGED: the screen is another now; WG_GENERATE: show the Generate Gates screen; WG_BACK: back to
+ * the console; WG_CLOSE: leave that too */
+enum { WG_NOTHING, WG_CHANGED, WG_GENERATE, WG_BACK, WG_CLOSE };
 
 void wg_gates_begin(wg_gates *g);               /* one gate */
 int wg_gates_key(wg_gates *g, int key);         /* key: enum tg_ui_key */

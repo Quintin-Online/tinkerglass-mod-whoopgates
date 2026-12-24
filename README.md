@@ -12,7 +12,7 @@ tiny whoops. Each gate has a printed AprilTag, which says what the gate looks li
 ## Using it
 
 1. **Gates**: choose how many, and each one's shape, size, colour and the side of its AprilTag it stands on.
-   Nothing is saved: the printed sheets are the gates.
+   Nothing is saved: the printed sheets are the gates. BACK goes back one screen, and from Gates and Calibrate lens to the tinkerglass menu; holding BACK closes everything.
 2. **Gates > Generate Gates**: choose A4 or Letter. The sheets are saved as `DCIM/WhoopGates/gates-A4.pdf` (or `gates-Letter.pdf`) on the
    microSD card.
    - **Send over Wi-Fi**: then switch Network on, then [AirDrop](https://github.com/Quintin-Online/tinkerglass-mod-airdrop), and download the file in a browser.
@@ -61,6 +61,7 @@ The printed sheets are the gates, so several pilots can fly the same track. Each
   | `gates-A4.pdf` or `gates-Letter.pdf`, in `DCIM/WhoopGates` on the microSD card | the sheets to print, only when you choose Send over Wi-Fi or Save to microSD |
   | `fly.state`, in the mod's run folder (`TG_RUN_DIR`) | that Show gates is on; gone when it is off |
   | `status`, in the same folder | what Home and the mod's page show while Show gates is on; it stays, with the reason, when Show gates ends because of a problem |
+  | `launch-whoopgates-…`, in `menu` in tinkerglass's run folder (`TG_FILE_LAUNCH`) | the request to open the tinkerglass menu again, when you go back from the Gates or Calibrate lens screen; tinkerglass removes it when it opens the menu |
 
 - It opens no network connection. AirDrop sends the files below the card's `DCIM` folder, over the connection of Network; this mod requires both.
 
@@ -131,6 +132,7 @@ node mods-external/whoopgates/test/camera/range.ts                    # how far 
 | `src/app.h` | the mod's name |
 | `src/screens/gates.c` | the Gates screen's rows and keys, without its drawing |
 | `src/screens/generate.c` | the Generate Gates screen |
+| `src/screens/console.c` | opens the tinkerglass menu again |
 | `src/screens/drone.c` | the drawing of the drone on the Calibrate lens screen |
 | `src/screens/notice.c` | a message over the video while no screen of the mod is open |
 | `src/screens/frame.c` | what the screens share: the card with rows under a title |
