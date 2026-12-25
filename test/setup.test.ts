@@ -26,10 +26,10 @@ test("the gates are chosen with the joystick, and nothing of them is saved", asy
   assert.deepEqual(readdirSync(data), []);
 });
 
-test("gates that would share a marker are said to look the same", async () => {
+test("gates that would share a marker are said to be too much alike", async () => {
   const g = new Goggles(bin, TMP, {});
-  g.press("RIGHT", "RIGHT", "RIGHT");
-  await g.shows("gates look the same");
+  for (const more of [1, 2, 3]) g.press("RIGHT", ...Array(more + 1).fill("DOWN"), "OK", "DOWN", "DOWN", ...Array(more).fill("LEFT"), "BACK", ...Array(more + 1).fill("UP"));
+  await g.shows("Too many alike");
 });
 
 test("BACK from the gates opens the console again, once the screen is gone", async () => {

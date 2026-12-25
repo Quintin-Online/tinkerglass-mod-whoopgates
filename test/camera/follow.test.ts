@@ -49,3 +49,17 @@ test("a gate's marker is found from two metres and followed all the way in, stra
   }));
   assert.deepEqual(missed, []);
 });
+
+test("a turned marker in an analog camera's picture is read turned as it is", { skip }, async () => {
+  const wrong: string[] = [];
+  await Promise.all([-45, -30, 30, 45].map(async (turned) => {
+    const raw = join(TMP, `turned${turned}.raw`), seen = Array.from({ length: PICTURES }, (_, i) => join(TMP, `turned${turned}-${i}.raw`));
+    f.ask(["marker_picture", [MARK, FOV, 0, 0, turned, 2250, 1280, 240], raw]);     // from further away its two tilts look the same
+    await air(aired, raw, camera.good, seen);
+    for (const file of seen) {
+      const off = f.numbers("stands", [W, H, ...LENS], file)[1] / rad(1) - turned;
+      if (!(Math.abs(off) < 10)) wrong.push(`${turned} degrees: ${off.toFixed(0)} off`);
+    }
+  }));
+  assert.deepEqual(wrong, []);
+});

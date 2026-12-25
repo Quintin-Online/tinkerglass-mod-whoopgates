@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "lens/fit.h"
-#include "see/pose.h"
+#include "see/markers/pose.h"
 
 #define LENS 6                  /* a lens's numbers: fx, fy, cx, cy, k1, k2 */
 #define POSE 6
@@ -20,6 +20,7 @@ void wg_calibration_begin(wg_calibration *c, int w, int h) {
     memset(c, 0, sizeof *c);
     c->w = w;
     c->h = h;
+    c->next = -1;
 }
 
 static void view_of(const wg_mark *marks, int n, wg_view *v) {
@@ -83,18 +84,32 @@ static unsigned parts_of(const wg_calibration *c, const wg_view *v) {
     return parts;
 }
 
-/* The way from the page to the nearest part that has not been seen yet. */
-static int way(const wg_calibration *c, const wg_view *v) {
-    double at[2], x = 0, y = 0, least = INFINITY;
+/* from the page's middle in the picture to that of a part */
+static void to_part(const wg_calibration *c, const wg_view *v, int part, double by[2]) {
+    double at[2];
     middle(v, at);
+    by[0] = (part % TG_CALIBRATION_PARTS_ACROSS + 0.5) * c->w / TG_CALIBRATION_PARTS_ACROSS - at[0];
+    by[1] = (part / TG_CALIBRATION_PARTS_ACROSS + 0.5) * c->h / TG_CALIBRATION_PARTS_DOWN - at[1];
+}
+
+/* Once the next part has been seen: the missing one nearest to the page. */
+static void go_on(wg_calibration *c, const wg_view *v) {
+    if (c->next >= 0 && !(c->seen >> c->next & 1)) return;
+    double least = INFINITY, by[2];
+    c->next = -1;
     for (int i = 0; i < WG_PARTS; i++) {
-        double dx = (i % TG_CALIBRATION_PARTS_ACROSS + 0.5) * c->w / TG_CALIBRATION_PARTS_ACROSS - at[0], dy = (i / TG_CALIBRATION_PARTS_ACROSS + 0.5) * c->h / TG_CALIBRATION_PARTS_DOWN - at[1];
-        if (c->seen >> i & 1 || hypot(dx, dy) >= least) continue;
-        least = hypot(dx, dy);
-        x = dx;
-        y = dy;
+        to_part(c, v, i, by);
+        if (c->seen >> i & 1 || hypot(by[0], by[1]) >= least) continue;
+        least = hypot(by[0], by[1]);
+        c->next = i;
     }
-    return fabs(x) >= fabs(y) ? x > 0 ? WG_RIGHT : WG_LEFT : y > 0 ? WG_DOWN : WG_UP;
+}
+
+/* The way from the page to the next part. */
+static int way(const wg_calibration *c, const wg_view *v) {
+    double by[2];
+    to_part(c, v, c->next, by);
+    return fabs(by[0]) >= fabs(by[1]) ? by[0] > 0 ? WG_RIGHT : WG_LEFT : by[1] > 0 ? WG_DOWN : WG_UP;
 }
 
 /* What is wrong with the page as it is held, or TAKEN when nothing is. */
@@ -114,6 +129,7 @@ int wg_calibration_see(wg_calibration *c, const wg_mark *marks, int n, int64_t m
     int slow = moved(&c->last, &v) * 1080 / c->h <= TG_CALIBRATION_MOVE_PX + TG_CALIBRATION_MOVE_PX_S * (double)(ms - c->last_ms) / 1000;
     c->last = v;
     c->last_ms = ms;
+    if (v.n) go_on(c, &v);
     int todo = wrong(c, &v);
     if (todo != WG_TAKEN) return todo;
     unsigned parts = parts_of(c, &v);
@@ -122,6 +138,7 @@ int wg_calibration_see(wg_calibration *c, const wg_mark *marks, int n, int64_t m
     } else if (!(parts & ~c->seen)) return way(c, &v);
     if (!slow) return WG_SLOWER;
     c->seen |= parts;
+    go_on(c, &v);
     c->kept[c->n++] = v;
     return WG_TAKEN;
 }

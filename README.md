@@ -5,48 +5,50 @@ tiny whoops. Each gate has a printed AprilTag, which says what the gate looks li
 
 ![Two gates beside their AprilTags, in the goggles' recording of a DJI O4 camera](docs/screenshots/gate.jpg)
 
-**Status: beta.** Flown on DJI Goggles 3 (firmware `01.00.1600`) with two drones: a BETAFPV Air65 II Brushless Whoop - Freestyle, analog, and a BETAFPV Meteor65 Pro II Drone HD with DJI O4 Wide, digital.
-
-**For the best results use a DJI O4 Wide.** It showed the gates sooner and more often than analog: see [Flight results](#flight-results).
+**Status: beta.** Flown on DJI Goggles 3 (firmware `01.00.1600`) with a BETAFPV Air65 II Brushless Whoop - Freestyle (analog) and a BETAFPV Meteor65 Pro II Drone HD with DJI O4 Wide (digital).
+The O4 Wide shows the gates sooner and more often: see [Flight results](#flight-results).
 
 ## Using it
 
-1. **Gates**: choose how many, and each one's shape, size, colour and the side of its AprilTag it stands on.
-   Nothing is saved: the printed sheets are the gates. BACK goes back one screen, and from Gates and Calibrate lens to the tinkerglass menu; holding BACK closes everything.
-2. **Gates > Generate Gates**: choose A4 or Letter. The sheets are saved as `DCIM/WhoopGates/gates-A4.pdf` (or `gates-Letter.pdf`) on the
-   microSD card.
-   - **Send over Wi-Fi**: then switch Network on, then [AirDrop](https://github.com/Quintin-Online/tinkerglass-mod-airdrop), and download the file in a browser.
-   - **Save to microSD**: then take the card out and print the file from a computer.
-3. Print all pages at 100 % size. Each gate has a page; the last page is for calibrating the lens.
-4. **Calibrate lens**: one lens is saved, so do it again when you change to another drone camera. Put the last page up flat, hold the drone in one place in
-   front of it and only turn it, until the page was seen in all parts of the picture. The screen shows which parts are missing and, with a drawing of the drone, what to do
-   (closer, back, nose left, nose up …), and says when the calibration is done.
+1. Choose and print the gates: see [Choosing and printing gates](#choosing-and-printing-gates).
+2. **Calibrate lens**: put the last page up flat and do what the screen says. One lens is saved, so do it again when you change to another drone camera.
+3. Put the AprilTags up flat and upright, facing the drone, anywhere in the room.
+4. **Show gates**: switch it on and fly. Without a calibrated lens it shows no gates and says so over the video.
 
-   ![Calibrate lens over a simulated camera picture: the drawing of the drone says to move closer, then to turn the nose left; green frames where the page is still to be seen](docs/screenshots/calibrate.jpg)
+BACK goes back one screen, and from Gates and Calibrate lens to tinkerglass. Holding BACK closes everything.
 
-5. Put each sheet up flat and upright, facing the drone. The sheet says what the gate looks like and on which side it appears; for
-   another look print another sheet. Up to three gates can be exactly the same:
-   shape, size, colour and side. Change any one of these and you can have three more, so three medium blue squares on the left of their AprilTags
-   and three on the right make six.
-6. **Show gates**: switch it on and fly. Without a calibrated lens it shows no gates and says so over the video. It cannot be on together with another mod that draws over the video (OverLap, PC Display).
+![Calibrate lens over a simulated camera picture: move closer, then turn the nose left; the next frame is amber, finished ones have a green tick](docs/screenshots/calibrate.jpg)
 
-### Racing together
+Several pilots can fly the same track: each needs this mod, and a lens calibrated for their own drone.
 
-The printed sheets are the gates, so several pilots can fly the same track. Each needs DJI Goggles 3 with this mod, and calibrates the lens for the camera of their own drone. Everyone then sees the same gates in the same places.
+### Choosing and printing gates
+
+![Gates: the list of gates, the page of a gate with its picture beside the AprilTag, and Print gates](docs/screenshots/gates.jpg)
+
+1. Open **Gates** and set **Number of gates**.
+2. Open a gate and choose its shape, size, colour and the side of the AprilTag it stands on. The picture shows how it will look. Up to three gates can be exactly the same; change the shape, size, colour or side and you can have three more.
+3. Back in the list, open **Print gates** and choose the paper, A4 or Letter.
+4. Get the PDF:
+   - **Send over Wi-Fi**: switch Network on, then [AirDrop](https://github.com/Quintin-Online/tinkerglass-mod-airdrop), and download it in a browser.
+   - **Save to microSD**: take the card out and open `DCIM/WhoopGates` on a computer.
+5. Print all pages at 100 % size: one page for each gate, and a last page for calibrating the lens.
+
+The goggles do not save the gates, the printed sheets are the gates. For another look, print another sheet.
 
 ## What it does on the goggles
 
-- It adds no code to the stock UI, hooks nothing of DJI's and opens no network connection. AirDrop, which this mod requires together with Network, sends the sheets.
-- Calibrate lens and Show gates read the video layer from the display's memory (`/dev/mem`, opened for reading only), and what the display shows from `/proc/display`.
-- Show gates draws on the overlay layer (GFX1), below DJI's menus and signs. DJI's AR service owns that layer: Show gates stops it, and starts it again when it ends, also after a crash.
-  If the program is killed, the next run of Show gates or a restart of the goggles starts the service again.
-- [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. A search of the whole picture finds new ones, and takes about 21 % of one processor core with analog and 30 % with the DJI O4 Wide (from the log of the flights below; it is limited to 40 %).
-  Known ones are followed in a small part of every picture. One that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like.
-- While the picture has another shape than the lens was calibrated for, a video from the Album for example, Show gates waits without gates.
-- Every 10 s Show gates writes to the log how long its steps took and how many AprilTags it read.
-- These are all the files it writes, besides the log:
+- It adds **no code to the stock UI**, hooks nothing of DJI's and opens **no network connection**. AirDrop, which this mod requires together with Network, sends the PDF.
+- Calibrate lens and Show gates **only read** the video, from the display's memory (`/dev/mem`, opened for reading only), and what the display shows, from `/proc/display`.
+- Show gates (the program `fly`) draws on the overlay layer (GFX1) with DJI's display library (`/dev/ion0`, `/dev/dji_display`). DJI's AR service owns that layer: Show gates stops it (the property `dji.arhome_service`),
+  and starts it again when it ends, also after a crash. If the program is killed, the next run of Show gates or a restart of the goggles does.
+- DJI's menus are on top of the gates. Once Show gates has been switched off, DJI moves its menus down a layer; switched on again, the gates are then on top of the menus, until the goggles restart.
+- While the picture has another shape than the lens was calibrated for, a video from the Album for example, Show gates waits without gates. DJI's AR service stays stopped meanwhile.
+- It cannot be on together with another mod that draws over the video (OverLap, PC Display).
+- [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. The search of the whole picture is limited to 40 % of one processor core. Known ones are followed in a small part of every picture; one that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like. Following and drawing run at a higher priority than the goggles' ordinary programs (nice -10); the search of the whole picture does not.
+- The log says what Calibrate lens asks for and the lens it finds, when Show gates starts, stops or changes state, where DJI's menus and the gates are among the display's layers whenever that changes, and every 10 s how long its steps took, how many AprilTags it read and how idle the processor is (from `/proc/stat`).
+- It **writes** only its log and these files:
 
-  | File | |
+  | File | What it is |
   |---|---|
   | `lens`, in the mod's data folder | the calibrated lens |
   | `gates-A4.pdf` or `gates-Letter.pdf`, in `DCIM/WhoopGates` on the microSD card | the sheets to print |
@@ -55,34 +57,56 @@ The printed sheets are the gates, so several pilots can fly the same track. Each
 
 ## Flight results
 
-Two flights with the analog drone and a short one with the digital one, with the same build and two printed gates, indoors. From the goggles' own recordings and the mod's log.
+Indoors, from the goggles' recordings and the mod's log. One flight with each drone, with version 0.2.3 and three printed gates.
 
-| | DJI O4 Wide (digital) | Analog |
+| Measured | DJI O4 Wide | Analog |
 |---|---|---|
-| Drone | BETAFPV Meteor65 Pro II Drone HD w/ DJI O4 Wide | BETAFPV Air65 II Brushless Whoop - Freestyle |
-| Calibrating the lens | 6 pictures in 9 s, fits to 1.9 pixels | 6 pictures in 13 s, fits to 1.4 pixels |
-| Approaches to a gate | 10 | 49 |
-| Gate never shown | 0 | 0 |
-| Gate appears after its AprilTag can first be read (median) | less than 0.1 s | 0.3 s |
-| The same, at most | 0.6 s | 0.9 s |
-| Gate shown, of the pictures in which its AprilTag can be read | 97 % | 85 % |
-| Gate missing for a moment during an approach | never | never |
-| Gate more than two widths of its AprilTag away from where it should be, of the pictures in which both are whole | 1 of 566 | 0 of 1479 |
-| Pictures a second that `fly` took in flight | 53 to 57 | 41 to 54 |
-| Overlay pictures the display refused | 1 of 1398 | 0 of 2099 |
-| Search of the whole picture, of one processor core (average; at most, over 10 s) | 30 %; 31 % | 21 %; 24 % |
+| Calibrating the lens | 7 pictures in 13 s, fits to 1.4 pixels | 4 pictures in 9 s, fits to 1.6 pixels |
+| An AprilTag is read from as far as, by the calibrated lens | about 5 m | about 3 m |
+| Pictures in which an AprilTag is read, gaps of over 0.5 s left out, while it moves by less than 800 pixels a second | 83 % | 80 % |
+| The same, while it moves faster | 75 % | 75 % |
+| Approaches to a gate | 63 | 62 |
+| Gate never shown | 0 | 1, its AprilTag far away and in view for 0.8 s |
+| Gate appears after its AprilTag can first be read (median) | 0.13 s | 0.35 s |
+| The same, at most | 2.3 s, its AprilTag far away and read in every tenth picture | 1.9 s |
+| Gate shown at its place and size, of the pictures in which its AprilTag can be read | 96 % | 78 % |
+| Gate missing for 0.12 s or more while its AprilTag is in the picture, after it was shown | 3 times, for 0.2 to 0.6 s | once, for 0.4 s |
+| Gate at a wrong tilt and too small for a moment during an approach, after it was right | 5 times, for 0.1 to 0.5 s | 5 times, for 0.2 to 0.5 s |
+| Gate swings round just before the drone passes it, in the passes close by a gate, looked at every 0.12 s | 0 of 26 | 1 of 31 |
+| Gate more than two widths of its AprilTag away from where it should be, of the pictures in which both are whole | 3 of 7296 | 26 of 3392 |
+| Pictures a second that Show gates took in flight | 46 to 59 | 39 to 55 |
+| Overlay pictures the display refused | 2 of 4771 | 0 of 2191 |
+| Search for AprilTags, of one processor core | 30 % | 20 % |
 
-Also seen on the goggles: DJI's quick menu and a DJI notice on top of the gates, the same track flown with both drones, and a video from the Album played while Show gates was on.
+What is not perfect yet is in the [Backlog](#backlog).
 
-What is not perfect yet:
+## What is and is not validated
 
-- With an analog camera, small gates far away shake now and then.
-- In a hard turn a gate trails behind its AprilTag for a moment, and the AprilTag is read less often.
-- An AprilTag under the crosshair in the middle of the picture is read less often.
+| What | How far |
+|---|---|
+| The screens, the PDF and the card | host-tested (`test/`), also under ASan and UBSan; the screens and the PDF **validated on hardware**: the lenses were calibrated and the gates flown with the printed pages |
+| The AprilTags in the PDF | read back at their size, from pictures of the pages, by what `fly` finds AprilTags with (`src/see/markers/find.c`); one is compared with AprilTag's own drawing of it |
+| How far away an AprilTag is read | host-tested in simulated pictures; **validated on hardware** with both drones: see Flight results |
+| Calibrating the lens, following an AprilTag, the gates drawn | host-tested in simulated pictures, the overlay against a stand-in for DJI's display library; **validated on hardware** with both drones: see Flight results |
+| DJI's quick menu and a DJI notice over the gates | **validated on hardware** with DJI's menus at their usual place: on top of the gates, seen in a recording |
+| With 0.2.3: the gates and DJI's menus never at the same place among the display's layers | host-tested; **validated on hardware**, also with Show gates switched off and on again |
+| The same track for different drones | **validated on hardware**: the same three printed gates flown with both drones, one after the other, each after calibrating the lens for its own camera |
+| A video from the Album while Show gates is on | **validated on hardware** after gates over a DJI O4's picture, with Show gates switched off and on again in between: `fly` waited without gates, the goggles' buttons worked afterwards, and Show gates switched off |
+| With 0.2.3: the tilt of a gate on the way in | host-tested in simulated pictures of both cameras; **validated on hardware** with both drones: see Flight results |
+| With 0.2.3: the new Calibrate lens screen | host-tested; **validated on hardware** with both drones: see Flight results |
+| With 0.2.3: the picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
+| With 0.2.3: following a blurred AprilTag in a fifth to a ninth of the time | the same AprilTags found as before in eight recordings of both cameras; the speed measured on a computer. Flown with both drones |
+| With 0.2.3: following and drawing at a higher priority | host-tested; **validated on hardware** with both drones: the goggles allow it |
 
-## Planned
+## Backlog
 
 - A lap timer.
+- A gate now and then takes a wrong tilt and looks too small for up to half a second, or is missing for a moment.
+- On analog, small gates far away shake now and then.
+- In a hard turn a gate trails behind its AprilTag for a moment.
+- On analog, a gate stands still for 0.1 to 0.2 s when its AprilTag leaves the picture just before the drone flies through.
+- An AprilTag under the crosshair is read less often.
+- The corners of a blurred AprilTag: read more exactly in simulated pictures, not in the recordings of the flights.
 
 ## Developing
 
@@ -90,6 +114,9 @@ Place the checkout under the platform's `mods-external/` (docs/dev.md, Local mod
 need the Analog FPV mod's checkout there, as `analog`; without it they are skipped.
 
 ```sh
+git clone https://github.com/tinkerglass-org/tinkerglass
+git clone https://github.com/Quintin-Online/tinkerglass-mod-whoopgates tinkerglass/mods-external/whoopgates
+cd tinkerglass && pnpm install
 pnpm tg dev build --only=whoopgates     # compile for the goggles; regenerates gen/ from contract.json
 export NODE_OPTIONS="--import $PWD/node_modules/tsx/dist/loader.mjs"   # only where node cannot run TypeScript itself
 node --test "mods-external/whoopgates/test/**/*.test.ts"        # host tests (Linux, a C compiler)
@@ -97,14 +124,14 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-| Source | |
+| Source | What it does |
 |---|---|
 | `src/setup.c`, `src/calibrate.c`, `src/fly.c` | the programs: the Gates screen, Calibrate lens, Show gates |
-| `src/screens/` | what the screens share, their rows and messages |
+| `src/screens/` | `gates/`: the Gates and Print gates screens; `lens/`: what Calibrate lens draws; `shared/`: messages, and the way back to the tinkerglass menu |
 | `src/course/` | the gates, and the number of the AprilTag that stands for each |
 | `src/lens/` | the lens: its model, the calibration, the saved file |
-| `src/see/` | the picture on the panel, the AprilTags in it and how they stand |
-| `src/fly/` | following the AprilTags, drawing the gates, the overlay |
+| `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand |
+| `src/fly/` | `follow/`: following the AprilTags; `draw/`: the gates' shapes and their glow; `display/`: the overlay; `run/`: its pace, its cost and its switch |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |
 | `third_party/napa` | NAPA, with only the tag family the gates use |

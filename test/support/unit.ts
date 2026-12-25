@@ -28,12 +28,12 @@ export const library = (name: string, flags: string[], [first, ...rest]: string[
 /** as its CMakeLists.txt and mod.json have it */
 export const buildNapa = () => library("libnapa.so", ["-O2", "-ffp-contract=off"], [join(NAPA, "napa_core.c")], [NAPA]);
 
-const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "napa_create", "napa_set_threads", "napa_detect"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
+const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "setpriority", "napa_create", "napa_set_threads", "napa_detect_options"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
 
 /** main with the mod's sources, the platform's screen toolkit and faults.c's failures; returns its path. */
 function build(name: string, main: string, more: string[] = []): string {
   const ui = library("libui.so", ["-O2", "-DTG_HOST", "-Wl,--wrap=fsync", ...PLATFORM_INCLUDES], UI, PLATFORM_DIRS), theirs = [WRAPPED, buildNapa(), ui, "-lm"];
-  const units = globSync("*/*.c", { cwd: SRC }).map((f) => join(SRC, f));
+  const units = globSync("*/**/*.c", { cwd: SRC }).map((f) => join(SRC, f));
   const mod = built("libmod.so", join(HERE, "faults.c"), ["-O2", "-shared", "-fPIC", ...CFLAGS, ...units, join(ANDROID, "android.c"), ...theirs], SOURCES);
   return built(name, main, ["-O2", ...CFLAGS, ...more, WRAPPED, mod, ...theirs], SOURCES);
 }
@@ -70,7 +70,7 @@ export const places = (gate: string) => gate.split(" ").map((w, i) => LISTS[i].i
 export const gatesField = (gates: string[]) => gates.map((g) => places(g).join(" ") + ";").join("");
 
 /** Two gates, and the joystick's way to them on the Gates screen and back to its first row: u d l r, o for OK, b for BACK. */
-export const TWO = { gates: ["square small green left", "circle medium orange right"], keys: "rdoddrrrbdordrdrdrbuu" };
+export const TWO = { gates: ["square small green left", "circle medium orange right"], keys: "rdoddrrrbdordrddrbuu" };
 
 /** The gates' sheets as the driver writes them; dir: where to. */
 export function sheets(bin: string, dir: string, gates: string[], paper: string): string {

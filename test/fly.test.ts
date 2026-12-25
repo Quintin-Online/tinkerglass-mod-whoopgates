@@ -29,7 +29,7 @@ afterEach(allOff);
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 /** clock: the time that passes for the program's waits, ms, instead of the real one (faults.c). */
-interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; before?: (run: string) => void }
+interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number; before?: (run: string) => void }
 /** No wait of the program takes long. */
 const NO_WAIT = 1e9;
 const LENS = `1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`;
@@ -39,7 +39,7 @@ function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
   if (!from) {
     for (const d of [data, run]) mkdirSync(d);
     if (o.lens !== "") writeFileSync(join(data, contract.store.lens), o.lens ?? LENS);
-    putVideo(root, {}, o.memory === null ? undefined : o.memory ?? picture);
+    putVideo(root, { ui: o.ui ?? 2 }, o.memory === null ? undefined : o.memory ?? picture);
     putCores(root, 1);
     putAr(root);
     putBoot(root, "one");
@@ -71,6 +71,44 @@ test("a marker in the picture brings its gate, on its side", async () => {
   const [left, right] = await until("the gate", () => { const n = green(p.pane); return n && n[1] > 500 && n; });
   assert.ok(left === 0 && right > 500, `${left} ${right}`);
   assert.match(p.status(), /pid=\d+[\s\S]*tone=green\nvalue=On\n/);
+});
+
+/** Where the overlay was asked to, in turn. */
+const placed = (calls: string[]) => calls.filter((c) => c.startsWith("place ")).map((c) => Number(c.slice(6)));
+
+/** What the log says of places, in turn. */
+const told = (log: string) => [...log.matchAll(/DJI's menus at place ([12]|-1 \(dropped by the display\)): the gates go to place (\d)|the overlay is at place (\d)/g)].map((m) => m[3] ? `at ${m[3]}` : `menus ${m[1]}, gates to ${m[2]}`);
+
+test("the gates never take the place of DJI's menus, or the display drops one of the two", async () => {
+  // switched off and on again, 2026-12-11: DJI's AR service had moved the menus from 2 to 1
+  for (const [ui, place] of [[2, 1], [1, 2], [-1, 2]]) {
+    const p = fly({ ui });
+    await until("the gate", () => green(p.pane));
+    assert.deepEqual(placed(p.calls()), [place], `menus at ${ui}`);
+    assert.deepEqual(told(p.log()), [`menus ${ui}${ui < 0 ? " (dropped by the display)" : ""}, gates to ${place}`, `at ${place}`]);
+  }
+});
+
+test("when DJI's menus move, the gates make room, also without a picture", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  putVideo(p.g.root, { ui: 1 });
+  await until("the gates above the menus", () => placed(p.calls()).join() === "1,2");
+  putVideo(p.g.root, { ui: 2, on: false });
+  await until("the gates below them again", () => placed(p.calls()).join() === "1,2,1");
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.deepEqual(told(p.log()), ["menus 2, gates to 1", "at 1", "menus 1, gates to 2", "at 2", "menus 2, gates to 1", "at 1"], "once a change, not once a look");
+});
+
+test("a place the display refuses is asked for again, and said once", async () => {
+  const p = fly({ env: { HAL_NOT_AT: "2" } });
+  await until("the gate", () => green(p.pane));
+  putVideo(p.g.root, { ui: 1 });
+  await until("another try", () => placed(p.calls()).length > 3);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  assert.equal(p.log().match(/ E whoopgates.*cannot be at place 2: -7/g)?.length, 1);
 });
 
 test("it says in the log how long everything takes", async () => {
@@ -107,6 +145,28 @@ test("the search does not wait for all that other programs do", async () => {
   await until("the gate", () => green(p.pane));
   const pid = /pid=(\d+)/.exec(p.status())![1], nice = readdirSync(`/proc/${pid}/task`).map((t) => Number(readFileSync(`/proc/${pid}/task/${t}/stat`, "utf8").split(") ")[1].split(" ")[16]));   // proc(5): the 19th field
   assert.deepEqual(nice, [getPriority(), getPriority()], "as the program that started it");
+});
+
+test("following the gates comes before the goggles' other programs, the search does not", async () => {
+  const file = join(TMP, "priority"), p = fly({ env: { PRIORITY: file } });
+  await until("the gate", () => green(p.pane));
+  assert.equal(readFileSync(file, "utf8"), "1 0 -10 1\n", "asked for once, for the first thread alone");
+  assert.doesNotMatch(p.log(), /waits its turn/);
+});
+
+test("when it may not come first the gates are shown all the same, and the log says so", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  assert.match(p.log(), /following the gates waits its turn: Permission denied/);
+});
+
+test("the log says how long a picture took in all, and how much of that was work", async () => {
+  const p = fly();
+  await until("the gate", () => green(p.pane));
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  const [all, work] = p.log().match(/show [\d.]+, in all ([\d.]+), ([\d.]+) of work;/)!.slice(1).map(Number);
+  assert.ok(work > 0 && work <= all + 0.1, `${work} of ${all}`);
 });
 
 test("the switch again ends it, and the overlay with it", async () => {

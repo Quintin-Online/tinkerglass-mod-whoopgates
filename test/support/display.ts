@@ -4,10 +4,10 @@ import { closeSync, fstatSync, ftruncateSync, mkdirSync, openSync, renameSync, w
 import { dirname, join } from "node:path";
 import contract from "../../contract.json" with { type: "json" };
 
-export interface Layer { panel: [number, number]; w: number; h: number; stride: number; address: number; x: number; y: number; crop?: [number, number, number, number]; on: boolean; format: string }
+export interface Layer { panel: [number, number]; w: number; h: number; stride: number; address: number; x: number; y: number; crop?: [number, number, number, number]; on: boolean; format: string; /** the place of DJI's menus, plane 5; -1: the display has dropped them */ ui: number }
 
 export function displayTexts(some: Partial<Layer>): { regcfg: string; plane: string } {
-  const l: Layer = { panel: [1920, 1080], w: 1440, h: 1080, stride: 1536, address: 0x23a00000, x: 240, y: 0, on: true, format: "yuv420sp-8", ...some };
+  const l: Layer = { panel: [1920, 1080], w: 1440, h: 1080, stride: 1536, address: 0x23a00000, x: 240, y: 0, on: true, format: "yuv420sp-8", ui: 2, ...some };
   const regs = {
     frame_fmt0_vactive: l.panel[1], frame_fmt0_hactive: l.panel[0], video_fmt_fmt: 29, video_res_vsize: l.h, video_res_hsize: l.w,
     video_rd_y_y_addr_addr: l.address / 16, video_rd_u_u_addr_addr: (l.address + l.stride * l.h) / 16, video_y_stride_stride: l.stride, video_uv_stride_stride: l.stride,
@@ -18,7 +18,7 @@ export function displayTexts(some: Partial<Layer>): { regcfg: string; plane: str
   return {
     regcfg: `================vop_id: 0===============\n{\n\t"lcdc" : {\n${body}\n\t}\n}\n================vop_id: 1===============\n{\n\t"lcdc" : {\n\t\t"frame_fmt0_hactive" : 640 ,\n\t\t"video_res_hsize" : 640 ,\n\t}\n}\n`,
     plane: `VOP 0 - vop_lcdc0:\n\tplane 4 - video:\n\t\tstatus   : user enabled, actually ${l.on ? "enabled" : "disabled"}, src: offline\n\t\tframe    : res: ${l.w}x${l.h}, fmt: ${l.format}, idx: 32427, phy: 0x23554000\n\t\tblending : pos: ${l.x}-${l.y}, order: 0, alpha: 255, alg: 0\n` +
-      `\tplane 5 - gfx0:\n\t\tstatus   : user enabled, actually enabled, src: offline\n\t\tframe    : res: 1920x1080, fmt: argb8888, idx: 0, phy: 0x30965000\nVOP 1 - vop_lcdc1:\n\tplane 4 - video:\n\t\tstatus   : user enabled, actually enabled, src: offline\n\t\tframe    : res: 640x480, fmt: yuv420sp-8, idx: 1, phy: 0x1000\n`,
+      `\tplane 5 - gfx0:\n\t\tstatus   : user enabled, actually enabled, src: offline\n\t\tframe    : res: 1920x1080, fmt: argb8888, idx: 0, phy: 0x30965000\n\t\tblending : pos: 0-0, order: ${l.ui}, alpha: pixel, alg: 0\nVOP 1 - vop_lcdc1:\n\tplane 4 - video:\n\t\tstatus   : user enabled, actually enabled, src: offline\n\t\tframe    : res: 640x480, fmt: yuv420sp-8, idx: 1, phy: 0x1000\n`,
   };
 }
 

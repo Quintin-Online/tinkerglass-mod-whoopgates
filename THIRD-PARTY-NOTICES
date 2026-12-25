@@ -4,7 +4,7 @@ It is built against the tinkerglass mod SDK headers (tgc.h, tg_status.h, tg_ui.h
 part of tinkerglass (AGPL-3.0-or-later; see NOTICE and LICENSE).
 
 -------------------------------------------------------------------------------
-OverLap (src/fly/hal.h, src/fly/pane.c)
+OverLap (src/fly/display/hal.h, src/fly/display/pane.c)
 https://github.com/juliensnz/tinkerglass-mod-overlap
 
 The calls of DJI's display library, the frame descriptor and the blending are as

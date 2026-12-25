@@ -6,10 +6,10 @@
 #include <string.h>
 
 #include "course/course.h"
-#include "screens/gates.h"
+#include "screens/gates/gates.h"
 #include "print/sheet.h"
 #include "print/tag.h"
-#include "see/find.h"
+#include "see/markers/find.h"
 #include "tg_whoopgates_contract.h"
 
 /* the markers in a picture, a byte a pixel: "number:left,top,right,bottom,x,y" each, in pixels; x, y: the corner that is

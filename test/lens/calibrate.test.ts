@@ -36,6 +36,16 @@ test("it tells the way to the parts that are missing", () => {
     assert.equal(told(...still(places)).at(-1)![0], way, places.join());
 });
 
+test("it goes for one missing part until that is seen, however near the page comes to another", () => {
+  const next = (...pages: Page[]) => Number(f.ask(["begin", [W, H]], ...pages, ["next"]).at(-1));
+  assert.equal(next(), -1);
+  const first = next(...still([0]));
+  assert.ok(first >= 0);
+  for (const place of [2, 6, 8]) assert.equal(next(...still([0]), held(place)), first, `seen at ${place}`);
+  assert.notEqual(next(...still([0, 4, 2, 6])), first);
+  assert.equal(next(...still(ROUND)), -1);
+});
+
 test("it tells when the page is too far or too near", () => {
   assert.deepEqual(told(held(4, { far: 1000 }), held(4, { far: 1000 })), [[CLOSER, 0], [CLOSER, 0]]);
   assert.deepEqual(told(held(4, { far: 200 }), held(4, { far: 200, marks: 4 })), [[FURTHER, 0], [FURTHER, 0]]);

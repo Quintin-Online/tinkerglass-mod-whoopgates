@@ -15,7 +15,7 @@ const ANALOG = resolve(ROOT, "../analog/view"), HAVE_ANALOG = existsSync(ANALOG)
 export const missing = (camera: Camera) => camera.args[0] === "analog" && !HAVE_ANALOG && "needs the Analog FPV mod's checkout beside this one";
 
 /** sight.c, with that decoder built as the mod's own test builds it; returns its path. */
-export const buildSight = () => build("sight", ["view.c", "../../src/see/find.c", "../../src/print/tag.c"]);
+export const buildSight = () => build("sight", ["view.c", "../../src/see/markers/find.c", "../../src/print/tag.c"]);
 /** aired.c, the same way. */
 export const buildAired = () => build("aired");
 function build(name: string, more: string[] = []): string {
