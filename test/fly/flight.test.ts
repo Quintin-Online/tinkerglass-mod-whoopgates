@@ -1,18 +1,14 @@
 // flight.c: from a marker's corners to a gate over the picture.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import contract from "../../contract.json" with { type: "json" };
 import { Flight, LENS, near, rad } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-flight-");
+const { before, test } = hostC;
 let f: Flight;
 const GATE = "circle medium green right";
 let MARK = 0;
-before(() => { f = new Flight(TMP); MARK = f.marker(GATE); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); MARK = f.marker(GATE); });
 const W = 1440, H = 1080, { gate: G } = contract;
 const course = (): [string, number[]] => ["flight", [...LENS, W, H]];
 type Cmd = [string, ...number[][]];

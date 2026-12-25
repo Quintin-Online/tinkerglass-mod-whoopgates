@@ -1,15 +1,11 @@
 // fit.c: the best numbers for measurements.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import { Flight, near } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-fit-");
+const { before, test } = hostC;
 let f: Flight;
-before(() => { f = new Flight(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); });
 
 test("the best line through points, how far it is off, and how sure it is", () => {
   near(f.numbers("line", [0, 1, 1, 3, 2, 5, 3, 7]).slice(0, 3), [1, 2, 0], 1e-5);

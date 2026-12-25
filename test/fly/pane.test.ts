@@ -10,7 +10,7 @@ import { buildDisplay } from "../support/unit.ts";
 const { after, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-pane-");
 let f: Flight, display = "";
-before(() => { f = new Flight(TMP); display = buildDisplay(TMP); });
+before(() => { f = new Flight(); display = buildDisplay(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 const W = 100, H = 70, RED = 0xffff0000;
 const OPEN: Cmd = ["pane_open", [W, H]], CLOSE: Cmd = ["pane_close"];
@@ -84,7 +84,7 @@ test("whatever fails, there is no overlay, the layer is given back, and the log 
 
 test("the calls that crash in DJI's library are never made", () => {
   // device/lib/ui/ui.c, screen_close: fw 01.00.1600, when the process has started the library itself
-  for (const env of [{}, { HAL_FAIL: "display_aquire_plane" }]) {
+  for (const env of [{}, { HAL_FAIL: "display_aquire_plane" }] as Record<string, string>[]) {
     const { calls } = goggles(env, [OPEN, CLOSE].slice(0, "HAL_FAIL" in env ? 1 : 2));
     assert.ok(calls.includes("display_open") && !calls.includes("display_close") && !calls.includes("mem_free"), calls.join(" "));
   }
@@ -96,7 +96,7 @@ test("a layer other than the one asked for is given back", () => {
 });
 
 test("without the display library, or with another one, there is no overlay", () => {
-  const none = goggles({}, [OPEN], "/nowhere"), other = goggles({}, [OPEN], buildDisplay(TMP, "WITHOUT_PUSH"));
+  const none = goggles({}, [OPEN], "/nowhere"), other = goggles({}, [OPEN], buildDisplay("WITHOUT_PUSH"));
   assert.deepEqual([none.said, other.said], [["none"], ["none"]]);
   assert.match(none.log, /no display library/);
   assert.match(other.log, /has no duss_hal_display_push_frame/);

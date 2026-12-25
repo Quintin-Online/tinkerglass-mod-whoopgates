@@ -11,7 +11,7 @@ import { displayTexts, type Layer, putVideo } from "../support/display.ts";
 const { after, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-panel-");
 let f: Flight;
-before(() => { f = new Flight(TMP); });
+before(() => { f = new Flight(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 function parse(layer: Partial<Layer>, change = (s: string) => s) {

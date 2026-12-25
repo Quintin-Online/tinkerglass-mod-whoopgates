@@ -16,8 +16,8 @@ const SEND = ["DOWN", "OK"], SAVE = ["DOWN", "DOWN", "OK"];
 const card = join(TMP, "card"), folder = join(card, contract.card.folder);     // the goggles' card leads here
 let bin = "", driver = "", memory = "";
 before(() => {
-  bin = buildProgram(TMP, "setup");
-  driver = buildDriver(TMP);
+  bin = buildProgram("setup");
+  driver = buildDriver();
   memory = mkdtempSync("/dev/shm/whoopgates-");         // Linux always has this one mounted
   symlinkSync(memory, card);
 });

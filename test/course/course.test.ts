@@ -1,16 +1,12 @@
 // course.c: what a printed marker says about its gate.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import contract from "../../contract.json" with { type: "json" };
 import { ask, buildDriver, gatesField, places } from "../support/unit.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-course-");
+const { before, test } = hostC;
 let bin = "";
-before(() => { bin = buildDriver(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { bin = buildDriver(); });
 
 const G = contract.gate;
 const ALL = G.shapes.flatMap((a) => G.sizes.flatMap((b) => G.colours.flatMap((c) => G.sides.map((d) => `${a} ${b} ${c} ${d}`))));

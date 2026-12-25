@@ -1,17 +1,12 @@
 // neon.c: a tube with a light core in its colour and a glow round it.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import { Flight } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-neon-");
+const { before, test } = hostC;
 let f: Flight;
-before(() => { f = new Flight(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); });
 const W = 200, H = 100, BLUE = 0x1e6eff;
-interface Px { a: number; r: number; g: number; b: number }
 function draw(beads: number[], tell: number[][] = [], closed = false) {
   const [lit, untold, left, ...px] = f.ask(["neon", [W, H, closed ? 1 : 0, BLUE], beads, tell.flat()])[0].split(" ");
   assert.deepEqual([untold, left], ["0", "0"], "every lit pixel is in a marked tile, and a wipe leaves none");

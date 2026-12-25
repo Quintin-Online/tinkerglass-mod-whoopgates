@@ -1,16 +1,12 @@
 // pose.c: where a marker is and how it is turned, from its corners.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import contract from "../../contract.json" with { type: "json" };
 import { Flight, LENS, near, rad } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-pose-");
+const { before, test } = hostC;
 let f: Flight;
-before(() => { f = new Flight(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); });
 const HALF = contract.gate.marker_mm / 2;
 
 test("a marker's place and turn come back from its corners", () => {

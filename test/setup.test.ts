@@ -11,7 +11,7 @@ import { buildProgram } from "./support/unit.ts";
 const { after, afterEach, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-setup-");
 let bin = "";
-before(() => { bin = buildProgram(TMP, "setup"); });
+before(() => { bin = buildProgram("setup"); });
 afterEach(allOff);
 after(() => rmSync(TMP, { recursive: true, force: true }));
 

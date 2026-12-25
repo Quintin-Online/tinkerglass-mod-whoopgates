@@ -11,7 +11,7 @@ import { Flight, near, rad } from "../support/flight.ts";
 const { after, before, test } = hostC;
 const TMP = tmpDir("whoopgates-find-");
 let f: Flight;
-before(() => { f = new Flight(TMP); });
+before(() => { f = new Flight(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 const W = 1440, H = 1080, MARK = 4, FOV = Number(CAMERAS[0].args[1]), FOCAL = Math.hypot(W, H) / rad(FOV);
 
@@ -63,5 +63,5 @@ test("without memory for its work a picture has no markers", () => {
   const file = join(TMP, "there.raw");
   f.ask(["marker_picture", [MARK, FOV, 0, 0, 0, 1000], file]);
   const find = ["find", [W, H, 0, 0, W, H], file] as [string, number[], string];
-  assert.deepEqual([{}, { FAULT_FIND: "1" }].map((env) => f.ask(env, find)[0]), [String(MARK), ""]);
+  assert.deepEqual(([{}, { FAULT_FIND: "1" }] as Record<string, string>[]).map((env) => f.ask(env, find)[0]), [String(MARK), ""]);
 });

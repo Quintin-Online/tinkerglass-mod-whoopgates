@@ -1,15 +1,11 @@
 // pace.c: every picture is taken once, with few looks at the panel.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import { Flight } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-pace-");
+const { before, test } = hostC;
 let f: Flight;
-before(() => { f = new Flight(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); });
 const MOVES = 1, STAYS = 0;
 
 test("pictures in turning buffers are taken once each, with few looks", () => {

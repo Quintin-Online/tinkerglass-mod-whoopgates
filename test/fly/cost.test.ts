@@ -10,7 +10,7 @@ import { Flight } from "../support/flight.ts";
 const { after, before, test } = hostC;
 const TMP = tmpDir("whoopgates-cost-");
 let f: Flight;
-before(() => { f = new Flight(TMP); });
+before(() => { f = new Flight(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 /** what a step usually takes after it took so long, each time */
 const usual = (...took: number[]) => f.ask(["usual", took])[0].split(" ").map(Number);

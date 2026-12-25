@@ -16,8 +16,8 @@ const TMP = tmpDir("whoopgates-calibrate-");
 const W = 720, H = 540, LENS: Lens = [430, 425, 365, 265, -0.03, 0.004], VIDEO = { w: W, h: H, stride: 768, panel: [1280, 720] as [number, number], x: 280, y: 90 };
 let bin = "", pages: Buffer[] = [], wrong: Buffer[] = [], small: Buffer;
 before(() => {
-  bin = buildProgram(TMP, "calibrate");
-  const f = new Flight(TMP);
+  bin = buildProgram("calibrate");
+  const f = new Flight();
   const page = (p: number, lens = LENS, far = 330, file = join(TMP, `page${p}-${lens[0]}-${far}`)) => {
     f.ask(["page_picture", [W, H, ...lens, ...pagePose(LENS, [W, H], p, far, 0.35)], file]);
     return readFileSync(file);

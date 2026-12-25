@@ -35,7 +35,7 @@
     "writes the sheets to print to the folder DCIM/WhoopGates on the microSD card, only when you choose Send over Wi-Fi or Save to microSD",
     "reads the picture on the display from memory (/dev/mem, opened for reading only) while Calibrate lens is open or Show gates is on; it never writes there",
     "draws on the overlay layer (GFX1) while Show gates is on: stops DJI's AR service then (the property dji.arhome_service) and starts it again after, also after a crash; if it was killed, its next run or a restart of the goggles does; DJI's menus and signs stay on top",
-    "searches the picture for AprilTags while Show gates is on: at most about 40 % of one processor core, besides following the known ones and drawing",
+    "searches the picture for AprilTags while Show gates is on: 21 % of one processor core with analog and 30 % with a DJI O4 Wide in flight, limited to 40 %, besides following the known ones and drawing",
     "keeps two small files in its run folder while Show gates is on: that it runs, and its status, which stays when it ends because of a problem",
     "asks the console to open again when you go back from the Gates or Calibrate lens screen",
     "runs as its own programs; adds no code to the stock UI and changes no stock file"

@@ -1,16 +1,12 @@
 // calibrate.c: the lens from pictures of the calibration page.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import contract from "../../contract.json" with { type: "json" };
 import { Flight, LENS, type Lens, near, pagePose, rad, ROUND, TODO } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-calibrate-");
+const { before, test } = hostC;
 let f: Flight;
-before(() => { f = new Flight(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); });
 const C = contract.calibration, ALL = C.columns * C.rows, W = 1440, H = 1080, FAR = 330;
 const { SHOW_PAGE, CLOSER, FURTHER, LEFT, RIGHT, UP, DOWN, SLOWER, TILT, TAKEN } = TODO;
 

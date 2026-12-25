@@ -1,6 +1,6 @@
 // hold.c: a marker too blurred to be read is held by what it looked like.
 import assert from "node:assert/strict";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostC } from "../../../../host/testing.ts";
 import { tmpDir } from "../../../../host/leftovers.ts";
@@ -13,12 +13,13 @@ const TMP = tmpDir("whoopgates-hold-");
 const W = 1440, H = 1080, MARK = 4, MM = 1500, EVERY = 33, FOV = Number(CAMERAS[0].args[1]), FOCAL = Math.hypot(W, H) / rad(FOV), LENS: Lens = [FOCAL, FOCAL, W / 2, H / 2, 0, 0];
 const SIDE = FOCAL * contract.gate.marker_mm / MM;      // in the picture
 let f: Flight;
-before(() => { f = new Flight(TMP); });
+before(() => { f = new Flight(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 /** The marker so many degrees aside; blurred: as in a fast turn, its number cannot be read. */
 function picture(aside: number, blurred: boolean, mm = MM): string {
   const file = join(TMP, `${aside}-${mm}-${blurred}.raw`), WIDE = 34;
+  if (existsSync(file)) return file;
   f.ask(["marker_picture", [MARK, FOV, 0, aside, 0, mm], file]);
   if (!blurred) return file;
   const px = readFileSync(file), out = Buffer.from(px);

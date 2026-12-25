@@ -10,7 +10,7 @@ import { putBoot } from "../support/unit.ts";
 const { after, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-switch-");
 let f: Flight;
-before(() => { f = new Flight(TMP); });
+before(() => { f = new Flight(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 const GONE = 999999999;          // over the kernel's highest pid (proc(5), pid_max)
 function goggles(boot?: string) {

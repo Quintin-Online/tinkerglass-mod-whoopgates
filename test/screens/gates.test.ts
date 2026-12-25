@@ -1,16 +1,12 @@
 // gates.c: the rows of the Gates screen, and what the joystick does to them.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import contract from "../../contract.json" with { type: "json" };
 import { ask, buildDriver, TWO as GATES } from "../support/unit.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-gates-");
+const { before, test } = hostC;
 let bin = "";
-before(() => { bin = buildDriver(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { bin = buildDriver(); });
 
 const TWO = GATES.keys;
 /** keys: as TWO's, and x for leaving */

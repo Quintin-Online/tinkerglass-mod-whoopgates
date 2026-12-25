@@ -1,16 +1,12 @@
 // track.c: a gate that keeps its place between pictures and goes when its marker does.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import contract from "../../contract.json" with { type: "json" };
 import { Flight, near } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-track-");
+const { before, test } = hostC;
 let f: Flight;
-before(() => { f = new Flight(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); });
 type Pose = [number, number, number, number, number, number];
 const FAR: Pose = [0, 0, 0, 9999, 9999, 9999];
 /** what "at" says after markers seen at some times */

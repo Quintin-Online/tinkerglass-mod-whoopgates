@@ -9,7 +9,7 @@ import { AR, type Cmd, onGoggles } from "../support/layer.ts";
 const { after, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-ar-");
 let f: Flight;
-before(() => { f = new Flight(TMP); });
+before(() => { f = new Flight(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 const STOP: Cmd = ["ar", [40, 0]], START: Cmd = ["ar_start"];
 const goggles = (env: Record<string, string>, cmds: Cmd[], props = {}) => onGoggles(f, TMP, env, cmds, props);

@@ -1,15 +1,11 @@
 // drone.c: the picture of the drone and the way it is to be moved.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import { Flight, TODO } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-drone-");
+const { before, test } = hostC;
 let f: Flight;
-before(() => { f = new Flight(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); });
 function drawn(todo: number, box = [50, 50, 550, 350]) {
   const [lit, outside, green, x, y] = f.numbers("drone", [todo, ...box]);
   return { lit, outside, green, x, y };

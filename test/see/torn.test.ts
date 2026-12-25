@@ -10,7 +10,7 @@ import { putVideo } from "../support/display.ts";
 const { after, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-torn-");
 let f: Flight;
-before(() => { f = new Flight(TMP); });
+before(() => { f = new Flight(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 /** Each row's brightness in the memory before the copy, in the copy, and in the memory after it. */
 const torn = (...rows: [number, number, number][]) => f.ask(["torn", rows.flat()])[0];

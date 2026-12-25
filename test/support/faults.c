@@ -2,9 +2,11 @@
 // switched on by environment variables. SPDX-License-Identifier: AGPL-3.0-or-later
 #include <errno.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <unistd.h>
 
 #include "napa_core.h"
 
@@ -66,3 +68,29 @@ int __wrap_napa_detect(napa_detector *d, const uint8_t *px, int w, int h, int st
 int __wrap_napa_detect(napa_detector *d, const uint8_t *px, int w, int h, int stride, const napa_params *how, napa_detection *out, int max) {
     return getenv("FAULT_FIND") ? -2 : __real_napa_detect(d, px, w, h, stride, how, out, max);
 }
+
+/* CLOCK: a file with the time the test has let pass, ms. The program's waits are over when it says so, and cost no other
+ * time; how long it has waited, with the wait it is in, is in the file's name with .waited. */
+void __real_tgc_sleep_ms(int ms);
+void __wrap_tgc_sleep_ms(int ms);
+void __wrap_tgc_sleep_ms(int ms) {
+    static long waited;
+    const char *clock = getenv("CLOCK");
+    if (!clock) { __real_tgc_sleep_ms(ms); return; }
+    const long until = __atomic_add_fetch(&waited, ms, __ATOMIC_RELAXED);
+    char name[4096];
+    snprintf(name, sizeof name, "%s.waited", clock);
+    FILE *f = fopen(name, "w");
+    if (f) { fprintf(f, "%ld\n", until); fclose(f); }
+    for (long passed = 0; passed < until;) {
+        f = fopen(clock, "r");
+        if (!f || fscanf(f, "%ld", &passed) != 1) passed = 0;
+        if (f) fclose(f);
+        if (passed < until) __real_tgc_sleep_ms(1);
+    }
+}
+
+/* ALARM_SOON: seconds are hundredths */
+unsigned __real_alarm(unsigned s);
+unsigned __wrap_alarm(unsigned s);
+unsigned __wrap_alarm(unsigned s) { return getenv("ALARM_SOON") ? ualarm(s * 10000, 0) : __real_alarm(s); }

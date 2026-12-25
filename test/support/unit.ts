@@ -1,10 +1,10 @@
 // Shared by the tests: builds the mod's sources for this machine and asks them questions.
 import { execFileSync } from "node:child_process";
-import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ccSanitized } from "../../../../host/testing.ts";
 import contract from "../../contract.json" with { type: "json" };
+import { built } from "./built.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(HERE, "../..");
@@ -14,41 +14,38 @@ const ANDROID = join(HERE, "android");
 const NAPA = join(ROOT, "third_party/napa");
 export const PLATFORM = resolve(ROOT, "../..");
 const UI = ["device/lib/ui/ui.c", "device/lib/ui/draw.c", "device/runtime/common/tgc.c"].map((f) => join(PLATFORM, f));
-const PLATFORM_INCLUDES = ["device/sdk", "device/lib/ui", "device/runtime/common"].flatMap((d) => ["-isystem", join(PLATFORM, d)]);
+const PLATFORM_DIRS = ["device/sdk", "device/lib/ui", "device/runtime/common"].map((d) => join(PLATFORM, d));
+const PLATFORM_INCLUDES = PLATFORM_DIRS.flatMap((d) => ["-isystem", d]);
 export const CFLAGS = ["-Wall", "-Wextra", "-Werror", "-std=gnu11", "-DTG_HOST", "-I", join(ROOT, "gen"), "-I", SRC, "-isystem", NAPA, "-isystem", ANDROID,
                        ...PLATFORM_INCLUDES];
+/** The folders with all that a program of the tests is made of. */
+export const SOURCES = [SRC, join(ROOT, "gen"), NAPA, HERE, join(HERE, "../camera"), ...PLATFORM_DIRS];
 
-/** Code that is not ours, for which our warning flags are not meant; compiled once for all programs in dir. */
-export function library(dir: string, name: string, flags: string[], [first, ...rest]: string[]): string {
-  const lib = join(dir, name);
-  if (!existsSync(lib)) ccSanitized(lib, first, ["-w", "-std=gnu11", "-shared", "-fPIC", ...flags, ...rest, "-lm", "-lpthread"]);
-  return lib;
-}
+/** Code that is not ours, for which our warning flags are not meant; inputs: the folders it is made of. */
+export const library = (name: string, flags: string[], [first, ...rest]: string[], inputs: string[]) =>
+  built(name, first, ["-w", "-std=gnu11", "-shared", "-fPIC", ...flags, ...rest, "-lm", "-lpthread"], inputs);
 
 /** as its CMakeLists.txt and mod.json have it */
-export const buildNapa = (dir: string) => library(dir, "libnapa.so", ["-O1", "-ffp-contract=off"], [join(NAPA, "napa_core.c")]);
+export const buildNapa = () => library("libnapa.so", ["-O2", "-ffp-contract=off"], [join(NAPA, "napa_core.c")], [NAPA]);
 
-/** main with the mod's sources, the platform's screen toolkit and faults.c's failures; returns its path in dir. */
-function build(dir: string, name: string, main: string, more: string[] = []): string {
-  const bin = join(dir, name), units = globSync("*/*.c", { cwd: SRC }).map((f) => join(SRC, f));
-  const ui = library(dir, "libui.so", ["-O0", "-DTG_HOST", "-Wl,--wrap=fsync", ...PLATFORM_INCLUDES], UI);
-  ccSanitized(bin, main, ["-O0", ...CFLAGS, ...units, ...more, join(ANDROID, "android.c"), join(HERE, "faults.c"), "-Wl,--wrap=fsync,--wrap=realloc,--wrap=calloc,--wrap=malloc,--wrap=pthread_create,--wrap=mmap,--wrap=napa_create,--wrap=napa_set_threads,--wrap=napa_detect,--no-as-needed", buildNapa(dir), ui, "-lm"]);
-  return bin;
+const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "napa_create", "napa_set_threads", "napa_detect"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
+
+/** main with the mod's sources, the platform's screen toolkit and faults.c's failures; returns its path. */
+function build(name: string, main: string, more: string[] = []): string {
+  const ui = library("libui.so", ["-O2", "-DTG_HOST", "-Wl,--wrap=fsync", ...PLATFORM_INCLUDES], UI, PLATFORM_DIRS), theirs = [WRAPPED, buildNapa(), ui, "-lm"];
+  const units = globSync("*/*.c", { cwd: SRC }).map((f) => join(SRC, f));
+  const mod = built("libmod.so", join(HERE, "faults.c"), ["-O2", "-shared", "-fPIC", ...CFLAGS, ...units, join(ANDROID, "android.c"), ...theirs], SOURCES);
+  return built(name, main, ["-O2", ...CFLAGS, ...more, WRAPPED, mod, ...theirs], SOURCES);
 }
 
 /** A program behind one of the console's rows. */
-export const buildProgram = (dir: string, name: "setup" | "calibrate" | "fly") => build(dir, name, join(SRC, name + ".c"));
-export const buildDriver = (dir: string) => build(dir, "driver", join(HERE, "driver.c"));
+export const buildProgram = (name: "setup" | "calibrate" | "fly") => build(name, join(SRC, name + ".c"));
+export const buildDriver = () => build("driver", join(HERE, "driver.c"));
 /** The driver of the flight tests, with the simulated camera. */
-export const buildFlight = (dir: string) => build(dir, "flight", join(HERE, "flight.c"), ["view.c", "noise.c"].map((f) => join(HERE, "../camera", f)));
+export const buildFlight = () => build("flight", join(HERE, "flight.c"), ["view.c", "noise.c"].map((f) => join(HERE, "../camera", f)));
 
 /** The folder with the stand-in for DJI's display library, for LD_LIBRARY_PATH; without: a call it does not have. */
-export function buildDisplay(dir: string, without = "COMPLETE"): string {
-  const folder = join(dir, without);
-  mkdirSync(folder, { recursive: true });
-  library(folder, "libduml_hal.so", ["-I", SRC, "-D" + without], [join(ANDROID, "duml_hal.c")]);
-  return folder;
-}
+export const buildDisplay = (without = "COMPLETE") => dirname(library("libduml_hal.so", ["-I", SRC, "-D" + without], [join(ANDROID, "duml_hal.c")], [ANDROID, SRC]));
 /** DJI's AR service on the goggles below root: it runs, unless props say otherwise. */
 export function putAr(root: string, props: Record<string, string> = {}): void {
   mkdirSync(join(root, "props"));
