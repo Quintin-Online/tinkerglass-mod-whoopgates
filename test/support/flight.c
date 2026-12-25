@@ -8,25 +8,27 @@
 
 #include "../camera/noise.h"
 #include "../camera/view.h"
-#include "fly/ar.h"
-#include "fly/flight.h"
-#include "fly/neon.h"
-#include "fly/cost.h"
-#include "fly/pace.h"
-#include "fly/pane.h"
-#include "fly/search.h"
-#include "fly/shape.h"
-#include "fly/switch.h"
-#include "fly/track.h"
+#include "fly/display/ar.h"
+#include "fly/follow/flight.h"
+#include "fly/draw/neon.h"
+#include "fly/run/cost.h"
+#include "fly/run/pace.h"
+#include "fly/display/pane.h"
+#include "fly/follow/search.h"
+#include "fly/draw/shape.h"
+#include "fly/run/switch.h"
+#include "fly/follow/track.h"
 #include "lens/calibrate.h"
 #include "lens/fit.h"
 #include "lens/keep.h"
 #include "print/tag.h"
-#include "screens/drone.h"
-#include "see/find.h"
-#include "see/panel.h"
-#include "see/pose.h"
-#include "see/torn.h"
+#include "screens/lens/drone.h"
+#include "screens/lens/guide.h"
+#include "screens/gates/preview.h"
+#include "see/markers/find.h"
+#include "see/picture/panel.h"
+#include "see/markers/pose.h"
+#include "see/picture/torn.h"
 #include "tgc.h"
 
 static double num[64];           /* the last numbers read */
@@ -342,7 +344,7 @@ static void on_ar_start(void) {
 static void on_pane_open(void) {
     int w = (int)num[0], h = (int)num[1];
     canvas = (wg_canvas){ calloc((size_t)w * (size_t)h, 4), calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1), w, h };
-    pane = wg_pane_open(w, h);
+    pane = wg_pane_open(w, h, 1);
     printf(pane ? "open" : "none");
 }
 
@@ -384,6 +386,18 @@ static void on_panel(void) {
             printf("%s%ld", y ? " " : "", sum);
         }
         free(px);
+    }
+    if (p) wg_panel_close(p);
+}
+
+/* two times, ms; a file: whether there is a picture, then with the file gone after the one time, and after the other */
+static void on_panel_later(void) {
+    wg_panel *p = wg_panel_open();
+    wg_video v;
+    for (int i = 0; p && i < 3; i++) {
+        if (i) tgc_sleep_ms((int)num[i - 1]);
+        printf("%s%s", i ? " " : "", wg_panel_look(p, &v) == 0 ? "seen" : "none");
+        if (!i) remove(words[1]);
     }
     if (p) wg_panel_close(p);
 }
@@ -458,6 +472,58 @@ static void on_marker(void) {
     }
     if (num[8]) wg_flight_hint(&flight, &m, 1, (int64_t)num[0]);
     else wg_flight_see(&flight, &m, 1, (int64_t)num[0]);
+}
+
+/* A marker's cells round x, y as far from their mean as they are, together 1. */
+static void plain_cells(const wg_part *p, double x, double y, double side, double out[WG_HOLD_CELLS * WG_HOLD_CELLS]) {
+    enum { N = WG_HOLD_CELLS };
+    const double cell = side * 1.5 / N;
+    double mean = 0, all = 0;
+    for (int i = 0; i < N * N; i++) mean += out[i] = p->px[(int)(y - p->y0 + (i / N - (N - 1) / 2.0) * cell) * p->w + (int)(x - p->x0 + (i % N - (N - 1) / 2.0) * cell)];
+    for (int i = 0; i < N * N; i++) { out[i] -= mean / (N * N); all += out[i] * out[i]; }
+    for (int i = 0; i < N * N; i++) out[i] /= sqrt(all);
+}
+
+/* w, a part of the picture, the marker's middle and side; the marker clear, then blurred, to be looked for from there on. How far it is held from the best of
+ * all places two sides around, an eighth of a side apart, each looked at by itself, in sides; and its cost as so many times that of looking at them */
+static void on_hold_cost(void) {
+    enum { TIMES = 20 };
+    const int w = (int)num[0];
+    const wg_box b = { (int)num[1], (int)num[2], (int)num[3], (int)num[4] };
+    const int wide = b.x1 - b.x0, high = b.y1 - b.y0;
+    const double x = num[5], y = num[6], side = num[7];
+    uint8_t *px = malloc((size_t)wide * (size_t)high);
+    const wg_part part = { px, b.x0, b.y0, wide, high };
+    wg_held kept = { 0 }, held = { 0 };
+    double was[WG_HOLD_CELLS * WG_HOLD_CELLS], is[WG_HOLD_CELLS * WG_HOLD_CELLS], corner[4][2], best = 0, at[2] = { 0, 0 }, plain = 0, holding = 0;
+    wg_mark_corners(x, y, side, corner);
+    for (int i = 0; i < 2; i++) {
+        FILE *in = fopen(words[1 + i], "r");
+        for (int r = 0; r < high; r++) if (fseek(in, (long)(b.y0 + r) * w + b.x0, SEEK_SET) || fread(px + r * wide, 1, (size_t)wide, in) != (size_t)wide) printf("unread ");
+        fclose(in);
+        if (i) continue;
+        wg_hold_keep(&kept, &part, corner);
+        plain_cells(&part, x, y, side, was);
+    }
+    for (int i = 0; i < TIMES; i++) {
+        const double from = wg_cost_busy();
+        best = 0;
+        for (int k = 0; k < 33 * 33; k++) {
+            const double to[2] = { x + (k % 33 - 16) * side / 8, y + (k / 33 - 16) * side / 8 };
+            double alike = 0;
+            plain_cells(&part, to[0], to[1], side, is);
+            for (int c = 0; c < WG_HOLD_CELLS * WG_HOLD_CELLS; c++) alike += is[c] * was[c];
+            if (alike > best) { best = alike; at[0] = to[0]; at[1] = to[1]; }
+        }
+        const double done = wg_cost_busy();
+        held = kept;
+        const int none = wg_hold_find(&held, &part, x, y);
+        holding += wg_cost_busy() - done;
+        plain += done - from;
+        if (none) printf("none ");
+    }
+    printf("%.3f %.3f", hypot((held.corner[0][0] + held.corner[2][0]) / 2 - at[0], (held.corner[0][1] + held.corner[2][1]) / 2 - at[1]) / side, holding / plain);
+    free(px);
 }
 
 /* ms */
@@ -538,6 +604,18 @@ static void on_middle(void) {
         printf("%d %.2f %.2f", m.number, (m.corner[0][0] + m.corner[1][0] + m.corner[2][0] + m.corner[3][0]) / 4, (m.corner[0][1] + m.corner[1][1] + m.corner[2][1] + m.corner[3][1]) / 4);
 }
 
+/* w, h, lens; the file: its first marker's turn and place */
+static void on_stands(void) {
+    const wg_lens l = lens(num + 2);
+    wg_mark m;
+    wg_pose p[2];
+    double e[2], at[4][2];
+    if (!find_in((int)num[0], (int)num[1], (wg_box){ 0, 0, (int)num[0], (int)num[1] }, words[1], &m, 1)) return;
+    wg_mark_corners(0, 0, TG_GATE_MARKER_MM, at);
+    if (wg_pose_find(&l, at, m.corner, 4, p, e)) return;
+    say(p[0].turn, 6);
+}
+
 /* w, h, a box in it; the file: the markers there */
 static void on_find(void) {
     wg_mark m[WG_MARKS];
@@ -571,6 +649,10 @@ static void on_page(void) {
     printf("%d %d", todo, cal.n);
 }
 
+static void on_next(void) {
+    printf("%d", cal.next);
+}
+
 static void on_distance(void) {
     printf("%d", cal.distance_pct);
 }
@@ -590,6 +672,56 @@ static void on_page_seen(void) {
     free(px);
 }
 
+/* seen, fresh, next, what is to be done, distance: the colour of each part's frame, or 0, and the card's first and last row; over a 4:3 picture on a panel of 1920 x 1080 */
+static void on_guide(void) {
+    enum { ACROSS = TG_CALIBRATION_PARTS_ACROSS, DOWN = TG_CALIBRATION_PARTS_DOWN };
+    const wg_video v = { .panel_w = TG_UI_W, .panel_h = TG_UI_H, .w = 1440, .h = 1080, .dx = 240 };
+    const wg_guide g = { (unsigned)num[0], (unsigned)num[1], (int)num[2], (int)num[3], (int)num[4] };
+    tg_ui *ui = tg_ui_open_canvas("test");
+    if (!ui) return;
+    wg_guide_draw(ui, &v, &g);
+    const uint32_t *px = tg_ui_pixels(ui);
+    for (int i = 0; i < ACROSS * DOWN; i++) {       /* on the frame's left side, where the card never is */
+        const int x = v.dx + i % ACROSS * v.w / ACROSS, y = i / ACROSS * v.h / DOWN + (i / ACROSS == DOWN - 1 ? 60 : 300);
+        uint32_t most = 0;
+        for (int k = 0; k < 12; k++) most = px[y * TG_UI_W + x + k] > most ? px[y * TG_UI_W + x + k] : most;
+        printf("%u ", most);
+    }
+    int first = -1, last = -1;                      /* the longest run of solid rows: a frame's line is a short one */
+    for (int y = 0, from = 0; y < TG_UI_H; y++) {
+        if (px[y * TG_UI_W + TG_UI_W / 2 + 40] >> 24 < 0xe0) from = y + 1;
+        else if (y - from > last - first) { first = from; last = y; }
+    }
+    printf("%d %d", first, last);
+    tg_ui_close(ui);
+}
+
+/* a gate's places: its preview on 864 x 280: the marker read in it, the box of the pixels in the tube's strength that are not the sheet's, and the colour of the one with the least white */
+static void on_preview(void) {
+    enum { W = 864, H = 280 };
+    static uint32_t px[W * H];
+    static uint8_t tiles[WG_TILES(W) * WG_TILES(H)], grey[W * H];
+    wg_course one = { .n = 1 };
+    for (int p = 0; p < WG_PICKS; p++) one.gate[0].pick[p] = (int)num[p];
+    memset(px, 0, sizeof px);
+    wg_preview_draw(&(wg_canvas){ px, tiles, W, H }, &one, 0);
+    int x0 = W, y0 = H, x1 = -1, y1 = -1;
+    uint32_t colour = 0, least = UINT32_MAX;
+    for (int i = 0; i < W * H; i++) {
+        const uint32_t rgb = px[i] & 0xffffff;
+        grey[i] = px[i] >> 24 == 255 ? (uint8_t)rgb : 128;
+        if (px[i] >> 24 != 255 || rgb == 0 || rgb == 0xffffff) continue;
+        x0 = i % W < x0 ? i % W : x0; x1 = i % W > x1 ? i % W : x1;
+        y0 = i / W < y0 ? i / W : y0; y1 = i / W > y1 ? i / W : y1;
+        const uint32_t light = (rgb >> 16) + (rgb >> 8 & 255) + (rgb & 255);
+        if (light < least) { least = light; colour = rgb; }
+    }
+    wg_finder *finder = wg_finder_open(1);
+    wg_mark m[1] = { { 0 } };
+    const int n = finder ? wg_find(finder, grey, W, H, W, m, 1) : 0;
+    if (finder) wg_finder_close(finder);
+    printf("%d %d %d %d %d %u", n ? m[0].number : 0, x0, y0, x1, y1, colour);
+}
 /* what is to be done; x0, y0, x1, y1: the drone drawn there on 600 x 400: pixels lit, those outside, those in the arrow's green, their middle */
 static void on_drone(void) {
     enum { W = 600, H = 400 };
@@ -663,25 +795,31 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "pane_close", on_pane_close },
     { "video", on_video },
     { "panel", on_panel },
+    { "panel_later", on_panel_later },
     { "torn", on_torn },
     { "torn_rows", on_torn_rows },
     { "look", on_look },
     { "widest", on_widest },
     { "flight", on_flight },
     { "marker", on_marker },
+    { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
     { "draw", on_draw },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },
+    { "stands", on_stands },
     { "page_picture", on_page_picture },
     { "begin", on_begin },
     { "page", on_page },
     { "distance", on_distance },
+    { "next", on_next },
+    { "guide", on_guide },
     { "page_seen", on_page_seen },
     { "lens", on_lens },
     { "drone", on_drone },
+    { "preview", on_preview },
     { "save", on_save },
     { "load", on_load },
 };

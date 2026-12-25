@@ -1,11 +1,11 @@
 // DJI's display library for the tests. What is pushed to the overlay is written to the file WG_PANE; every call to
 // the file HAL_CALLS; the call named in HAL_FAIL fails. HAL_KEEPS: frames are never given back.
-// HAL_SKIPS=",2,5,": the second and fifth are neither shown nor given back. HAL_REFUSES, as that: refused with -1001. "over": the one on the panel was written over. SPDX-License-Identifier: AGPL-3.0-or-later
+// HAL_SKIPS=",2,5,": the second and fifth are neither shown nor given back. HAL_REFUSES, as that: refused with -1001. HAL_NOT_AT="2": place 2 is refused. "place 1": where the layer was asked to; "over": the one on the panel was written over. SPDX-License-Identifier: AGPL-3.0-or-later
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "fly/hal.h"
+#include "fly/display/hal.h"
 
 typedef struct { uint32_t size; uint8_t *at; } memory;
 static struct { wg_hal_back *back; void *user, *shown; } layer;
@@ -68,7 +68,11 @@ HAL(display_register_frame_cycle_callback, void *display, int8_t plane, wg_hal_b
 HAL(display_plane_blending_set, void *display, int8_t plane, void *blend) {
     (void)display; (void)plane;
     const wg_hal_blend *b = blend;
-    return b->enable && !b->whole_alpha && b->order == 1 ? called("display_plane_blending_set") : -1;
+    char place[16];
+    snprintf(place, sizeof place, "place %d", b->order);
+    called(place);
+    if (getenv("HAL_NOT_AT") && atoi(getenv("HAL_NOT_AT")) == b->order) return -7;
+    return b->enable && !b->whole_alpha && (b->order == 1 || b->order == 2) ? called("display_plane_blending_set") : -1;       /* 0 is the video's, and there are three */
 }
 #ifndef WITHOUT_PUSH
 HAL(display_push_frame, void *display, int8_t plane, void *frame) {

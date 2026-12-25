@@ -19,7 +19,7 @@ export function pagePose([fx, fy]: Lens, [w, h]: [number, number], place: number
 type Cmd = [string, ...(number[] | string)[]];
 export class Flight {
   readonly bin: string;
-  constructor(tmp: string) { this.bin = buildFlight(tmp); }
+  constructor() { this.bin = buildFlight(); }
   /** The answers to commands, each a name and its fields. */
   ask(...cmds: Cmd[]): string[];
   ask(env: Record<string, string>, ...cmds: Cmd[]): string[];

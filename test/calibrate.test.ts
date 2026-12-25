@@ -16,8 +16,8 @@ const TMP = tmpDir("whoopgates-calibrate-");
 const W = 720, H = 540, LENS: Lens = [430, 425, 365, 265, -0.03, 0.004], VIDEO = { w: W, h: H, stride: 768, panel: [1280, 720] as [number, number], x: 280, y: 90 };
 let bin = "", pages: Buffer[] = [], wrong: Buffer[] = [], small: Buffer;
 before(() => {
-  bin = buildProgram(TMP, "calibrate");
-  const f = new Flight(TMP);
+  bin = buildProgram("calibrate");
+  const f = new Flight();
   const page = (p: number, lens = LENS, far = 330, file = join(TMP, `page${p}-${lens[0]}-${far}`)) => {
     f.ask(["page_picture", [W, H, ...lens, ...pagePose(LENS, [W, H], p, far, 0.35)], file]);
     return readFileSync(file);
@@ -56,6 +56,7 @@ test("the page moved over the picture gives the lens, it says that it is done an
   const { g, lens } = calibrate();
   await hold(g, pages, "Calibration is done");
   await g.shows("You can fly the gates now");
+  await g.shows("Press OK to go back to tinkerglass");
   const [w, h, ...got] = readFileSync(lens, "utf8").trim().split(" ").map(Number);
   assert.deepEqual([w, h], [W, H]);
   near(got.slice(0, 4), LENS.slice(0, 4), 12);
@@ -106,7 +107,7 @@ test("a picture whose memory cannot be read is none", async () => {
 test("it says how much closer the page belongs", async () => {
   const { g } = calibrate();
   putVideo(g.root, VIDEO, small);
-  await says(g, "Move the drone closer: 45 % of this distance");
+  await says(g, "Move closer: 45 % of this distance");
 });
 
 test("when every part was seen it says that it is almost done, whatever is still to do", async () => {
@@ -118,7 +119,7 @@ test("when every part was seen it says that it is almost done, whatever is still
     await until("what comes next", () => !log(g).at(-1)!.includes("taken after"));
   }
   putVideo(g.root, VIDEO, small);
-  await says(g, "Almost done: Move the drone closer: 45 % of this distance");
+  await says(g, "Almost done: Move closer: 45 % of this distance");
 });
 
 test("without a data folder, or the panel's memory, it does not start", async () => {
@@ -129,6 +130,7 @@ test("without a data folder, or the panel's memory, it does not start", async ()
 test("pictures that do not fit together are said not to, and can be taken anew", async () => {
   const { g, lens } = calibrate();
   await hold(g, wrong, "The pictures do not fit together");
+  await g.shows("To tinkerglass");
   const told = log(g).join("\n");
   assert.match(told, /calibrate: Almost done/);
   assert.match(told, /lens not told by \d+ pictures: off by \d+\.\d\d pixels, focal length sure to \d+\.\d %/);

@@ -11,7 +11,7 @@ import { ask, buildDriver, gatesField, sheets } from "../support/unit.ts";
 const { after, before, test } = hostC;
 const TMP = tmpDir("whoopgates-sheet-");
 let bin = "";
-before(() => { bin = buildDriver(TMP); });
+before(() => { bin = buildDriver(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 const { gate: G, calibration: C, paper: P } = contract;

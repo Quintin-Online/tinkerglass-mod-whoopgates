@@ -10,7 +10,7 @@ import { Flight, LENS, near } from "../support/flight.ts";
 const { after, before, test } = hostC;
 const TMP = tmpDir("whoopgates-keep-");
 let f: Flight;
-before(() => { f = new Flight(TMP); });
+before(() => { f = new Flight(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 const W = 1440, H = 1080;
 

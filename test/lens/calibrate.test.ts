@@ -1,16 +1,12 @@
 // calibrate.c: the lens from pictures of the calibration page.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import contract from "../../contract.json" with { type: "json" };
 import { Flight, LENS, type Lens, near, pagePose, rad, ROUND, TODO } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-calibrate-");
+const { before, test } = hostC;
 let f: Flight;
-before(() => { f = new Flight(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); });
 const C = contract.calibration, ALL = C.columns * C.rows, W = 1440, H = 1080, FAR = 330;
 const { SHOW_PAGE, CLOSER, FURTHER, LEFT, RIGHT, UP, DOWN, SLOWER, TILT, TAKEN } = TODO;
 
@@ -38,6 +34,16 @@ test("the parts can be shown in any order, and one picture can show several", ()
 test("it tells the way to the parts that are missing", () => {
   for (const [places, way] of [[[0, 3, 6, 3], RIGHT], [[2, 5, 8, 5], LEFT], [[0, 1, 2, 1], DOWN], [[6, 7, 8, 7], UP]] as [number[], number][])
     assert.equal(told(...still(places)).at(-1)![0], way, places.join());
+});
+
+test("it goes for one missing part until that is seen, however near the page comes to another", () => {
+  const next = (...pages: Page[]) => Number(f.ask(["begin", [W, H]], ...pages, ["next"]).at(-1));
+  assert.equal(next(), -1);
+  const first = next(...still([0]));
+  assert.ok(first >= 0);
+  for (const place of [2, 6, 8]) assert.equal(next(...still([0]), held(place)), first, `seen at ${place}`);
+  assert.notEqual(next(...still([0, 4, 2, 6])), first);
+  assert.equal(next(...still(ROUND)), -1);
 });
 
 test("it tells when the page is too far or too near", () => {

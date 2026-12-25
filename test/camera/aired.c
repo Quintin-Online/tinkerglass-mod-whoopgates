@@ -35,8 +35,11 @@ int main(int argc, char **argv) {
     for (int i = 0; i < n; i++) {
         FILE *out = fopen(argv[3 + i], "w");
         if (!out) return 1;
-        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
-            fputc((int)(at(&field[i], (x + 0.5) * field[i].w / W - 0.5, (y + 0.5) * AIR_LINES / H - 0.5) + 0.5), out);
+        for (int y = 0; y < H; y++) {
+            uint8_t row[W];
+            for (int x = 0; x < W; x++) row[x] = (uint8_t)(at(&field[i], (x + 0.5) * field[i].w / W - 0.5, (y + 0.5) * AIR_LINES / H - 0.5) + 0.5);
+            fwrite(row, 1, W, out);
+        }
         if (fclose(out)) return 1;
         free(field[i].px);
     }

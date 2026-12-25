@@ -1,3 +1,19 @@
+# 0.2.3
+
+- A gate takes its AprilTag's tilt sooner on the way in, and swings round less often just before the drone reaches it.
+- The corners of an AprilTag are found with NAPA's corner alignment.
+- Following an AprilTag that is too blurred to be read takes a fifth to a ninth of the time, measured on a computer.
+- Show gates follows and draws the gates at a higher priority than the goggles' ordinary programs.
+- Switched on a second time, Show gates no longer puts the gates at the place DJI's menus have among the display's layers.
+- The log also says how long a picture took in all, and how much of that was work.
+- The log also says where DJI's menus and the gates are among the display's layers, whenever that changes.
+- A gate's page shows a picture of the gate beside its AprilTag.
+- New gates each look different.
+- Generate Gates is now called Print gates, and the message about gates that look the same is shorter.
+- Calibrate lens has a new screen: the next frame is amber, a finished one gets a green tick, and bars show how many of the 12 are done and whether the drone is too far or too close.
+- The Gates and Calibrate lens screens say that BACK goes to tinkerglass, and the message that the calibration is done says it of OK.
+- The source files and their tests are sorted into subfolders.
+
 # 0.2.2
 
 - BACK from the Gates and Calibrate lens screens opens the tinkerglass menu again, and so does closing the message that the calibration is done. Holding BACK closes everything, as before.

@@ -7,7 +7,7 @@
 #define WHOOPGATES_CALIBRATE_H
 
 #include "lens/lens.h"
-#include "see/find.h"
+#include "see/markers/find.h"
 #include "tg_whoopgates_contract.h"
 
 #define WG_PAGE_MARKS (TG_CALIBRATION_COLUMNS * TG_CALIBRATION_ROWS)
@@ -22,6 +22,7 @@ typedef struct { int n; double on_page[WG_PAGE_POINTS][2], pixel[WG_PAGE_POINTS]
 typedef struct {
     int w, h, n;
     unsigned seen;
+    int next;                   /* the part the page is to be moved to: the same one until it is seen. -1: none, or no page seen yet */
     int distance_pct;           /* CLOSER, FURTHER: the page belongs this far away, in parts of the distance it was seen at */
     int64_t last_ms;
     wg_view last, kept[WG_VIEWS];

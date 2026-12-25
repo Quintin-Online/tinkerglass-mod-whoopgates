@@ -7,7 +7,7 @@
   "sdk": "^1.6.0",
   "id": "whoopgates",
   "name": "Whoop Gates",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "summary": "Virtual AR racing gates for tiny whoops: print an AprilTag for each gate, calibrate the drone lens and fly through it in the goggles.",
   "description": "Set up the gates on the goggles: how many, and each one's shape, size, colour and side. The goggles make a PDF with an AprilTag for each gate and a lens calibration page and save it on the microSD card. Send it over Wi-Fi with the AirDrop mod, or copy it from the microSD card to your computer yourself, and print it. Calibrate the lens with the last page, and again for another drone camera: the screen shows you how to turn the drone. Then put up the AprilTags and switch Show gates on: each gate is drawn over the video beside its AprilTag, turned as the AprilTag is seen. The AprilTag says what its gate looks like, so the goggles save no gates.",
   "images": ["docs/screenshots/gate.jpg"],
@@ -34,8 +34,8 @@
     "saves the calibrated lens in its data folder; the gates are not saved, their AprilTags say what they look like",
     "writes the sheets to print to the folder DCIM/WhoopGates on the microSD card, only when you choose Send over Wi-Fi or Save to microSD",
     "reads the picture on the display from memory (/dev/mem, opened for reading only) while Calibrate lens is open or Show gates is on; it never writes there",
-    "draws on the overlay layer (GFX1) while Show gates is on: stops DJI's AR service then (the property dji.arhome_service) and starts it again after, also after a crash; if it was killed, its next run or a restart of the goggles does; DJI's menus and signs stay on top",
-    "searches the picture for AprilTags while Show gates is on: at most about 40 % of one processor core, besides following the known ones and drawing",
+    "draws on the overlay layer (GFX1) while Show gates is on: stops DJI's AR service then (the property dji.arhome_service) and starts it again after, also after a crash; if it was killed, its next run or a restart of the goggles does; DJI's menus and signs are on top, but switched on again after it was off, the gates are on top of them until the goggles restart",
+    "searches the picture for AprilTags while Show gates is on: 20 % of one processor core with analog and 30 % with a DJI O4 Wide in flight, limited to 40 %, besides following the known ones and drawing",
     "keeps two small files in its run folder while Show gates is on: that it runs, and its status, which stays when it ends because of a problem",
     "asks the console to open again when you go back from the Gates or Calibrate lens screen",
     "runs as its own programs; adds no code to the stock UI and changes no stock file"
@@ -45,7 +45,7 @@
       "fly": {
         "src": [
           "src/fly.c",
-          "src/*/*.c",
+          "src/*/**/*.c",
           "third_party/napa/napa_core.c"
         ],
         "use": [
@@ -66,7 +66,7 @@
       "setup": {
         "src": [
           "src/setup.c",
-          "src/*/*.c",
+          "src/*/**/*.c",
           "third_party/napa/napa_core.c"
         ],
         "use": [
@@ -87,7 +87,7 @@
       "calibrate": {
         "src": [
           "src/calibrate.c",
-          "src/*/*.c",
+          "src/*/**/*.c",
           "third_party/napa/napa_core.c"
         ],
         "use": [

@@ -6,28 +6,31 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
 #include "app.h"
-#include "fly/ar.h"
-#include "fly/cost.h"
-#include "fly/flight.h"
-#include "fly/follow.h"
-#include "fly/overlay.h"
-#include "fly/pace.h"
-#include "fly/search.h"
-#include "fly/switch.h"
+#include "fly/display/ar.h"
+#include "fly/display/overlay.h"
+#include "fly/follow/flight.h"
+#include "fly/follow/follow.h"
+#include "fly/follow/search.h"
+#include "fly/run/cost.h"
+#include "fly/run/pace.h"
+#include "fly/run/switch.h"
 #include "lens/keep.h"
-#include "screens/notice.h"
-#include "see/panel.h"
+#include "screens/shared/notice.h"
+#include "see/picture/panel.h"
 #include "tg_status.h"
 #include "tgc.h"
 
 #define CRASH_S 2
+#define FIRST -10               /* setpriority(2): 0 is usual, less comes earlier */
 #define AR_WAIT_MS 2000         /* the platform kills a program 3 s after asking it to end */
 
 static const int CRASHES[] = { SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE };
@@ -134,6 +137,7 @@ static void look(work *w, view *p, int64_t now) {
     const double from = wg_cost_now();
     p->seen = wg_panel_look(w->panel, &p->v) == 0;
     if (p->seen) wg_cost_add(&w->cost, WG_LOOK, wg_cost_now() - from);
+    wg_overlay_place(&w->overlay, wg_panel_place(w->panel));
 }
 
 static int same_size(const wg_video *a, const wg_video *b) {
@@ -155,11 +159,14 @@ static void take_search(work *w, const wg_video *v, int64_t now) {
 }
 
 static void draw_over(const folders *f, work *w, const wg_video *v, int64_t now) {
+    const double from = wg_cost_now(), busy = wg_cost_busy();
     w->cost.pictures++;
     say(f, "green", "On", "Looking for the gates' AprilTags", 0);
     take_search(w, v, now);
     wg_follow(&w->flight, w->panel, v, w->finder, w->room, now, &w->cost);
     wg_overlay_draw(&w->overlay, &w->flight, v, &w->cost);
+    wg_cost_add(&w->cost, WG_WHOLE, wg_cost_now() - from);
+    wg_cost_add(&w->cost, WG_WORK, wg_cost_busy() - busy);
 }
 
 /* The next picture, or a wait for it. 0, or what main returns */
@@ -181,9 +188,16 @@ static int next(const folders *f, work *w, view *p) {
     return 0;
 }
 
+/* Ahead of the goggles' other programs, which keep all four cores busy: in a flight's log of 2026-12-10 the longest followings were for three quarters waiting for a core.
+ * Behind the analog video, whose threads are real-time ones (tinkerglass, mods/analog/view/view.c:51). The search, begun before, stays as it is. */
+static void come_first(void) {
+    if (setpriority(PRIO_PROCESS, 0, FIRST) < 0) tgc_log('W', WG_APP, "following the gates waits its turn: %s", strerror(errno));
+}
+
 static int show_gates(const folders *f, work *w, int ar_ours) {
     view p = { 0 };
     int result = get_ready(f, w, ar_ours);
+    if (!result) come_first();
     while (!result && !stop) result = next(f, w, &p);
     if (result) return result;
     wg_cost_tell(&w->cost, w->overlay.shown);

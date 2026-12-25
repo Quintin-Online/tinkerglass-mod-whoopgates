@@ -18,7 +18,7 @@ test("every mod that Send over Wi-Fi tells the user to switch on is required", (
 });
 
 test("it can be installed with the versions of Network and AirDrop there are, and their next ones before 1.0.0", () => {
-  const { requires } = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
+  const requires = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))).requires as Record<string, string>;
   for (const [id, versions] of Object.entries({ network: ["0.3.0", "0.4.0", "0.5.0"], airdrop: ["0.2.1", "0.3.0"] }))
-    for (const v of versions) assert.ok(satisfies(v, requires![id]), `${id} ${v}, wanted ${requires![id]}`);
+    for (const v of versions) assert.ok(satisfies(v, requires[id]), `${id} ${v}, wanted ${requires[id]}`);
 });

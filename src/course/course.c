@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "course/course.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 static const char *const shapes[] = TG_GATE_SHAPES, *const sizes[] = TG_GATE_SIZES, *const colours[] = TG_GATE_COLOURS,
@@ -11,6 +12,17 @@ const wg_list wg_lists[WG_PICKS] = {
     [WG_COLOUR] = { "Colour", colours, TG_GATE_COLOURS_COUNT },
     [WG_SIDE] = { "Side of the AprilTag", sides, TG_GATE_SIDES_COUNT },
 };
+
+void wg_course_fill(wg_course *c) {
+    static const int first[WG_PICKS] = { WG_COLOUR, WG_SHAPE, WG_SIZE, WG_SIDE };
+    for (int i = 0; i < TG_GATE_MAX; i++)
+        for (int p = 0, look = i; p < WG_PICKS; look /= wg_lists[first[p++]].n) c->gate[i].pick[first[p]] = look % wg_lists[first[p]].n;
+}
+
+uint32_t wg_gate_rgb(const wg_gate *g) {
+    static const char *const rgb[] = TG_GATE_RGB;
+    return (uint32_t)strtoul(rgb[g->pick[WG_COLOUR]], NULL, 16);
+}
 
 int wg_course_alike(const wg_course *c, int i) {
     int n = 0;

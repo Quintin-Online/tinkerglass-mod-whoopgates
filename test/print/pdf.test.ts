@@ -9,7 +9,7 @@ import { buildDriver, sheets } from "../support/unit.ts";
 const { after, before, test } = hostC;
 const TMP = tmpDir("whoopgates-pdf-");
 let file = "";
-before(() => { file = sheets(buildDriver(TMP), TMP, ["square small red left", "arch large blue right"], "A4"); });
+before(() => { file = sheets(buildDriver(), TMP, ["square small red left", "arch large blue right"], "A4"); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 test("every object is where the file's table says", () => {

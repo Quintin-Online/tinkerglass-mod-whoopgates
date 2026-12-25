@@ -34,9 +34,10 @@ export class Goggles {
   async shows(what: string) {
     try { await until(what, () => this.screen().includes(what)); } catch (e) { throw new Error(`${(e as Error).message} in ${this.screen()}`); }
   }
+  over(): boolean { return this.child.exitCode !== null || this.child.signalCode !== null; }
   /** Its exit status, once it has ended. */
   async ended(): Promise<number | null> {
-    await until("the program to end", () => this.child.exitCode !== null || this.child.signalCode !== null);
+    await until("the program to end", () => this.over());
     return this.child.exitCode;
   }
   /** What core.menu has been asked to start. */

@@ -1,15 +1,11 @@
 // lens.c: pixels and directions.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { hostC } from "../../../../host/testing.ts";
-import { tmpDir } from "../../../../host/leftovers.ts";
 import { Flight, LENS, near, rad } from "../support/flight.ts";
 
-const { after, before, test } = hostC;
-const TMP = tmpDir("whoopgates-lens-");
+const { before, test } = hostC;
 let f: Flight;
-before(() => { f = new Flight(TMP); });
-after(() => rmSync(TMP, { recursive: true, force: true }));
+before(() => { f = new Flight(); });
 
 test("what is straight ahead is at the lens's middle", () => near(f.numbers("pixel", [...LENS, 0, 0, 5]), [730, 530], 1e-6));
 
