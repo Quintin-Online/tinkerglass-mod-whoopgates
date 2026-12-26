@@ -34,7 +34,7 @@
     "debug": {
       "type": "bool",
       "label": "Debug log",
-      "default": true,
+      "default": false,
       "live": true,
       "help": "Writes more about the speed of the gates to the log, and more often. Leave it off unless you look for a problem. Takes effect when Show gates is switched on."
     }
@@ -44,7 +44,7 @@
     "writes the sheets to print to the folder DCIM/WhoopGates on the microSD card, only when you choose Send over Wi-Fi or Save to microSD, or Save to goggles on the mod's page in the web app",
     "reads the picture on the display from memory (/dev/mem, opened for reading only) while Calibrate lens is open or Show gates is on; it never writes there",
     "draws on the overlay layer (GFX1) while Show gates is on: stops DJI's AR service then (the property dji.arhome_service) and starts it again after, also after a crash; if it was killed, its next run or a restart of the goggles does; DJI's menus and signs are on top, but switched on again after it was off, the gates are on top of them until the goggles restart",
-    "searches the picture for AprilTags while Show gates is on: 20 % of one processor core with analog and 30 % with a DJI O4 Wide in flight, limited to 40 %, besides following the known ones and drawing",
+    "searches the picture for AprilTags while Show gates is on: 15 % of one processor core with analog and 26 % with a DJI O4 Wide in flight, limited to 40 %, besides following the known ones and drawing",
     "keeps two small files in its run folder while Show gates is on: that it runs, and its status, which stays when it ends because of a problem",
     "starts a program for the mod's page in the web app when you press Save to goggles there; it takes the gates over the app's connection, saves the sheets and ends",
     "asks the console to open again when you go back from the Gates or Calibrate lens screen",

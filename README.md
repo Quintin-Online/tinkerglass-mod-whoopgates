@@ -61,26 +61,16 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 
 ## Flight results
 
-Indoors, from the goggles' recordings and the mod's log. One flight with each drone and three printed gates, with AprilTags of the family tag36h11. The family the sheets have, tag36h10, has not been flown yet.
+Proved on the goggles with both drones, analog and digital: one flight with each, indoors, with Show gates on and the same three small gates above their AprilTags. Measured from the goggles' recordings, the pictures a second and the search from the mod's log.
 
-| Measured | DJI O4 Wide | Analog |
+| Measured in one flight each | DJI O4 Wide | Analog |
 |---|---|---|
-| Calibrating the lens | 7 pictures in 13 s, fits to 1.4 pixels | 4 pictures in 9 s, fits to 1.6 pixels |
-| An AprilTag is read from as far as, by the calibrated lens | about 5 m | about 3 m |
-| Pictures in which an AprilTag is read, gaps of over 0.5 s left out, while it moves by less than 800 pixels a second | 83 % | 80 % |
-| The same, while it moves faster | 75 % | 75 % |
-| Approaches to a gate | 63 | 62 |
-| Gate never shown | 0 | 1, its AprilTag far away and in view for 0.8 s |
-| Gate appears after its AprilTag can first be read (median) | 0.13 s | 0.35 s |
-| The same, at most | 2.3 s, its AprilTag far away and read in every tenth picture | 1.9 s |
-| Gate shown at its place and size, of the pictures in which its AprilTag can be read | 96 % | 78 % |
-| Gate missing for 0.12 s or more while its AprilTag is in the picture, after it was shown | 3 times, for 0.2 to 0.6 s | once, for 0.4 s |
-| Gate at a wrong tilt and too small for a moment during an approach, after it was right | 5 times, for 0.1 to 0.5 s | 5 times, for 0.2 to 0.5 s |
-| Gate swings round just before the drone passes it, in the passes close by a gate, looked at every 0.12 s | 0 of 26 | 1 of 31 |
-| Gate more than two widths of its AprilTag away from where it should be, of the pictures in which both are whole | 3 of 7296 | 26 of 3392 |
-| Pictures a second that Show gates took in flight | 46 to 59 | 39 to 55 |
-| Overlay pictures the display refused | 2 of 4771 | 0 of 2191 |
-| Search for AprilTags, of one processor core | 30 % | 20 % |
+| Gate behind the picture, typical | 0 ms | 11 ms |
+| Gate behind the picture, in one picture of ten more than | 13 ms | 29 ms |
+| Pictures a second that Show gates took | 56 | 56 |
+| Pictures in which the gate had not moved with its AprilTag | 22 % | 25 % |
+| Gate appears after its AprilTag can first be read, typical | 0.05 s | 0.15 s |
+| Search for AprilTags, of one processor core | 26 % | 15 % |
 
 What is not perfect yet is in the [Backlog](#backlog).
 
@@ -90,18 +80,18 @@ What is not perfect yet is in the [Backlog](#backlog).
 |---|---|
 | The screens, the PDF and the card | host-tested (`test/`), also under ASan and UBSan; the screens and the PDF **validated on hardware**: the lenses were calibrated and the gates flown with the printed pages |
 | The AprilTags in the PDF | read back at their size, from pictures of the pages, by what `fly` finds AprilTags with (`src/see/markers/find.c`); all are compared with AprilTag's own table |
-| How far away an AprilTag is read | host-tested in simulated pictures; **validated on hardware** with both drones: see Flight results |
+| How far away an AprilTag is read | host-tested in simulated pictures; **validated on hardware** with both drones |
 | Calibrating the lens, following an AprilTag, the gates drawn | host-tested in simulated pictures, the overlay against a stand-in for DJI's display library; **validated on hardware** with both drones: see Flight results |
 | DJI's quick menu and a DJI notice over the gates | **validated on hardware** with DJI's menus at their usual place: on top of the gates, seen in a recording |
 | The gates and DJI's menus never at the same place among the display's layers | host-tested; **validated on hardware**, also with Show gates switched off and on again |
 | The same track for different drones | **validated on hardware**: the same three printed gates flown with both drones, one after the other, each after calibrating the lens for its own camera |
 | A video from the Album while Show gates is on | **validated on hardware** after gates over a DJI O4's picture, with Show gates switched off and on again in between: `fly` waited without gates, the goggles' buttons worked afterwards, and Show gates switched off |
-| The tilt of a gate on the way in | host-tested in simulated pictures of both cameras; **validated on hardware** with both drones: see Flight results |
-| The Calibrate lens screen | host-tested; **validated on hardware** with both drones: see Flight results |
+| The tilt of a gate on the way in | host-tested in simulated pictures of both cameras; **validated on hardware** with both drones |
+| The Calibrate lens screen | host-tested; **validated on hardware** with both drones |
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
-| Following and drawing in real time | host-tested; **validated on hardware** with a BETAFPV Air65 II Brushless Whoop - Freestyle (analog) |
-| Two of three searches at half the picture's size | host-tested, also on two flight recordings; not flown yet |
-| AprilTags of the family tag36h10, gates above and below their AprilTag, pink gates | host-tested; not flown yet |
+| Following and drawing in real time, two of three searches at half the picture's size | host-tested; **validated on hardware** with both drones: see Flight results |
+| AprilTags of the family tag36h10, gates above their AprilTag | host-tested; **validated on hardware** with both drones: see Flight results |
+| Gates below their AprilTag, pink gates | host-tested; not flown yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
 ## Backlog
@@ -109,10 +99,8 @@ What is not perfect yet is in the [Backlog](#backlog).
 - A lap timer.
 - A gate now and then takes a wrong tilt and looks too small for up to half a second, or is missing for a moment.
 - On analog, small gates far away shake now and then.
-- In a hard turn a gate trails behind its AprilTag for a moment.
 - On analog, a gate stands still for 0.1 to 0.2 s when its AprilTag leaves the picture just before the drone flies through.
 - An AprilTag under the crosshair is read less often.
-- The corners of a blurred AprilTag: read more exactly in simulated pictures, not in the recordings of the flights.
 
 ## Developing
 
