@@ -1,6 +1,6 @@
 // clock.c: how long a thread has worked and waited.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostC } from "../../../../../host/testing.ts";
 import { tmpDir } from "../../../../../host/leftovers.ts";
@@ -20,6 +20,8 @@ test("what a thread has waited for a core is what the kernel says", () => {
   assert.equal(waited(), "12.35");
   putWaited(root, 0, 0);
   assert.equal(waited(), "-1.00", "it does not count");
+  writeFileSync(join(root, "proc/thread-self/schedstat"), "0 0 1\n");
+  assert.equal(waited(), "0.00", "it counts, and the thread has only just begun");
 });
 
 test("a thread's own time does not count what it waited", () => {

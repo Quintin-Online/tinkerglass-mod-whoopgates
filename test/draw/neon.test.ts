@@ -1,7 +1,7 @@
 // neon.c: a tube with a light core in its colour and a glow round it.
 import assert from "node:assert/strict";
-import { hostC } from "../../../../../host/testing.ts";
-import { Flight } from "../../support/flight.ts";
+import { hostC } from "../../../../host/testing.ts";
+import { Flight } from "../support/flight.ts";
 
 const { before, test } = hostC;
 let f: Flight;

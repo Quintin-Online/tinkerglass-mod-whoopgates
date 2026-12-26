@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "fly/draw/shape.h"
+#include "draw/shape.h"
 
 #include <math.h>
 #include <string.h>
@@ -89,7 +89,10 @@ static double edge(int along, int back) {
     static const double wide[] = TG_PAPER_WIDTH_MM, high[] = TG_PAPER_HEIGHT_MM;
     const double up = TG_GATE_MARKER_TOP_MM + TG_GATE_MARKER_MM / 2.0;
     double most = 0;
-    for (int i = 0; i < TG_PAPER_WIDTH_MM_COUNT; i++) most = fmax(most, along == X ? wide[i] / 2 : back ? up : high[i] - up);
+    for (int i = 0; i < TG_PAPER_WIDTH_MM_COUNT; i++) {
+        const double across = wide[i] / 2, down = back ? up : high[i] - up;
+        most = fmax(most, along == X ? across : down);
+    }
     return most;
 }
 

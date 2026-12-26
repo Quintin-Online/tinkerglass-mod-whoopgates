@@ -107,9 +107,11 @@ static void go_on(wg_calibration *c, const wg_view *v) {
 
 /* The way from the page to the next part. */
 static int way(const wg_calibration *c, const wg_view *v) {
+    static const int WAYS[2][2] = { { WG_LEFT, WG_RIGHT }, { WG_UP, WG_DOWN } };
     double by[2];
     to_part(c, v, c->next, by);
-    return fabs(by[0]) >= fabs(by[1]) ? by[0] > 0 ? WG_RIGHT : WG_LEFT : by[1] > 0 ? WG_DOWN : WG_UP;
+    const int axis = fabs(by[1]) > fabs(by[0]);
+    return WAYS[axis][by[axis] > 0];
 }
 
 /* What is wrong with the page as it is held, or TAKEN when nothing is. */

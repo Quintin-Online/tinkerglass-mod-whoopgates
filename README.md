@@ -128,6 +128,8 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
+The host tests reach 99.9 % of the lines in `src/` (2021 of 2023, counted with gcov).
+
 | Source | What it does |
 |---|---|
 | `src/setup.c`, `src/calibrate.c`, `src/fly.c`, `src/sheets.c` | the programs: the Gates screen, Calibrate lens, Show gates, and saving the sheets for the web app |
@@ -136,7 +138,8 @@ node mods-external/whoopgates/test/camera/range.ts                    # how far 
 | `src/course/` | the gates, and the number of the AprilTag that stands for each |
 | `src/lens/` | the lens: its model, the calibration, the saved file |
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand |
-| `src/fly/` | `follow/`: following the AprilTags; `draw/`: the gates' shapes and their glow; `display/`: the overlay; `run/`: its pace, its priority, its clocks, its cost and its switch |
+| `src/draw/` | the gates' shapes and their glow |
+| `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay and the gates on it; `run/`: its pace, its priority, its clocks, its cost and its switch |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |
 | `third_party/napa` | NAPA, with only the tag family the gates use |

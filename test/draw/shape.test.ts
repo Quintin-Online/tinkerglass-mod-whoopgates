@@ -1,8 +1,8 @@
 // shape.c: every gate's line stands off its sheet, on the chosen side, with the opening of its size.
 import assert from "node:assert/strict";
-import { hostC } from "../../../../../host/testing.ts";
-import contract from "../../../contract.json" with { type: "json" };
-import { Flight } from "../../support/flight.ts";
+import { hostC } from "../../../../host/testing.ts";
+import contract from "../../contract.json" with { type: "json" };
+import { Flight } from "../support/flight.ts";
 
 const { before, test } = hostC;
 let f: Flight;

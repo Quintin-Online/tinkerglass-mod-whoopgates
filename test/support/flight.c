@@ -10,13 +10,14 @@
 #include "../camera/view.h"
 #include "fly/display/ar.h"
 #include "fly/follow/flight.h"
-#include "fly/draw/neon.h"
+#include "draw/neon.h"
+#include "fly/display/tubes.h"
 #include "fly/run/clock.h"
 #include "fly/run/cost.h"
 #include "fly/run/pace.h"
 #include "fly/display/pane.h"
 #include "fly/follow/search.h"
-#include "fly/draw/shape.h"
+#include "draw/shape.h"
 #include "fly/run/switch.h"
 #include "fly/follow/track.h"
 #include "lens/calibrate.h"
@@ -348,9 +349,9 @@ static void on_with_gate(void) {
     wg_cost_tell(&c, 1);
 }
 
-/* ms this thread had waited for a core at the last line, a second ago (less than 0: not known): told in the log, and told again a second later */
+/* ms this thread had waited for a core at the last line (less than 0: not known), and how many seconds ago that was: told in the log, and told again a second later */
 static void on_queued(void) {
-    wg_cost c = { .since = tgc_mono_ms() - 1000, .waited = num[0] };
+    wg_cost c = { .since = tgc_mono_ms() - (int64_t)(num[1] * 1000), .waited = num[0] };
     wg_cost_tell(&c, 0);
     c.since -= 1000;
     wg_cost_tell(&c, 0);
@@ -620,7 +621,7 @@ static void on_draw(void) {
     int w = (int)num[3], h = (int)num[4], x0 = w, y0 = h, x1 = 0, y1 = 0;
     uint32_t *px = calloc((size_t)w * (size_t)h, 4), edge = 0;
     uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
-    int n = wg_flight_draw(&flight, (int64_t)num[0], &(wg_canvas){ px, tiles, w, h }, (int)num[1], (int)num[2]);
+    int n = wg_tubes_draw(&flight, (int64_t)num[0], &(wg_canvas){ px, tiles, w, h }, (int)num[1], (int)num[2]);
     for (int i = 0; i < w * h; i++) if (px[i] >> 24 > 240) {
         int x = i % w, y = i / w;
         x0 = x < x0 ? x : x0; x1 = x > x1 ? x : x1;
@@ -628,6 +629,57 @@ static void on_draw(void) {
         edge = px[i];
     }
     printf("%d %d %d %d %d %u", n, x0, y0, x1, y1, edge & 0xffffff);
+    free(px);
+    free(tiles);
+}
+
+/* As draw: how many solid pixels. */
+static void on_solid(void) {
+    const int w = (int)num[3], h = (int)num[4];
+    uint32_t *px = calloc((size_t)w * (size_t)h, 4);
+    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
+    int solid = 0;
+    wg_tubes_draw(&flight, (int64_t)num[0], &(wg_canvas){ px, tiles, w, h }, (int)num[1], (int)num[2]);
+    for (int i = 0; i < w * h; i++) solid += px[i] >> 24 > 240;
+    printf("%d", solid);
+    free(px);
+    free(tiles);
+}
+
+/* ms, x, y: whether that pixel of a 1440 x 1080 picture is solid */
+static void on_lit(void) {
+    static uint32_t px[1440 * 1080];
+    static uint8_t tiles[WG_TILES(1440) * WG_TILES(1080)];
+    const wg_canvas c = { px, tiles, 1440, 1080 };
+    wg_tubes_draw(&flight, (int64_t)num[0], &c, 0, 0);
+    printf("%d", px[(int)num[2] * 1440 + (int)num[1]] >> 24 > 240);
+    wg_canvas_wipe(&c);
+}
+
+/* As draw: how many pieces the solid pixels are in, those side by side or one above the other being one. */
+static void on_pieces(void) {
+    const int w = (int)num[3], h = (int)num[4], step[] = { 1, -1, w, -w };
+    uint32_t *px = calloc((size_t)w * (size_t)h, 4);
+    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
+    int *todo = malloc((size_t)w * (size_t)h * sizeof *todo), pieces = 0;
+    wg_tubes_draw(&flight, (int64_t)num[0], &(wg_canvas){ px, tiles, w, h }, (int)num[1], (int)num[2]);
+    for (int i = 0; i < w * h; i++) {
+        if (px[i] >> 24 <= 240) continue;
+        pieces++;
+        px[i] = 0;
+        int n = 0;
+        for (todo[n++] = i; n;) {
+            const int at = todo[--n];
+            for (int k = 0; k < 4; k++) {
+                const int to = at + step[k];
+                if (to < 0 || to >= w * h || (k < 2 && to / w != at / w) || px[to] >> 24 <= 240) continue;
+                px[to] = 0;
+                todo[n++] = to;
+            }
+        }
+    }
+    printf("%d", pieces);
+    free(todo);
     free(px);
     free(tiles);
 }
@@ -850,7 +902,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

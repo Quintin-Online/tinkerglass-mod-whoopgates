@@ -68,6 +68,8 @@ test("the log says of pictures with a gate how many there were, how long they to
     return lines[0]?.replace(/.* with a gate/, "with a gate");
   };
   assert.match(gate(10, 6, 3, 30, 8, 21) ?? "", /^with a gate: (2\.0|1\.9|1\.8) pictures\/s of 20\.00 ms, 7\.00 of work, 12\.00 waiting for a core, 1 longer than 17 ms$/);
+  assert.match(gate(10, 6, 3, 30, 8, -1) ?? "", / 3\.00 waiting for a core/, "of the pictures it is known of");
+  assert.match(gate(17, 6, 3) ?? "", / 0 longer than 17 ms$/);
   assert.match(gate(10, 6, -1) ?? "", /10\.00 ms, 6\.00 of work, 0 longer than 17 ms$/, "where the kernel does not tell what was waited");
   assert.equal(gate(), undefined);
 });
@@ -89,9 +91,10 @@ test("a picture's time holds all that is counted as work or waiting", () => {
 });
 
 test("the log says how long the thread waited for a core in all, also between pictures", () => {
-  const each = (before: number, root: string) => told("queued", [before], root).map((l) => /; waited for a core ([\d.]+) ms\/s/.exec(l)?.[1]).map((ms) => ms && Math.round(Number(ms) / 10));
+  const each = (before: number, root: string, seconds = 1) => told("queued", [before, seconds], root).map((l) => /; waited for a core ([\d.]+) ms\/s/.exec(l)?.[1]).map((ms) => ms && Math.round(Number(ms) / 10));
   assert.deepEqual(each(100, goggles()), [undefined, undefined], "the kernel does not tell");
   assert.deepEqual(each(100, goggles(600e6)), [50, 0]);
+  assert.deepEqual(each(100, goggles(600e6), 5), [10, 0], "a second");
   assert.deepEqual(each(-1, goggles(600e6)), [undefined, 0], "not known before");
 });
 

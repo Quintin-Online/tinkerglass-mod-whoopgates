@@ -52,12 +52,17 @@ static wg_box part(const wg_video *v, int i) {
     return (wg_box){ x * TG_UI_W / v->panel_w + GAP, y * TG_UI_H / v->panel_h + GAP, (x + w) * TG_UI_W / v->panel_w - GAP, (y + h) * TG_UI_H / v->panel_h - GAP };
 }
 
+static uint32_t frame_colour(int fresh, int next) {
+    if (fresh) return TG_UI_DOT_GREEN;
+    return next ? NEXT : OTHER;
+}
+
 static void frames(tg_ui *ui, const wg_canvas *c, const wg_video *v, const wg_guide *g) {
     for (int i = 0; i < WG_PARTS; i++) {
         const int fresh = g->fresh >> i & 1, next = i == g->next;
         if (g->seen >> i & 1 && !fresh) continue;
         const wg_box b = part(v, i);
-        tg_ui_outline(ui, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, ROUND, fresh || next ? 10 : 3, fresh ? TG_UI_DOT_GREEN : next ? NEXT : OTHER);
+        tg_ui_outline(ui, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, ROUND, fresh || next ? 10 : 3, frame_colour(fresh, next));
         if (!fresh) continue;
         const double x = (b.x0 + b.x1) / 2.0, y = (b.y0 + b.y1) / 2.0, s = (b.y1 - b.y0) / 8.0;
         const wg_bead tick[] = { { x - s, y, 8 }, { x - s / 3, y + 2 * s / 3, 8 }, { x + s, y - 2 * s / 3, 8 } };

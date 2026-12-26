@@ -1,5 +1,5 @@
 /*
- * flight.h — the gates in the picture: from the markers found in it to the tubes drawn over it.
+ * flight.h — the markers in the picture: from those found in it to where each is, was, and is to be looked for.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -7,7 +7,7 @@
 #define WHOOPGATES_FLIGHT_H
 
 #include "course/course.h"
-#include "fly/draw/neon.h"
+#include "draw/neon.h"
 #include "fly/follow/track.h"
 #include "lens/lens.h"
 #include "see/markers/find.h"
@@ -39,7 +39,7 @@ void wg_flight_hint(wg_flight *f, const wg_mark *marks, int n, int64_t now);
 /* Where to look for the known markers at ms. How many of the at most max. */
 int wg_flight_windows(const wg_flight *f, int64_t ms, wg_window *out, int max);
 
-/* Draws the gates as they stand at ms; dx, dy: from a pixel of the picture to its place on the canvas, beside which nothing is drawn. How many. */
-int wg_flight_draw(const wg_flight *f, int64_t ms, const wg_canvas *c, int dx, int dy);
+/* A point of a marker's sheet in the picture, and how far it is from the lens. 0, or -1 when the lens does not see it. */
+int wg_flight_spot(const wg_flight *f, const wg_pose *p, double x, double y, double pixel[2], double *away);
 
 #endif

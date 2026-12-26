@@ -7,7 +7,7 @@
 #ifndef WHOOPGATES_PANE_H
 #define WHOOPGATES_PANE_H
 
-#include "fly/draw/neon.h"
+#include "draw/neon.h"
 
 typedef struct wg_pane wg_pane;
 wg_pane *wg_pane_open(int w, int h, int place);         /* the whole panel; place: wg_panel_place; NULL: the log says why */

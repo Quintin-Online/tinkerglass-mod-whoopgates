@@ -41,66 +41,101 @@ static double squares(const double *e, int m) {
     return s;
 }
 
-/* The slopes of the errors, by small steps, as the products the solution needs: jj = J'J, je = J'e. */
-static void slopes(double *p, int n, int m, wg_errors *f, const void *about, const double *e, double *j, double *jj, double *je) {
+/* What is worked with: n numbers, m errors. j: the errors' slopes; jj = J'J, je = J'e; e: the errors now. next: the numbers a step further, e2: their errors. */
+typedef struct { int n, m; wg_errors *f; const void *about; double *j, *jj, *l, *je, *step, *next, *e, *e2; } work;
+
+/* Room for all of it, to be freed, or NULL. */
+static double *room_for(work *w) {
+    const size_t N = (size_t)w->n, M = (size_t)w->m;
+    double *room = malloc(sizeof *room * (N * M + 2 * N * N + 3 * N + 2 * M));
+    if (!room) return NULL;
+    w->j = room;
+    w->jj = w->j + N * M;
+    w->l = w->jj + N * N;
+    w->je = w->l + N * N;
+    w->step = w->je + N;
+    w->next = w->step + N;
+    w->e = w->next + N;
+    w->e2 = w->e + M;
+    return room;
+}
+
+/* The slopes of the errors, by small steps, as the products the solution needs. */
+static void slopes(const work *w, double *p) {
+    const int n = w->n, m = w->m;
+    double *j = w->j;
     for (int i = 0; i < n; i++) {
         double was = p[i], step = 1e-6 * (fabs(was) + 1e-2);
         p[i] = was + step;
-        f(p, j + i * m, about);
+        w->f(p, j + i * m, w->about);
         p[i] = was;
-        for (int k = 0; k < m; k++) j[i * m + k] = (j[i * m + k] - e[k]) / step;
+        for (int k = 0; k < m; k++) j[i * m + k] = (j[i * m + k] - w->e[k]) / step;
     }
     for (int a = 0; a < n; a++) {
         for (int b = 0; b <= a; b++) {
             double s = 0;
             for (int k = 0; k < m; k++) s += j[a * m + k] * j[b * m + k];
-            jj[a * n + b] = jj[b * n + a] = s;
+            w->jj[a * n + b] = w->jj[b * n + a] = s;
         }
-        je[a] = 0;
-        for (int k = 0; k < m; k++) je[a] += j[a * m + k] * e[k];
+        w->je[a] = 0;
+        for (int k = 0; k < m; k++) w->je[a] += j[a * m + k] * w->e[k];
     }
 }
 
+/* The numbers a step further, and their errors; the more damp, the shorter the step. 0, or -1: there is none. */
+static int try_step(const work *w, const double *p, double damp) {
+    const int n = w->n;
+    memcpy(w->l, w->jj, sizeof *w->l * (size_t)n * (size_t)n);
+    for (int i = 0; i < n; i++) w->l[i * n + i] *= 1 + damp;
+    if (split(w->l, n) < 0) return -1;
+    for (int i = 0; i < n; i++) w->step[i] = -w->je[i];
+    solve(w->l, n, w->step);
+    for (int i = 0; i < n; i++) w->next[i] = p[i] + w->step[i];
+    w->f(w->next, w->e2, w->about);
+    return 0;
+}
+
+/* Takes the longest step that makes the errors no larger; best: their squares. 1 when there is none, or hardly anything left to gain. */
+static int go_on(const work *w, double *p, double *best, double *damp) {
+    for (; *damp <= 1e12; *damp *= 10) {
+        if (try_step(w, p, *damp) < 0) continue;
+        const double now = squares(w->e2, w->m);
+        if (!(now <= *best)) continue;
+        const int done = *best - now <= 1e-7 * *best + DBL_MIN;
+        memcpy(p, w->next, sizeof *p * (size_t)w->n);
+        memcpy(w->e, w->e2, sizeof *w->e * (size_t)w->m);
+        *best = now;
+        if (*damp > 1e-9) *damp /= 10;
+        return done;
+    }
+    return 1;
+}
+
+/* How far each number can be off. 0, or -1: the errors do not tell. */
+static int spreads(const work *w, double *p, double best, double *out) {
+    const int n = w->n, m = w->m;
+    slopes(w, p);
+    if (split(w->jj, n) < 0) return -1;
+    for (int i = 0; i < n; i++) {
+        memset(w->step, 0, sizeof *w->step * (size_t)n);
+        w->step[i] = 1;
+        solve(w->jj, n, w->step);
+        out[i] = sqrt(w->step[i] * best / (m > n ? m - n : 1));
+    }
+    return 0;
+}
+
 double wg_fit(double *p, int n, int m, wg_errors *f, const void *about, double *spread) {
-    size_t N = (size_t)n, M = (size_t)m;
-    double *room = malloc(sizeof *room * (N * M + 2 * N * N + 3 * N + 2 * M));
+    work w = { .n = n, .m = m, .f = f, .about = about };
+    double *room = room_for(&w), damp = 1e-3;
     if (!room) return -1;
-    double *j = room, *jj = j + N * M, *l = jj + N * N, *je = l + N * N, *step = je + N, *next = step + N, *e = next + N, *e2 = e + M;
-    double result = -1, damp = 1e-3, best;
-    f(p, e, about);
-    best = squares(e, m);
+    f(p, w.e, about);
+    double best = squares(w.e, m);
     for (int round = 0, done = 0; round < ROUNDS && !done && isfinite(best); round++) {
-        slopes(p, n, m, f, about, e, j, jj, je);
-        for (;; damp *= 10) {
-            if (damp > 1e12) { done = 1; break; }
-            memcpy(l, jj, sizeof *l * N * N);
-            for (int i = 0; i < n; i++) l[i * n + i] *= 1 + damp;
-            if (split(l, n) < 0) continue;
-            for (int i = 0; i < n; i++) step[i] = -je[i];
-            solve(l, n, step);
-            for (int i = 0; i < n; i++) next[i] = p[i] + step[i];
-            f(next, e2, about);
-            double now = squares(e2, m);
-            if (!(now <= best)) continue;
-            done = best - now <= 1e-7 * best + DBL_MIN;
-            memcpy(p, next, sizeof *p * N);
-            memcpy(e, e2, sizeof *e * M);
-            best = now;
-            damp = damp > 1e-9 ? damp / 10 : damp;
-            break;
-        }
+        slopes(&w, p);
+        done = go_on(&w, p, &best, &damp);
     }
-    if (isfinite(best)) result = sqrt(best / m);
-    if (result >= 0 && spread) {
-        slopes(p, n, m, f, about, e, j, jj, je);
-        if (split(jj, n) < 0) result = -1;
-        for (int i = 0; result >= 0 && i < n; i++) {
-            memset(step, 0, sizeof *step * N);
-            step[i] = 1;
-            solve(jj, n, step);
-            spread[i] = sqrt(step[i] * best / (m > n ? m - n : 1));
-        }
-    }
+    const int told = isfinite(best) && (!spread || spreads(&w, p, best, spread) == 0);
     free(room);
-    return result;
+    return told ? sqrt(best / m) : -1;
 }

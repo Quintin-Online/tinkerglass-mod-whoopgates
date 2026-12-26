@@ -24,6 +24,9 @@ before(() => {
 afterEach(async () => { await allOff(); for (const f of readdirSync(card)) rmSync(join(card, f), { recursive: true }); });
 after(() => { for (const d of [TMP, memory]) rmSync(d, { recursive: true, force: true }); });
 
+/** What the message on the screen says, under its title. */
+const message = (title: string, text: string) => `mtitle\t${title}\nmtext\t${text}`;
+
 /** The program at its Print gates screen. slot: what is where the goggles mount the card. */
 async function start(env: Record<string, string> = {}, slot: string | null = card): Promise<Goggles> {
   const root = mkdtempSync(join(TMP, "goggles-"));
@@ -38,7 +41,7 @@ async function start(env: Record<string, string> = {}, slot: string | null = car
 test("Save to microSD writes the sheets of the paper chosen, and says where", async () => {
   const g = await start();
   g.press(...SAVE);
-  await g.shows("DCIM/WhoopGates/gates-A4.pdf");
+  await g.shows(message("Print all pages at 100 % size", "Saved as DCIM/WhoopGates/gates-A4.pdf. Take the card out"));
   assert.equal(readFileSync(join(folder, "gates-A4.pdf"), "latin1"), sheets(driver, TMP, GATES, "A4"));
   g.press("OK", "UP", "UP", "RIGHT", "DOWN", "DOWN", "OK");
   await g.shows("DCIM/WhoopGates/gates-Letter.pdf");
@@ -62,18 +65,18 @@ test("without a card it says so and writes nothing", async () => {
     for (const row of [SEND, SAVE]) {
       const g = await start({}, slot);
       g.press(...row);
-      await g.shows("No microSD card");
+      await g.shows(message("Nothing to print yet", "No microSD card. Put one in and try again."));
     }
   assert.deepEqual(readdirSync(empty), []);
 });
 
 test("a card that is full or fails is told apart, and nothing is left behind", async () => {
-  for (const [code, says] of [["ENOSPC", "The card is full"], ["EIO", "The card could not be written"]] as const) {
+  for (const [code, says] of [["ENOSPC", "The card is full. Nothing was saved."], ["EIO", "The card could not be written. Nothing was saved."]] as const) {
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "gates-A4.pdf"), "the one before");
     const g = await start({ FAULT_FSYNC: String(constants.errno[code]) });
     g.press(...SAVE);
-    await g.shows(says);
+    await g.shows(message("Nothing to print yet", says));
     assert.deepEqual(readdirSync(folder), ["gates-A4.pdf"]);
     assert.equal(readFileSync(join(folder, "gates-A4.pdf"), "utf8"), "the one before");
   }
@@ -84,7 +87,7 @@ test("Send over Wi-Fi puts the sheets where AirDrop sends from, and says to swit
   assert.match(contract.card.folder, /^DCIM\/[^/.][^/]*$/);
   const g = await start();
   g.press("RIGHT", ...SEND);
-  await g.shows("Switch Network on, then AirDrop");
+  await g.shows(message("Print all pages at 100 % size", "gates-Letter.pdf is ready. Switch Network on, then AirDrop"));
   assert.match(g.screen(), /gates-Letter\.pdf/);
   assert.equal(readFileSync(join(folder, "gates-Letter.pdf"), "latin1"), sheets(driver, TMP, GATES, "Letter"));
 });
@@ -102,7 +105,7 @@ test("holding BACK leaves the console, also from a message", async () => {
 test("without memory for the sheets it says so and writes nothing", async () => {
   const g = await start({ FAULT_REALLOC: "1" });
   g.press(...SAVE);
-  await g.shows("Not enough memory");
+  await g.shows(message("Print gates", "Not enough memory for the sheets."));
   assert.deepEqual(readdirSync(card), []);
 });
 

@@ -52,10 +52,10 @@ export function putAr(root: string, props: Record<string, string> = {}): void {
   for (const [name, value] of Object.entries({ "dji.arhome_service": "1", "init.svc.dji_arhome": "running", ...props })) writeFileSync(join(root, "props", name), value);
 }
 
-/** What the kernel says of a thread on the goggles below root: how long it was on a core, and waited for one, ns (clock.c). */
-export function putWaited(root: string, waited: number, ran = 5e6): void {
+/** What the kernel says of a thread on the goggles below root: how long it waited for a core, ns, and how many turns on one it had (clock.c). */
+export function putWaited(root: string, waited: number, turns = 3): void {
   mkdirSync(join(root, "proc/thread-self"), { recursive: true });
-  writeFileSync(join(root, "proc/thread-self/schedstat"), `${ran} ${waited} 3\n`);
+  writeFileSync(join(root, "proc/thread-self/schedstat"), `${turns && 5e6} ${waited} ${turns}\n`);
 }
 
 /** Which start of the goggles below root it is. */

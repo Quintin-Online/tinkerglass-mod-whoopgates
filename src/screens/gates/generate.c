@@ -11,19 +11,27 @@
 
 enum { ROW_PAPER, ROW_SEND, ROW_SAVE, ROWS };
 
+/* why there are no sheets; tone: tg_ui_detail's */
+static const struct { const char *title, *text; int tone; } NO_SHEETS[] = {
+    [WG_CARD_NONE] = { "Nothing to print yet", "No microSD card. Put one in and try again.", 1 },
+    [WG_CARD_FULL] = { "Nothing to print yet", "The card is full. Nothing was saved.", 1 },
+    [WG_CARD_FAILED] = { "Nothing to print yet", "The card could not be written. Nothing was saved.", 1 },
+    [WG_CARD_NO_MEMORY] = { "Print gates", "Not enough memory for the sheets.", 2 },
+};
+
+/* The sheets are on the card: how to get them from there. */
+static int saved(tg_ui *ui, const char *name, int row) {
+    char text[200];
+    if (row == ROW_SEND) snprintf(text, sizeof text, "%s is ready. Switch Network on, then AirDrop. Open the address AirDrop shows and download the file there.", name);
+    else snprintf(text, sizeof text, "Saved as %s/%s. Take the card out and print the file from a computer.", TG_CARD_FOLDER, name);
+    return tg_ui_detail(ui, "Print all pages at 100 % size", text, 0);
+}
+
 /* Makes the sheets, saves them on the card and tells what to do next; -1 when the user leaves the console. */
 static int make(tg_ui *ui, const wg_course *c, int paper, int row) {
-    char name[WG_SHEETS_NAME], text[200];
+    char name[WG_SHEETS_NAME];
     const int did = wg_sheets_save(c, paper, name);
-    if (did == WG_CARD_NO_MEMORY) return tg_ui_detail(ui, "Print gates", "Not enough memory for the sheets.", 2);
-    if (did == WG_CARD_SAVED && row == ROW_SEND)
-        snprintf(text, sizeof text, "%s is ready. Switch Network on, then AirDrop. Open the address AirDrop shows and download the file there.", name);
-    else if (did == WG_CARD_SAVED)
-        snprintf(text, sizeof text, "Saved as %s/%s. Take the card out and print the file from a computer.", TG_CARD_FOLDER, name);
-    else
-        snprintf(text, sizeof text, "%s", did == WG_CARD_NONE ? "No microSD card. Put one in and try again." :
-                 did == WG_CARD_FULL ? "The card is full. Nothing was saved." : "The card could not be written. Nothing was saved.");
-    return tg_ui_detail(ui, did == WG_CARD_SAVED ? "Print all pages at 100 % size" : "Nothing to print yet", text, did == WG_CARD_SAVED ? 0 : 1);
+    return did == WG_CARD_SAVED ? saved(ui, name, row) : tg_ui_detail(ui, NO_SHEETS[did].title, NO_SHEETS[did].text, NO_SHEETS[did].tone);
 }
 
 int wg_generate(tg_ui *ui, const wg_course *c) {

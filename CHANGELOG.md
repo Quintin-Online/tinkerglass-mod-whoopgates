@@ -5,6 +5,8 @@
 - Gates can be pink too.
 - Following and drawing the gates runs in real time, before the goggles' ordinary programs and behind real-time ones of a higher priority.
 - The log also says how many pictures a second have a gate, how long they take, and how long following and drawing waited for a core.
+- The source files that draw the gates' shapes and glow moved from `src/fly/draw/` to `src/draw/`.
+- Calibrate lens, the lens's fit, the glow and the messages of Print gates are in smaller functions.
 - The mod's page in the web app: choose the gates there too, and save their sheets to the goggles' microSD card.
 
 # 0.2.3

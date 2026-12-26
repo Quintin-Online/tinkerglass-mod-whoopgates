@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "fly/draw/neon.h"
+#include "draw/neon.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -13,7 +13,7 @@
 
 typedef struct { uint32_t rgb, at[STEPS + 1]; int made; } light;        /* the last one: beyond the glow, dark */
 
-static uint32_t channel(double v) { return (uint32_t)(v < 0 ? 0 : v > 255 ? 255 : v + 0.5); }
+static uint32_t channel(double v) { return (uint32_t)fmin(fmax(v + 0.5, 0), 255); }
 
 /* A light core, the colour at the tube's edge, then the glow. Every channel only falls outwards. */
 static void make(light *l, uint32_t rgb) {
@@ -39,7 +39,7 @@ static void make(light *l, uint32_t rgb) {
 }
 
 /* The brighter one. A solid pixel beats every other; two solid ones: the lighter, channel by channel.
- * Written without a branch, as piece() is: so the compiler makes NEON of the loops (-Rpass=loop-vectorize tells). */
+ * Written without a branch, as draw_row() is: so the compiler makes NEON of the loops (-Rpass=loop-vectorize tells). */
 static inline uint32_t brighter(uint32_t a, uint32_t b) {
     const uint32_t r = (a & 0xff0000) > (b & 0xff0000) ? a & 0xff0000 : b & 0xff0000, g = (a & 0xff00) > (b & 0xff00) ? a & 0xff00 : b & 0xff00;
     const uint32_t bl = (a & 255) > (b & 255) ? a & 255 : b & 255, one = a > b ? a : b;
@@ -57,6 +57,27 @@ static void narrow(double slope, double start, double low, double high, double *
     *to = fmin(*to, fmax(a, b));
 }
 
+/* A straight piece: its direction, its length, its radius at the begin and how much that grows a pixel, and its light; far: the light's steps for a distance of a radius, squared */
+typedef struct { float ux, uy, len, r0, dr, far; const uint32_t *light; } straight;
+
+/* A row's pixels x0 to x1; along, off: where x0 is, from the begin along the piece and beside it. */
+static void draw_row(uint32_t *row, int x0, int x1, float along, float off, const straight *s) {
+    const float ux = s->ux, uy = s->uy, len = s->len, r0 = s->r0, dr = s->dr, far = s->far;
+    for (int x = x0; x <= x1; x += RUN) {
+        const int n = x1 - x + 1 < RUN ? x1 - x + 1 : RUN;
+        const float along0 = along + (float)(x - x0) * ux, off0 = off - (float)(x - x0) * uy;
+        int at[RUN];
+        uint32_t px[RUN];
+        for (int i = 0; i < n; i++) {
+            const float to_a = along0 + (float)i * ux, side = off0 - (float)i * uy, low = to_a > 0 ? to_a : 0;
+            const float t = low < len ? low : len, past = to_a - t, r = r0 + t * dr, d = (past * past + side * side) * far / (r * r);
+            at[i] = (int)(d < STEPS ? d : STEPS);
+        }
+        for (int i = 0; i < n; i++) px[i] = s->light[at[i]];
+        for (int i = 0; i < n; i++) row[x + i] = brighter(row[x + i], px[i]);
+    }
+}
+
 /* One straight piece. before, after: how far it is drawn past its ends, where another piece leaves a gap. */
 static void piece(const wg_canvas *c, wg_box within, const wg_bead *a, const wg_bead *b, double before, double after, const light *l) {
     const double length = hypot(b->x - a->x, b->y - a->y), wide = fmax(a->r, b->r) * WG_GLOW;
@@ -64,7 +85,7 @@ static void piece(const wg_canvas *c, wg_box within, const wg_bead *a, const wg_
     const double reach_x = wide * fabs(uy) + fmax(before, after) * fabs(ux) + 1, reach_y = wide * fabs(ux) + fmax(before, after) * fabs(uy) + 1;
     const double left = fmax(fmin(a->x, b->x) - reach_x, within.x0), right = fmin(fmax(a->x, b->x) + reach_x, within.x1 - 1);
     const int top = (int)fmax(fmin(a->y, b->y) - reach_y, within.y0), bottom = (int)fmin(fmax(a->y, b->y) + reach_y, within.y1 - 1);
-    const float len = (float)length, r0 = (float)a->r, dr = length > 1e-6 ? (float)((b->r - a->r) / length) : 0, far = STEPS / (float)(WG_GLOW * WG_GLOW);
+    const straight s = { (float)ux, (float)uy, (float)length, (float)a->r, length > 1e-6 ? (float)((b->r - a->r) / length) : 0, STEPS / (float)(WG_GLOW * WG_GLOW), l->at };
     for (int y = top; y <= bottom; y++) {
         const double py = y - a->y;
         double from = left, to = right;
@@ -73,21 +94,7 @@ static void piece(const wg_canvas *c, wg_box within, const wg_bead *a, const wg_
         if (from > to) continue;
         const int x0 = (int)ceil(from), x1 = (int)to;
         if (x0 > x1) continue;
-        uint32_t *row = c->px + (size_t)y * (size_t)c->w;
-        const float along = (float)((x0 - a->x) * ux + py * uy), off = (float)(py * ux - (x0 - a->x) * uy);
-        for (int x = x0; x <= x1; x += RUN) {
-            const int n = x1 - x + 1 < RUN ? x1 - x + 1 : RUN;
-            const float along0 = along + (float)(x - x0) * (float)ux, off0 = off - (float)(x - x0) * (float)uy;
-            int at[RUN];
-            uint32_t px[RUN];
-            for (int i = 0; i < n; i++) {
-                const float to_a = along0 + (float)i * (float)ux, side = off0 - (float)i * (float)uy, low = to_a > 0 ? to_a : 0;
-                const float t = low < len ? low : len, past = to_a - t, r = r0 + t * dr, d = (past * past + side * side) * far / (r * r);
-                at[i] = (int)(d < STEPS ? d : STEPS);
-            }
-            for (int i = 0; i < n; i++) px[i] = l->at[at[i]];
-            for (int i = 0; i < n; i++) row[x + i] = brighter(row[x + i], px[i]);
-        }
+        draw_row(c->px + (size_t)y * (size_t)c->w, x0, x1, (float)((x0 - a->x) * ux + py * uy), (float)(py * ux - (x0 - a->x) * uy), &s);
         memset(c->tiles + (size_t)(y / WG_TILE) * (size_t)WG_TILES(c->w) + x0 / WG_TILE, 1, (size_t)(x1 / WG_TILE - x0 / WG_TILE + 1));
     }
 }
