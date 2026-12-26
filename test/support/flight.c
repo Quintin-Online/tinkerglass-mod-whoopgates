@@ -330,6 +330,15 @@ static void on_pace(void) {
     }
 }
 
+/* a buffer and ms, again and again: whether to look, and how long to wait */
+static void on_pace_steps(void) {
+    wg_pace p = { 0 };
+    for (int i = 0; num[i]; i += 2) {
+        const int look = wg_pace_look(&p, (int64_t)num[i + 1]);
+        printf("%s%d %d", i ? " " : "", look, wg_pace_wait(&p, (uint64_t)num[i], (int64_t)num[i + 1]));
+    }
+}
+
 /* how long to wait, ms; an earlier run was killed */
 static void on_ar(void) {
     static const volatile sig_atomic_t never;
@@ -787,7 +796,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "markers", on_markers },
     { "follows", on_follows },
     { "searches", on_searches },
-    { "pace", on_pace },
+    { "pace", on_pace }, { "pace_steps", on_pace_steps },
     { "ar", on_ar },
     { "ar_start", on_ar_start },
     { "pane_open", on_pane_open },

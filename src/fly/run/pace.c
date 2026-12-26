@@ -7,20 +7,39 @@
 #define FIXED_MS 100            /* a buffer on the panel for so long is written again and again */
 #define FIELD_MS 17             /* then it is taken so often: NTSC's 59.94 fields a second (PAL has 50) */
 
-int wg_pace_wait(wg_pace *p, uint64_t address, int64_t now) {
-    if (address != p->address) {
-        p->every = now - p->last < LONGEST_MS ? now - p->last : 0;
-        p->address = address;
-        p->moved = now;
-    } else if (now - p->moved < FIXED_MS) {
-        int64_t due = p->last + p->every - EARLY_MS - now;
-        return due > NAP_MS ? (int)due : NAP_MS;
-    } else if (now - p->last < FIELD_MS) return (int)(p->last + FIELD_MS - now);
-    p->last = now;
-    return 0;
+/* Another buffer is on the panel: a new picture. The next one is due as long after it as it came after the last. */
+static void turned(wg_pace *p, uint64_t address, int64_t now) {
+    const int64_t since = now - p->last;
+    p->every = since < LONGEST_MS ? since : 0;
+    p->address = address;
+    p->moved = now;
 }
+
+/* Whether the buffer has stayed so long that every picture is written into it. */
+static int stays(const wg_pace *p, int64_t now) { return now - p->moved >= FIXED_MS; }
+
+/* how long until the next buffer is to be looked for, ms: never 0 */
+static int until_buffer(const wg_pace *p, int64_t now) {
+    const int64_t due = p->last + p->every - EARLY_MS - now;
+    return due > NAP_MS ? (int)due : NAP_MS;
+}
+
+/* how long until the next field can be in a buffer that stays, ms; 0: it can */
+static int until_field(const wg_pace *p, int64_t now) {
+    const int64_t due = p->last + FIELD_MS - now;
+    return due > 0 ? (int)due : 0;
+}
+
+int wg_pace_wait(wg_pace *p, uint64_t address, int64_t now) {
+    int wait = 0;
+    if (address != p->address) turned(p, address, now);
+    else wait = stays(p, now) ? until_field(p, now) : until_buffer(p, now);
+    if (!wait) p->last = now;
+    return wait;
+}
+
 int wg_pace_look(wg_pace *p, int64_t now) {
-    if (now - p->moved >= FIXED_MS && now - p->looked < FIXED_MS) return 0;
+    if (stays(p, now) && now - p->looked < FIXED_MS) return 0;
     p->looked = now;
     return 1;
 }
