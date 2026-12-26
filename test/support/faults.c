@@ -57,9 +57,9 @@ void *__wrap_mmap(void *at, size_t n, int prot, int flags, int fd, off_t from) {
 }
 
 /* FAULT_FINDER: NAPA cannot make its detector */
-napa_detector *__real_napa_create(void);
-napa_detector *__wrap_napa_create(void);
-napa_detector *__wrap_napa_create(void) { return getenv("FAULT_FINDER") ? NULL : __real_napa_create(); }
+napa_detector *__real_napa_create_family(const char *family);
+napa_detector *__wrap_napa_create_family(const char *family);
+napa_detector *__wrap_napa_create_family(const char *family) { return getenv("FAULT_FINDER") ? NULL : __real_napa_create_family(family); }
 /* FAULT_THREADS: nor its threads (napa_core.h: -2) */
 int __real_napa_set_threads(napa_detector *d, int threads);
 int __wrap_napa_set_threads(napa_detector *d, int threads);

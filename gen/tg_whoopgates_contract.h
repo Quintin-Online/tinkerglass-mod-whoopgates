@@ -2,6 +2,8 @@
 #ifndef TG_WHOOPGATES_CONTRACT_H
 #define TG_WHOOPGATES_CONTRACT_H
 
+#define TG_MARKER_FAMILY "tag36h10"
+
 #define TG_GATE_SHAPES_COUNT 5
 #define TG_GATE_SHAPES { "square", "circle", "arch", "hexagon", "octagon" }
 #define TG_GATE_SIZES_COUNT 3
@@ -29,7 +31,7 @@
 #define TG_FLY_STATE "fly.state"
 #define TG_FLY_STATUS "status"
 
-#define TG_CALIBRATION_FIRST 567
+#define TG_CALIBRATION_FIRST 1081
 #define TG_CALIBRATION_COLUMNS 4
 #define TG_CALIBRATION_ROWS 5
 #define TG_CALIBRATION_MARKER_MM 32

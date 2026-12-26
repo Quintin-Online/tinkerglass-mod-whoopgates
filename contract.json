@@ -1,5 +1,9 @@
 {
   "$comment": "Values only Whoop Gates uses (docs/mods.md, A mod's own contract). gen/tg_whoopgates_contract.h is generated from this file.",
+  "marker": {
+    "$family": "the AprilTags on the printed pages, by their name in third_party/napa/families",
+    "family": "tag36h10"
+  },
   "gate": {
     "shapes": ["square", "circle", "arch", "hexagon", "octagon"],
     "sizes": ["small", "medium", "large"],
@@ -40,8 +44,8 @@
     "status": "status"
   },
   "calibration": {
-    "$first": "the sheet's markers are numbered from here, left to right and down: the last ones of the family",
-    "first": 567,
+    "$first": "the sheet's markers are numbered from here, left to right and down: the last ones there are",
+    "first": 1081,
     "columns": 4,
     "rows": 5,
     "marker_mm": 32,

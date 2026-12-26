@@ -28,7 +28,7 @@ export const library = (name: string, flags: string[], [first, ...rest]: string[
 /** as its CMakeLists.txt and mod.json have it */
 export const buildNapa = () => library("libnapa.so", ["-O2", "-ffp-contract=off"], [join(NAPA, "napa_core.c")], [NAPA]);
 
-const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "setpriority", "napa_create", "napa_set_threads", "napa_detect_options"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
+const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "setpriority", "napa_create_family", "napa_set_threads", "napa_detect_options"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
 
 /** main with the mod's sources, the platform's screen toolkit and faults.c's failures; returns its path. */
 function build(name: string, main: string, more: string[] = []): string {

@@ -57,7 +57,7 @@ The goggles do not save the gates, the printed sheets are the gates. For another
 
 ## Flight results
 
-Indoors, from the goggles' recordings and the mod's log. One flight with each drone, with version 0.2.3 and three printed gates.
+Indoors, from the goggles' recordings and the mod's log. One flight with each drone, with version 0.2.3 and three printed gates. Its AprilTags were of the family tag36h11; those of 0.2.4, tag36h10, have not been flown yet.
 
 | Measured | DJI O4 Wide | Analog |
 |---|---|---|
@@ -85,7 +85,7 @@ What is not perfect yet is in the [Backlog](#backlog).
 | What | How far |
 |---|---|
 | The screens, the PDF and the card | host-tested (`test/`), also under ASan and UBSan; the screens and the PDF **validated on hardware**: the lenses were calibrated and the gates flown with the printed pages |
-| The AprilTags in the PDF | read back at their size, from pictures of the pages, by what `fly` finds AprilTags with (`src/see/markers/find.c`); one is compared with AprilTag's own drawing of it |
+| The AprilTags in the PDF | read back at their size, from pictures of the pages, by what `fly` finds AprilTags with (`src/see/markers/find.c`); all are compared with AprilTag's own table |
 | How far away an AprilTag is read | host-tested in simulated pictures; **validated on hardware** with both drones: see Flight results |
 | Calibrating the lens, following an AprilTag, the gates drawn | host-tested in simulated pictures, the overlay against a stand-in for DJI's display library; **validated on hardware** with both drones: see Flight results |
 | DJI's quick menu and a DJI notice over the gates | **validated on hardware** with DJI's menus at their usual place: on top of the gates, seen in a recording |

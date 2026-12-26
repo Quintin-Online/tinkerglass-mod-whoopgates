@@ -111,7 +111,8 @@ static inline int compact_search(const napa_params *p) { return p->min_tag_px < 
 #define NAPA_SOFT_FIRST_BIN 15
 #define NAPA_SOFT_BINS 20
 #define NAPA_SOFT_NONTAGS 8
-#define NAPA_SOFT_IDS ((int)(sizeof napa_tag36h11_codes / sizeof napa_tag36h11_codes[0]))
+/* Changed for Whoop Gates on 2026-12-25: tag36h10 in the place of tag36h11. */
+#define NAPA_SOFT_IDS ((int)(sizeof napa_tag36h10_codes / sizeof napa_tag36h10_codes[0]))
 #define NAPA_SOFT_CODES (4 * NAPA_SOFT_IDS)
 
 #define NAPA_BLOCKED_MAX_AREA 16

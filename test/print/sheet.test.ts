@@ -1,5 +1,6 @@
 // sheet.c, tag.c: find.c finds the right markers on the printed pages, at their true size.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostC } from "../../../../host/testing.ts";
@@ -37,8 +38,14 @@ const plain = (n: number) => Array<string>(n).fill("square small red left");
 const LOOKS = G.shapes.flatMap((a) => G.sizes.flatMap((b) => G.colours.flatMap((c) => G.sides.map((d) => `${a} ${b} ${c} ${d}`))));
 const markers = (gates: string[]) => ask(bin, {}, ["markers", gatesField(gates)])[0].split(" ").map(Number);
 
-test("a marker is drawn as AprilTag 3.4.5 draws it (apriltag_to_image, without the white round it)", () => {
-  assert.deepEqual(ask(bin, {}, ["tag", "567"])[0].split(" "), ["########", "#.###.##", "#.##.###", "####.#.#", "#..##.##", "#.###..#", "##....##", "########"]);
+test("a marker is drawn as AprilTag has it (tag36h10.c at 8948f956: its code's bits at bit_x, bit_y, a set one white)", () => {
+  assert.deepEqual(ask(bin, {}, ["tag", "1081"])[0].split(" "), ["########", "####..##", "#.##.###", "##.#...#", "#.#..###", "#####.##", "##..####", "########"]);
+});
+
+test("every marker the pages can have is drawn as AprilTag has it (the same, each on a line, as SHA-256)", () => {
+  const numbers = Array.from({ length: C.first + C.columns * C.rows - 1 }, (_, i) => String(i + 1));
+  const drawn = ask(bin, {}, ...numbers.map((n) => ["tag", n]));
+  assert.equal(createHash("sha256").update(drawn.map((l) => l + "\n").join("")).digest("hex"), "685c36a476c5cd120ce651fd701de41d2ee22eba875cd9b723cb91e79446ed45");
 });
 
 test("a page for each gate, with that gate's marker at its size and in the middle, on every paper", () => {

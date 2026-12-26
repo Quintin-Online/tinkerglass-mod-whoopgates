@@ -13,11 +13,11 @@ test("the C header is current", () => {
 
 test("the gates' and the calibration sheet's markers are different ones, all in the family", () => {
   const { first, columns, rows } = contract.calibration;
-  const family = readFileSync(join(ROOT, "third_party/napa/families/tag36h11.h"), "utf8");
+  const { family } = contract.marker, codes = readFileSync(join(ROOT, `third_party/napa/families/${family}.h`), "utf8");
   const { shapes, sizes, colours, sides, alike, max } = contract.gate;
   assert.equal(max, shapes.length * sizes.length * colours.length * sides.length * alike);
   assert.ok(max < first);
-  assert.ok(first + columns * rows <= Number(/ ([0-9]+), napa_tag36h11_x/.exec(family)?.[1]));
+  assert.equal(first + columns * rows, Number(new RegExp(` ([0-9]+), napa_${family}_x`).exec(codes)?.[1]));
 });
 
 test("every paper has its measures", () => {

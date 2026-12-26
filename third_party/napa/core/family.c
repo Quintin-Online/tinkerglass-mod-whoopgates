@@ -123,7 +123,8 @@ static int init_layout(family_layout *L, const napa_family *f, int8_t perm[64]) 
     L->f = f;
     L->width = f->width, L->nbits = f->nbits, L->ncodes = f->ncodes, L->nrot = 4 * f->ncodes;
     L->cells = f->width;
-    L->is_tag36h11 = strcmp(f->name, "tag36h11") == 0;
+    /* Changed for Whoop Gates on 2026-12-25: tag36h10, whose cells are at the same places, in the place of tag36h11. */
+    L->is_tag36h11 = strcmp(f->name, "tag36h10") == 0;
     for (int j = 0; j < BORDER_PROFILE_SAMPLES; j++) {
         double t = (-0.5 + 2.0 * j / (BORDER_PROFILE_SAMPLES - 1)) / L->cells;
         L->border_depth[0][j] = t;

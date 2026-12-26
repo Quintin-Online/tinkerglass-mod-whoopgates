@@ -1,3 +1,7 @@
+# 0.2.4
+
+- The printed AprilTags are of the family tag36h10, before of tag36h11. Print the sheets and the calibration page again: those of earlier versions are not read.
+
 # 0.2.3
 
 - A gate takes its AprilTag's tilt sooner on the way in, and swings round less often just before the drone reaches it.
