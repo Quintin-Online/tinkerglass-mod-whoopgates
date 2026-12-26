@@ -3,6 +3,7 @@
 - The printed AprilTags are of the family tag36h10, before of tag36h11. Print the sheets and the calibration page again: those of earlier versions are not read.
 - A gate can stand above or below its AprilTag too, besides left and right of it.
 - Gates can be pink too.
+- The mod's page in the web app: choose the gates there too, and save their sheets to the goggles' microSD card.
 
 # 0.2.3
 

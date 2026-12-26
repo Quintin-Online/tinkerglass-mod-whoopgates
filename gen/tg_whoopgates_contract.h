@@ -56,6 +56,10 @@
 #define TG_DISPLAY_REGCFG "/proc/display/regcfg"
 #define TG_DISPLAY_PLANE "/proc/display/plane"
 
+#define TG_PAGE_ANSWERS_COUNT 6
+#define TG_PAGE_ANSWERS { "saved", "no card", "full", "failed", "no memory", "wrong" }
+#define TG_PAGE_WAIT_MS 10000
+
 #define TG_CARD_PATH "/mnt/media_rw/sdcard0"
 #define TG_CARD_FOLDER "DCIM/WhoopGates"
 

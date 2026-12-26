@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { constants } from "node:os";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { linuxC } from "../../../../../host/testing.ts";
 import { tmpDir } from "../../../../../host/leftovers.ts";
 import contract from "../../../contract.json" with { type: "json" };
-import { allOff, Goggles, until } from "../../support/goggles.ts";
+import { allOff, Goggles, putCard, until } from "../../support/goggles.ts";
 import { buildDriver, buildProgram, sheets, TWO } from "../../support/unit.ts";
 
 const { after, afterEach, before, test } = linuxC;
@@ -26,9 +26,8 @@ after(() => { for (const d of [TMP, memory]) rmSync(d, { recursive: true, force:
 
 /** The program at its Print gates screen. slot: what is where the goggles mount the card. */
 async function start(env: Record<string, string> = {}, slot: string | null = card): Promise<Goggles> {
-  const root = mkdtempSync(join(TMP, "goggles-")), at = join(root, contract.card.path);
-  mkdirSync(dirname(at), { recursive: true });
-  if (slot) symlinkSync(slot, at);
+  const root = mkdtempSync(join(TMP, "goggles-"));
+  if (slot) putCard(root, slot);
   const g = new Goggles(bin, TMP, env, [], root);
   await g.shows("Number of gates");
   g.press(...[...TWO.keys].map((k) => KEYS[k as "u"]), "DOWN", "DOWN", "DOWN", "OK");

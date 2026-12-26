@@ -33,7 +33,9 @@ Several pilots can fly the same track: each needs this mod, and a lens calibrate
    - **Save to microSD**: take the card out and open `DCIM/WhoopGates` on a computer.
 5. Print all pages at 100 % size: one page for each gate, and a last page for calibrating the lens.
 
-The goggles do not save the gates, the printed sheets are the gates. For another look, print another sheet.
+Or choose the gates in the tinkerglass web app, on the mod's page, with the goggles connected: **Save to goggles** puts the same PDF in `DCIM/WhoopGates` on the microSD card in the goggles. Get it from there as in step 4.
+
+Neither the goggles nor the web app save the gates, the printed sheets are the gates. For another look, print another sheet.
 
 ## What it does on the goggles
 
@@ -53,11 +55,12 @@ The goggles do not save the gates, the printed sheets are the gates. For another
   | `lens`, in the mod's data folder | the calibrated lens |
   | `gates-A4.pdf` or `gates-Letter.pdf`, in `DCIM/WhoopGates` on the microSD card | the sheets to print |
   | `fly.state` and `status`, in the mod's run folder | whether Show gates is on, and what the mod's page shows |
+  | `ready` and `stream.sock`, in the mod's run folder | how the web app reaches the program that saves the sheets, until it has |
   | `launch-whoopgates-…`, in tinkerglass's run folder | the request to open the tinkerglass menu again |
 
 ## Flight results
 
-Indoors, from the goggles' recordings and the mod's log. One flight with each drone, with version 0.2.3 and three printed gates. Its AprilTags were of the family tag36h11; those of 0.2.4, tag36h10, have not been flown yet.
+Indoors, from the goggles' recordings and the mod's log. One flight with each drone and three printed gates, with AprilTags of the family tag36h11. The family the sheets have, tag36h10, has not been flown yet.
 
 | Measured | DJI O4 Wide | Analog |
 |---|---|---|
@@ -89,15 +92,15 @@ What is not perfect yet is in the [Backlog](#backlog).
 | How far away an AprilTag is read | host-tested in simulated pictures; **validated on hardware** with both drones: see Flight results |
 | Calibrating the lens, following an AprilTag, the gates drawn | host-tested in simulated pictures, the overlay against a stand-in for DJI's display library; **validated on hardware** with both drones: see Flight results |
 | DJI's quick menu and a DJI notice over the gates | **validated on hardware** with DJI's menus at their usual place: on top of the gates, seen in a recording |
-| With 0.2.3: the gates and DJI's menus never at the same place among the display's layers | host-tested; **validated on hardware**, also with Show gates switched off and on again |
+| The gates and DJI's menus never at the same place among the display's layers | host-tested; **validated on hardware**, also with Show gates switched off and on again |
 | The same track for different drones | **validated on hardware**: the same three printed gates flown with both drones, one after the other, each after calibrating the lens for its own camera |
 | A video from the Album while Show gates is on | **validated on hardware** after gates over a DJI O4's picture, with Show gates switched off and on again in between: `fly` waited without gates, the goggles' buttons worked afterwards, and Show gates switched off |
-| With 0.2.3: the tilt of a gate on the way in | host-tested in simulated pictures of both cameras; **validated on hardware** with both drones: see Flight results |
-| With 0.2.3: the new Calibrate lens screen | host-tested; **validated on hardware** with both drones: see Flight results |
-| With 0.2.3: the picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
-| With 0.2.3: following a blurred AprilTag in a fifth to a ninth of the time | the same AprilTags found as before in eight recordings of both cameras; the speed measured on a computer. Flown with both drones |
-| With 0.2.3: following and drawing at a higher priority | host-tested; **validated on hardware** with both drones: the goggles allow it |
-| With 0.2.4: the AprilTags of the family tag36h10, gates above and below their AprilTag, pink gates | host-tested; not flown yet |
+| The tilt of a gate on the way in | host-tested in simulated pictures of both cameras; **validated on hardware** with both drones: see Flight results |
+| The Calibrate lens screen | host-tested; **validated on hardware** with both drones: see Flight results |
+| The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
+| Following and drawing at a higher priority | host-tested; **validated on hardware** with both drones: the goggles allow it |
+| AprilTags of the family tag36h10, gates above and below their AprilTag, pink gates | host-tested; not flown yet |
+| The mod's page in the web app | host-tested, with the program on the goggles behind it; not tried on hardware yet |
 
 ## Backlog
 
@@ -127,7 +130,8 @@ node mods-external/whoopgates/test/camera/range.ts                    # how far 
 
 | Source | What it does |
 |---|---|
-| `src/setup.c`, `src/calibrate.c`, `src/fly.c` | the programs: the Gates screen, Calibrate lens, Show gates |
+| `src/setup.c`, `src/calibrate.c`, `src/fly.c`, `src/sheets.c` | the programs: the Gates screen, Calibrate lens, Show gates, and saving the sheets for the web app |
+| `web/` | the mod's page in the web app |
 | `src/screens/` | `gates/`: the Gates and Print gates screens; `lens/`: what Calibrate lens draws; `shared/`: messages, and the way back to the tinkerglass menu |
 | `src/course/` | the gates, and the number of the AprilTag that stands for each |
 | `src/lens/` | the lens: its model, the calibration, the saved file |

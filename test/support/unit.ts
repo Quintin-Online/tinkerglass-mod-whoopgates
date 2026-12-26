@@ -39,7 +39,7 @@ function build(name: string, main: string, more: string[] = []): string {
 }
 
 /** A program behind one of the console's rows. */
-export const buildProgram = (name: "setup" | "calibrate" | "fly") => build(name, join(SRC, name + ".c"));
+export const buildProgram = (name: "setup" | "calibrate" | "fly" | "sheets") => build(name, join(SRC, name + ".c"));
 export const buildDriver = () => build("driver", join(HERE, "driver.c"));
 /** The driver of the flight tests, with the simulated camera. */
 export const buildFlight = () => build("flight", join(HERE, "flight.c"), ["view.c", "noise.c"].map((f) => join(HERE, "../camera", f)));

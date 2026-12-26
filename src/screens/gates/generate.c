@@ -2,25 +2,20 @@
 #include "screens/gates/generate.h"
 
 #include <stdio.h>
-#include <stdlib.h>
 
 #include "print/card.h"
-#include "screens/gates/frame.h"
+#include "print/save.h"
 #include "print/sheet.h"
+#include "screens/gates/frame.h"
 #include "tg_whoopgates_contract.h"
-#include "tgc.h"
 
 enum { ROW_PAPER, ROW_SEND, ROW_SAVE, ROWS };
 
 /* Makes the sheets, saves them on the card and tells what to do next; -1 when the user leaves the console. */
 static int make(tg_ui *ui, const wg_course *c, int paper, int row) {
-    char card[TGC_PATH_MAX], name[32], text[200];
-    size_t n;
-    char *bytes = wg_sheets(c, paper, &n);
-    if (!bytes) return tg_ui_detail(ui, "Print gates", "Not enough memory for the sheets.", 2);
-    snprintf(name, sizeof name, "gates-%s.pdf", wg_papers[paper]);
-    const int did = wg_card_save(tgc_path(card, sizeof card, TG_CARD_PATH), name, bytes, n);
-    free(bytes);
+    char name[WG_SHEETS_NAME], text[200];
+    const int did = wg_sheets_save(c, paper, name);
+    if (did == WG_CARD_NO_MEMORY) return tg_ui_detail(ui, "Print gates", "Not enough memory for the sheets.", 2);
     if (did == WG_CARD_SAVED && row == ROW_SEND)
         snprintf(text, sizeof text, "%s is ready. Switch Network on, then AirDrop. Open the address AirDrop shows and download the file there.", name);
     else if (did == WG_CARD_SAVED)

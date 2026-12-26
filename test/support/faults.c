@@ -23,10 +23,13 @@ void *__wrap_calloc(size_t k, size_t n);
 int __real_pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *arg);
 int __wrap_pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *arg);
 
-/* FAULT_FSYNC: the errno of a disk that does not take what was written */
+/* FAULT_FSYNC: the errno of a disk that does not take what was written; FAULT_FSYNC_OF: only files with this in their path */
 int __wrap_fsync(int fd) {
-    const char *v = getenv("FAULT_FSYNC");
-    if (!v) return __real_fsync(fd);
+    const char *v = getenv("FAULT_FSYNC"), *of = getenv("FAULT_FSYNC_OF");
+    char link[32], path[4096] = "";
+    snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+    if (of && readlink(link, path, sizeof path - 1) < 0) abort();
+    if (!v || (of && !strstr(path, of))) return __real_fsync(fd);
     errno = atoi(v);
     return -1;
 }

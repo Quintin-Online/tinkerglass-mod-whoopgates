@@ -8,7 +8,7 @@
 
 #include <stddef.h>
 
-enum { WG_CARD_SAVED, WG_CARD_NONE, WG_CARD_FULL, WG_CARD_FAILED };
+enum { WG_CARD_SAVED, WG_CARD_NONE, WG_CARD_FULL, WG_CARD_FAILED, WG_CARD_NO_MEMORY };       /* the last one: for the file */
 
 /* Writes the file into the sheets' folder on the card mounted at card, over the one of that name. Whatever
  * the answer, the card holds the whole new file or what was there before. */

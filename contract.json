@@ -79,6 +79,12 @@
     "regcfg": "/proc/display/regcfg",
     "plane": "/proc/display/plane"
   },
+  "page": {
+    "$answers": "what src/sheets.c says to the mod's page in the web app: the answers of src/print/card.h in their order, and to what is not a list of gates",
+    "answers": ["saved", "no card", "full", "failed", "no memory", "wrong"],
+    "$wait_ms": "for the page to connect, and to say which gates",
+    "wait_ms": 10000
+  },
   "card": {
     "$path": "where the goggles mount the microSD card",
     "path": "/mnt/media_rw/sdcard0",
