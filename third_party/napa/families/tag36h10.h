@@ -1,5 +1,6 @@
-/* Changed for Whoop Gates on 2026-12-25: the first 1101 of the 2320 codes: 0, 1080 for gates and 20 for the calibration page. Up to 1170
- * core/family.c keeps its larger, faster index (build_index), and up to 1580 it takes three connected wrong cells as certain (init_layout). */
+/* Changed for Whoop Gates on 2026-12-25: the first 1281 of the 2320 codes: 0, 1260 for gates and 20 for the calibration page. With more
+ * than 1580 three connected wrong cells are no longer certain (core/family.c, init_layout); with up to 1170 the codes would be found by a
+ * larger, faster index (build_index). */
 /* tag36h10 codewords: data cells row-major over the tag, most significant bit first, a set bit for white.
  * The artwork is rotated 180 degrees from upstream. Generated from upstream AprilTag
  * tag36h10.c at commit b7c0ebe9aa20f82ec7a828579004f9e706bfecd9; do not edit. Upstream notice:
@@ -32,7 +33,7 @@
  */
 static const int8_t napa_tag36h10_x[36] = {1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6};
 static const int8_t napa_tag36h10_y[36] = {1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6};
-static const uint64_t napa_tag36h10_codes[1101] = {
+static const uint64_t napa_tag36h10_codes[1281] = {
     0xe16549538ULL, 0x323584a04ULL, 0x6bedfc5e4ULL, 0xd9bd732d4ULL, 0x5773de26cULL, 0xf52b50f9cULL,
     0x2e5b999bcULL, 0x7fa7ed722ULL, 0x48bfcf1caULL, 0xeb40c1ceaULL, 0xd798fdba6ULL, 0x5cd436b0eULL,
     0x724215efeULL, 0xc812ec4c1ULL, 0x1bb263361ULL, 0xb9caaae51ULL, 0x372640ea9ULL, 0x8d5689899ULL,
@@ -216,6 +217,36 @@ static const uint64_t napa_tag36h10_codes[1101] = {
     0x19b31690dULL, 0x19037a258ULL, 0x2d8318899ULL, 0x5ab3a5f51ULL, 0x7aa67edb8ULL, 0x4a27ec6f9ULL,
     0xc720a16a9ULL, 0x46654da20ULL, 0x45aa2854fULL, 0xae7953836ULL, 0x9c625250cULL, 0x0c5834363ULL,
     0x4a2d00ae1ULL, 0x74dd1cc7aULL, 0xffb88bb9bULL, 0x480bad231ULL, 0x072988981ULL, 0xe61db88bbULL,
-    0x738a83e63ULL, 0x270058d3aULL, 0x6385ed190ULL,
+    0x738a83e63ULL, 0x270058d3aULL, 0x6385ed190ULL, 0x2b3acf96cULL, 0xdbd098453ULL, 0x9dcdd2876ULL,
+    0x31f496ab1ULL, 0x1f2f4d253ULL, 0xee160fe1eULL, 0x0aa1dd351ULL, 0x56ad2facaULL, 0xd37ef532fULL,
+    0x1a4da862bULL, 0x0e0e53e2cULL, 0xba1319e3cULL, 0xa6260a062ULL, 0x3ba50b0e1ULL, 0x2624d08a6ULL,
+    0x22aa5db8bULL, 0xcc591eeabULL, 0x5da3e8247ULL, 0x31461ffadULL, 0xe1e44ddc5ULL, 0x2cf26d685ULL,
+    0xbcb817842ULL, 0xe569a2dacULL, 0x7ebb45eb1ULL, 0x5fc1b4d0aULL, 0x43e7e1579ULL, 0x4ae7aa0abULL,
+    0xa5b95569fULL, 0xe0547690dULL, 0xd22d0e992ULL, 0x18a8dfe61ULL, 0x45dbaf0baULL, 0x788b898d8ULL,
+    0xf1dd9c171ULL, 0xa85352b38ULL, 0xa86a378e9ULL, 0xbd7e54ebeULL, 0xdfdca48d1ULL, 0xa4b87b887ULL,
+    0x9c166ae50ULL, 0x0742acf2fULL, 0x4c789e578ULL, 0x9aef2154cULL, 0x72218f626ULL, 0x90164f542ULL,
+    0xff262d2f8ULL, 0x9b4b2165bULL, 0x9dfaf2a1bULL, 0x5897cb2b2ULL, 0x472f7cf5aULL, 0xe73af7851ULL,
+    0xcfd7f2ac4ULL, 0x22915a3cdULL, 0x228546d19ULL, 0x72d05dbd9ULL, 0x42d995520ULL, 0x8a8579901ULL,
+    0xc5c62a184ULL, 0xe9975850dULL, 0x0eeab1467ULL, 0x9135ad02dULL, 0xbe8dc84e4ULL, 0xadadb84b2ULL,
+    0xef12e0b08ULL, 0x6e1e36e44ULL, 0xb6a77d19dULL, 0x1756538bdULL, 0x5f12d5241ULL, 0x4675acf63ULL,
+    0x3c6a5e2acULL, 0x241b03f8fULL, 0xaeb7aaf1aULL, 0x807b0b955ULL, 0x067bb98e2ULL, 0xbbcd61cabULL,
+    0x666f9b1b2ULL, 0xdc806c775ULL, 0xf44c7725dULL, 0x72db4b191ULL, 0x10126c7f9ULL, 0xa2017c8ddULL,
+    0x5c2b62c7dULL, 0xf611f932dULL, 0x1dcaf6593ULL, 0xf6de5ab70ULL, 0x02e35f854ULL, 0x9a52c831dULL,
+    0xc99ceef8dULL, 0xa400b9b23ULL, 0x53bda0953ULL, 0xe59c50a8cULL, 0xab5f94c17ULL, 0x9a019f2bdULL,
+    0xb36f3a3dcULL, 0xc0bbf4193ULL, 0x147b4ec50ULL, 0x5ac747fceULL, 0x37216f9d0ULL, 0x016ffc2a3ULL,
+    0x590faf3d8ULL, 0x990154d8aULL, 0x43ee4ca77ULL, 0x365ac1cd0ULL, 0x83a6e6b75ULL, 0x1326bf349ULL,
+    0x4b706304bULL, 0x8af9bdb9aULL, 0xd296d356dULL, 0xbfab3be42ULL, 0xae56cc626ULL, 0xb257b1001ULL,
+    0x3e3bd4f50ULL, 0x51e26251dULL, 0x6daca340dULL, 0x8c61ba263ULL, 0xbcf52d220ULL, 0xd367fb793ULL,
+    0x54571354cULL, 0xfc456649eULL, 0xc97409b43ULL, 0xdbdf3a756ULL, 0x7cc636634ULL, 0xc72515ed7ULL,
+    0xf3814e8d3ULL, 0x0161ec53eULL, 0xb90a8135eULL, 0xce0a059a5ULL, 0xb18f9d393ULL, 0x94b0081edULL,
+    0x504292d5fULL, 0x23967250bULL, 0x44efcc36bULL, 0x1ffd84b16ULL, 0xc531b5bf8ULL, 0x1696b2114ULL,
+    0x264ff890dULL, 0xf6c4dfad7ULL, 0x9c1854bc5ULL, 0x13d0dbe4aULL, 0xf9b3163b4ULL, 0x519572fc7ULL,
+    0xf227f9465ULL, 0x66bebdcedULL, 0xd6debfd54ULL, 0x2a06a02d8ULL, 0x14355f76bULL, 0x0a933c8b0ULL,
+    0x29b5721f7ULL, 0x0ab0776daULL, 0x49637d2f0ULL, 0x81119d87bULL, 0x8cb3333aaULL, 0xb21d9b610ULL,
+    0xbc76ced5aULL, 0xa00f4be68ULL, 0x44a8b7188ULL, 0xc093bdd1cULL, 0x4358cb39cULL, 0x8a3d8908cULL,
+    0xfcbe1566bULL, 0xcb67b5bf5ULL, 0xe907f8bd4ULL, 0x4bba2af3aULL, 0x71eaf507aULL, 0x932bb67f6ULL,
+    0x53f13d461ULL, 0x632d073d3ULL, 0xbb15fed10ULL, 0xf975108bcULL, 0x5289b4b7fULL, 0x1bd20cd5dULL,
+    0xb1f2e7d7bULL, 0x3bc7ea178ULL, 0x81a02c0eaULL, 0xaf2fdd288ULL, 0x66a03f3c5ULL, 0x616b36402ULL,
+    0xb36edf664ULL, 0xddceea8edULL, 0xbfa1e4bf4ULL,
 };
-#define NAPA_TAG36H10_FAMILY {"tag36h10", 8, 10, 0, 10, 36, 1101, napa_tag36h10_x, napa_tag36h10_y, napa_tag36h10_codes}
+#define NAPA_TAG36H10_FAMILY {"tag36h10", 8, 10, 0, 10, 36, 1281, napa_tag36h10_x, napa_tag36h10_y, napa_tag36h10_codes}

@@ -22,7 +22,7 @@ Copyright (c) 2026 Zachary Wilson
 It finds the AprilTags in the picture, and has the codes of those on the printed
 pages. Its C core is included, unchanged but for
 families.h, which has one of the nine tag families left (the other eight files
-of families/ are left out), families/tag36h10.h, which has the first 1101 of its
+of families/ are left out), families/tag36h10.h, which has the first 1281 of its
 2320 codes, and core/family.c and core/threshold.c, which treat tag36h10 as
 they did tag36h11.
 

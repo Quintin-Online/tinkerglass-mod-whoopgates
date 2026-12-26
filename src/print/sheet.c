@@ -3,6 +3,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "print/pdf.h"
 #include "print/tag.h"
@@ -41,9 +42,10 @@ static void gate_page(sheets *s, const wg_course *c, int i) {
     snprintf(line, sizeof line, "%s, %s, %s", word[WG_SHAPE], word[WG_SIZE], word[WG_COLOUR]);
     wg_pdf_text(&s->pdf, left, 40, 6, line);
     wg_pdf_text(&s->pdf, left, 48, 5, "Put this up flat and upright, facing the drone.");
-    snprintf(line, sizeof line, "The gate appears to the %s of this sheet.", loud);
+    const int beside = !strcmp(word[WG_SIDE], "left") || !strcmp(word[WG_SIDE], "right");
+    snprintf(line, sizeof line, "The gate appears %s%s%s this sheet.", beside ? "to the " : "", loud, beside ? " of" : "");
     wg_pdf_text(&s->pdf, left, 56, 5, line);
-    tag(s, wg_course_marker(c, i), left, 72, TG_GATE_MARKER_MM);
+    tag(s, wg_course_marker(c, i), left, TG_GATE_MARKER_TOP_MM, TG_GATE_MARKER_MM);
 }
 
 static void calibration_page(sheets *s) {

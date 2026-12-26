@@ -696,7 +696,7 @@ static void on_guide(void) {
     tg_ui_close(ui);
 }
 
-/* a gate's places: its preview on 864 x 280: the marker read in it, the box of the pixels in the tube's strength that are not the sheet's, and the colour of the one with the least white */
+/* a gate's places: its preview on 864 x 280: the marker read in it, the box of the pixels in the tube's strength that are not the sheet's, the colour of the one with the least white, and the marker's top and bottom */
 static void on_preview(void) {
     enum { W = 864, H = 280 };
     static uint32_t px[W * H];
@@ -720,7 +720,7 @@ static void on_preview(void) {
     wg_mark m[1] = { { 0 } };
     const int n = finder ? wg_find(finder, grey, W, H, W, m, 1) : 0;
     if (finder) wg_finder_close(finder);
-    printf("%d %d %d %d %d %u", n ? m[0].number : 0, x0, y0, x1, y1, colour);
+    printf("%d %d %d %d %d %u %.1f %.1f", n ? m[0].number : 0, x0, y0, x1, y1, colour, m[0].corner[2][1], m[0].corner[0][1]);
 }
 /* what is to be done; x0, y0, x1, y1: the drone drawn there on 600 x 400: pixels lit, those outside, those in the arrow's green, their middle */
 static void on_drone(void) {

@@ -1,6 +1,8 @@
 # 0.2.4
 
 - The printed AprilTags are of the family tag36h10, before of tag36h11. Print the sheets and the calibration page again: those of earlier versions are not read.
+- A gate can stand above or below its AprilTag too, besides left and right of it.
+- Gates can be pink too.
 
 # 0.2.3
 

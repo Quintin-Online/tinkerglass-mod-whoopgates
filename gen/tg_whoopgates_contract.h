@@ -8,17 +8,18 @@
 #define TG_GATE_SHAPES { "square", "circle", "arch", "hexagon", "octagon" }
 #define TG_GATE_SIZES_COUNT 3
 #define TG_GATE_SIZES { "small", "medium", "large" }
-#define TG_GATE_COLOURS_COUNT 6
-#define TG_GATE_COLOURS { "red", "orange", "yellow", "green", "blue", "purple" }
-#define TG_GATE_SIDES_COUNT 2
-#define TG_GATE_SIDES { "left", "right" }
+#define TG_GATE_COLOURS_COUNT 7
+#define TG_GATE_COLOURS { "red", "orange", "yellow", "green", "blue", "purple", "pink" }
+#define TG_GATE_SIDES_COUNT 4
+#define TG_GATE_SIDES { "left", "right", "above", "below" }
 #define TG_GATE_ALIKE 3
-#define TG_GATE_MAX 540
+#define TG_GATE_MAX 1260
 #define TG_GATE_MARKER_MM 160
+#define TG_GATE_MARKER_TOP_MM 72
 #define TG_GATE_OPENINGS_MM_COUNT 3
 #define TG_GATE_OPENINGS_MM { 420, 483, 620 }
-#define TG_GATE_RGB_COUNT 6
-#define TG_GATE_RGB { "ff1e1e", "ff7808", "ffdc00", "14e63c", "1e6eff", "a028ff" }
+#define TG_GATE_RGB_COUNT 7
+#define TG_GATE_RGB { "ff1e1e", "ff7808", "ffdc00", "14e63c", "1e6eff", "a028ff", "ff50b4" }
 #define TG_GATE_TUBE_MM 19
 #define TG_GATE_CLEAR_MM 60
 
@@ -31,7 +32,7 @@
 #define TG_FLY_STATE "fly.state"
 #define TG_FLY_STATUS "status"
 
-#define TG_CALIBRATION_FIRST 1081
+#define TG_CALIBRATION_FIRST 1261
 #define TG_CALIBRATION_COLUMNS 4
 #define TG_CALIBRATION_ROWS 5
 #define TG_CALIBRATION_MARKER_MM 32

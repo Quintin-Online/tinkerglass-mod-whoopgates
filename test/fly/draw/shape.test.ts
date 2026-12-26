@@ -1,4 +1,4 @@
-// shape.c: every gate's line stands beside its sheet, on the chosen side, with the opening of its size.
+// shape.c: every gate's line stands off its sheet, on the chosen side, with the opening of its size.
 import assert from "node:assert/strict";
 import { hostC } from "../../../../../host/testing.ts";
 import contract from "../../../contract.json" with { type: "json" };
@@ -8,7 +8,7 @@ const { before, test } = hostC;
 let f: Flight;
 before(() => { f = new Flight(); });
 const { gate: G, paper: P } = contract;
-const SHEET = Math.max(...P.width_mm) / 2;
+const SHEET = Math.max(...P.width_mm) / 2, UP = G.marker_top_mm + G.marker_mm / 2, DOWN = Math.max(...P.height_mm) - UP;   // from the marker's middle to the largest paper's edges
 
 function outline(shape: string, size: string, side: string) {
   const [closed, ...v] = f.numbers("shape", [G.shapes.indexOf(shape), G.sizes.indexOf(size), 0, G.sides.indexOf(side)]);
@@ -27,6 +27,15 @@ test("a gate is as far from its sheet as the contract says, on its side, and lev
   }
 });
 
+test("a gate above or below is as far from its sheet too, and in the middle over the marker or under it", () => {
+  for (const shape of G.shapes) for (const size of G.sizes) {
+    const a = outline(shape, size, "above"), b = outline(shape, size, "below"), clear = G.clear_mm + G.tube_mm;
+    assert.ok(Math.abs(a.bottom + UP + clear) < 1 && Math.abs(b.top - DOWN - clear) < 1, `${shape} ${size}: ${a.bottom} ${b.top}`);
+    assert.ok(Math.abs(a.left + a.right) < 1, `${shape}: ${a.left} ${a.right}`);
+    a.at.forEach((p, i) => assert.ok(Math.abs(p.x - b.at[i].x) < 0.01));
+  }
+});
+
 test("the opening is the size's, inside the tube", () => {
   for (const shape of G.shapes) G.sizes.forEach((size, i) => {
     const o = outline(shape, size, "right"), open = G.openings_mm[i];
@@ -38,6 +47,15 @@ test("the opening is the size's, inside the tube", () => {
       return Math.hypot(a.x + t * dx - middle, a.y + t * dy); }));
     assert.ok(Math.abs(2 * (gap - G.tube_mm) - open) < 3, `${shape} ${size}: ${2 * (gap - G.tube_mm)}`);
   });
+});
+
+test("each name has its own outline: a circle is round, the others have their number of corners", () => {
+  const corners = (shape: string) => {
+    const { at, left, right, top, bottom } = outline(shape, "large", "left"), n = at.length;
+    const far = at.map((p) => Math.hypot(p.x - (left + right) / 2, p.y - (top + bottom) / 2));
+    return far.filter((d, i) => d > far[(i + n - 1) % n] + 0.1 && d > far[(i + 1) % n] + 0.1).length;
+  };
+  assert.deepEqual(["circle", "square", "hexagon", "octagon"].map(corners), [0, 4, 6, 8]);
 });
 
 test("only the arch is open, at its foot", () => {

@@ -1,7 +1,7 @@
 # Whoop Gates (`whoopgates`)
 
 A [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) mod for DJI Goggles 3: virtual AR racing gates for
-tiny whoops. Each gate has a printed AprilTag, which says what the gate looks like; put it up in the room, and the gate appears beside it in the goggles.
+tiny whoops. Each gate has a printed AprilTag, which says what the gate looks like; put it up in the room, and the gate appears beside, above or below it in the goggles.
 
 ![Two gates beside their AprilTags, in the goggles' recording of a DJI O4 camera](docs/screenshots/gate.jpg)
 
@@ -26,7 +26,7 @@ Several pilots can fly the same track: each needs this mod, and a lens calibrate
 ![Gates: the list of gates, the page of a gate with its picture beside the AprilTag, and Print gates](docs/screenshots/gates.jpg)
 
 1. Open **Gates** and set **Number of gates**.
-2. Open a gate and choose its shape, size, colour and the side of the AprilTag it stands on. The picture shows how it will look. Up to three gates can be exactly the same; change the shape, size, colour or side and you can have three more.
+2. Open a gate and choose its shape, size, colour and the side of the AprilTag it stands on: left, right, above or below. The picture shows how it will look. Up to three gates can be exactly the same; change the shape, size, colour or side and you can have three more.
 3. Back in the list, open **Print gates** and choose the paper, A4 or Letter.
 4. Get the PDF:
    - **Send over Wi-Fi**: switch Network on, then [AirDrop](https://github.com/Quintin-Online/tinkerglass-mod-airdrop), and download it in a browser.
@@ -97,6 +97,7 @@ What is not perfect yet is in the [Backlog](#backlog).
 | With 0.2.3: the picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
 | With 0.2.3: following a blurred AprilTag in a fifth to a ninth of the time | the same AprilTags found as before in eight recordings of both cameras; the speed measured on a computer. Flown with both drones |
 | With 0.2.3: following and drawing at a higher priority | host-tested; **validated on hardware** with both drones: the goggles allow it |
+| With 0.2.4: the AprilTags of the family tag36h10, gates above and below their AprilTag, pink gates | host-tested; not flown yet |
 
 ## Backlog
 

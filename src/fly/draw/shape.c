@@ -33,52 +33,82 @@ static void arc(wg_shape *s, double x, double y, double r, double from, double t
     }
 }
 
-/* as many equal sides as asked for, flat at the top; the flat sides are r from the middle */
-static void sides(wg_shape *s, int n, double r) {
-    for (int i = 0; i <= n; i++) {
-        double a = -M_PI / 2 + M_PI / n + 2 * M_PI * i / n;
-        line(s, r / cos(M_PI / n) * cos(a), r / cos(M_PI / n) * sin(a));
-    }
-}
-
 /* the last point is the first one again */
 static void close_up(wg_shape *s) { s->n--; s->closed = 1; }
 
-static void outline(wg_shape *s, const char *name, double r) {
-    if (!strcmp(name, "circle")) {
-        arc(s, 0, 0, r, 0, 2 * M_PI);
-        close_up(s);
-    } else if (!strcmp(name, "square")) {
-        double in = r - ROUND;
-        for (int i = 0; i < 4; i++) {
-            double a = i * M_PI / 2, x = i == 0 || i == 3 ? in : -in, y = i < 2 ? in : -in;
-            arc(s, x, y, ROUND, a, a + M_PI / 2);
-        }
-        line(s, r, in);
-        close_up(s);
-    } else if (!strcmp(name, "arch")) {
-        line(s, -r - FOOT, r);
-        line(s, -r, r - FOOT);
-        arc(s, 0, 0, r, -M_PI, 0);
-        line(s, r, r - FOOT);
-        line(s, r + FOOT, r);
-    } else {
-        sides(s, !strcmp(name, "hexagon") ? 6 : 8, r);
-        close_up(s);
+/* r: from the middle to the tube's middle line, for all of them */
+static void circle(wg_shape *s, double r) {
+    arc(s, 0, 0, r, 0, 2 * M_PI);
+    close_up(s);
+}
+
+static void square(wg_shape *s, double r) {
+    const double in = r - ROUND;
+    arc(s, in, in, ROUND, 0, M_PI / 2);
+    arc(s, -in, in, ROUND, M_PI / 2, M_PI);
+    arc(s, -in, -in, ROUND, M_PI, 3 * M_PI / 2);
+    arc(s, in, -in, ROUND, 3 * M_PI / 2, 2 * M_PI);
+    line(s, r, in);
+    close_up(s);
+}
+
+/* open at its feet */
+static void arch(wg_shape *s, double r) {
+    line(s, -r - FOOT, r);
+    line(s, -r, r - FOOT);
+    arc(s, 0, 0, r, -M_PI, 0);
+    line(s, r, r - FOOT);
+    line(s, r + FOOT, r);
+}
+
+/* n equal sides, flat at the top */
+static void sides(wg_shape *s, int n, double r) {
+    for (int i = 0; i <= n; i++) {
+        const double a = -M_PI / 2 + M_PI / n + 2 * M_PI * i / n, corner = r / cos(M_PI / n);
+        line(s, corner * cos(a), corner * sin(a));
     }
+    close_up(s);
+}
+static void hexagon(wg_shape *s, double r) { sides(s, 6, r); }
+static void octagon(wg_shape *s, double r) { sides(s, 8, r); }
+
+/* by the contract's names */
+static const struct { const char *name; void (*draw)(wg_shape *s, double r); } outlines[] = {
+    { "square", square }, { "circle", circle }, { "arch", arch }, { "hexagon", hexagon }, { "octagon", octagon },
+};
+
+static void outline(wg_shape *s, const char *name, double r) {
+    s->n = s->closed = 0;
+    for (size_t i = 0; i < sizeof outlines / sizeof *outlines; i++) if (!strcmp(outlines[i].name, name)) outlines[i].draw(s, r);
+}
+
+enum { X, Y };                  /* the places of a point's numbers */
+
+/* From the marker's middle to the edge of the largest paper: along x to the left or right, along y up or down. */
+static double edge(int along, int back) {
+    static const double wide[] = TG_PAPER_WIDTH_MM, high[] = TG_PAPER_HEIGHT_MM;
+    const double up = TG_GATE_MARKER_TOP_MM + TG_GATE_MARKER_MM / 2.0;
+    double most = 0;
+    for (int i = 0; i < TG_PAPER_WIDTH_MM_COUNT; i++) most = fmax(most, along == X ? wide[i] / 2 : back ? up : high[i] - up);
+    return most;
+}
+
+/* Moves the line off the sheet, to its left or right, above or below it. */
+static void put(wg_shape *s, const char *side) {
+    const int above = !strcmp(side, "above"), along = above || !strcmp(side, "below") ? Y : X;
+    const int back = above || !strcmp(side, "left");            /* towards smaller numbers */
+    const double clear = edge(along, back) + TG_GATE_CLEAR_MM + TG_GATE_TUBE_MM;
+    double least = INFINITY, most = -INFINITY;
+    for (int i = 0; i < s->n; i++) {
+        least = fmin(least, s->at[i][along]);
+        most = fmax(most, s->at[i][along]);
+    }
+    const double by = back ? -clear - most : clear - least;
+    for (int i = 0; i < s->n; i++) s->at[i][along] += by;
 }
 
 void wg_shape_make(const wg_gate *g, wg_shape *s) {
-    static const double opening[] = TG_GATE_OPENINGS_MM, papers[] = TG_PAPER_WIDTH_MM;
-    double sheet = 0, near = INFINITY, far = -INFINITY;
-    for (int i = 0; i < TG_PAPER_WIDTH_MM_COUNT; i++) sheet = fmax(sheet, papers[i] / 2);
-    s->n = s->closed = 0;
+    static const double opening[] = TG_GATE_OPENINGS_MM;
     outline(s, wg_lists[WG_SHAPE].words[g->pick[WG_SHAPE]], opening[g->pick[WG_SIZE]] / 2 + TG_GATE_TUBE_MM);
-    for (int i = 0; i < s->n; i++) {
-        near = fmin(near, s->at[i][0]);
-        far = fmax(far, s->at[i][0]);
-    }
-    int left = !strcmp(wg_lists[WG_SIDE].words[g->pick[WG_SIDE]], "left");
-    double clear = sheet + TG_GATE_CLEAR_MM + TG_GATE_TUBE_MM, by = left ? -clear - far : clear - near;
-    for (int i = 0; i < s->n; i++) s->at[i][0] += by;
+    put(s, wg_lists[WG_SIDE].words[g->pick[WG_SIDE]]);
 }

@@ -32,6 +32,15 @@ test("the gate stands beside its marker, at its size, in its colour", () => {
   assert.ok((got.rgb >> 8 & 255) > (got.rgb >> 16 & 255) + 60 && (got.rgb >> 8 & 255) > (got.rgb & 255) + 60, got.rgb.toString(16));
 });
 
+test("a gate above or below stands there, at its size", () => {
+  const up = G.marker_top_mm + G.marker_mm / 2, off = G.clear_mm + 2 * G.tube_mm + G.openings_mm[1] / 2;      // from the marker's middle to the paper's top; from the paper's edge to the gate's middle
+  for (const [side, y] of [["above", -up - off], ["below", Math.max(...contract.paper.height_mm) - up + off]] as const) {
+    const got = draw(0, [see(0, 0, [0, 0, 3000], f.marker(`circle medium green ${side}`))]), r = G.openings_mm[1] / 2 + 2 * G.tube_mm;
+    near([got.x, got.y], f.numbers("pixel", [...LENS, 0, y, 3000]), 3, side);
+    near([got.h], [f.numbers("pixel", [...LENS, 0, y + r, 3000])[1] - f.numbers("pixel", [...LENS, 0, y - r, 3000])[1]], 4, side);
+  }
+});
+
 test("a marker seen from the side has its gate turned as much", () => {
   const front = draw(0, [see(0, 0, [0, 0, 3000])]);
   for (const deg of [30, 60]) {
