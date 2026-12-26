@@ -11,6 +11,7 @@
 #include "fly/display/ar.h"
 #include "fly/follow/flight.h"
 #include "fly/draw/neon.h"
+#include "fly/run/clock.h"
 #include "fly/run/cost.h"
 #include "fly/run/pace.h"
 #include "fly/display/pane.h"
@@ -263,11 +264,11 @@ static void on_usual(void) {
 
 /* ms: this thread's own time for sleeping and for working so long */
 static void on_busy(void) {
-    double from = wg_cost_busy();
+    double from = wg_clock_busy();
     tgc_sleep_ms((int)num[0]);
-    double slept = wg_cost_busy() - from;
-    while (wg_cost_busy() - from - slept < num[0]) if (wg_cost_now() > from + 1e12) break;
-    printf("%.2f %.2f", slept, wg_cost_busy() - from - slept);
+    double slept = wg_clock_busy() - from;
+    while (wg_clock_busy() - from - slept < num[0]) if (wg_clock_now() > from + 1e12) break;
+    printf("%.2f %.2f", slept, wg_clock_busy() - from - slept);
 }
 
 static void on_usual_told(void) {
@@ -338,6 +339,41 @@ static void on_pace_steps(void) {
         printf("%s%d %d", i ? " " : "", look, wg_pace_wait(&p, (uint64_t)num[i], (int64_t)num[i + 1]));
     }
 }
+
+/* pictures with a gate: how long each took, of it work, waited for a core (less than 0: not known), ms */
+static void on_with_gate(void) {
+    wg_cost c = { .since = tgc_mono_ms() - 1000 };
+    for (int i = 0; num[i] > 0; i += 3) wg_cost_with_gate(&c, &(wg_round){ num[i], num[i + 1], num[i + 2] });
+    wg_cost_tell(&c, 1);
+    wg_cost_tell(&c, 1);
+}
+
+/* ms this thread had waited for a core at the last line, a second ago (less than 0: not known): told in the log, and told again a second later */
+static void on_queued(void) {
+    wg_cost c = { .since = tgc_mono_ms() - 1000, .waited = num[0] };
+    wg_cost_tell(&c, 0);
+    c.since -= 1000;
+    wg_cost_tell(&c, 0);
+}
+
+/* gates; ms: a picture that takes so long, asleep: pictures with a gate; all its time, of it work; the same of those with a gate; of how many the waiting is known, and how long it was */
+static void on_round(void) {
+    wg_cost c = { 0 };
+    const wg_round began = wg_cost_begin();
+    tgc_sleep_ms((int)num[1]);
+    wg_cost_end(&c, &began, (int)num[0]);
+    printf("%d %.2f %.2f %.2f %.2f %d %.2f", c.gate.pictures, c.ms[WG_WHOLE], c.ms[WG_WORK], c.gate.ms, c.gate.busy, c.gate.known, c.gate.waited);
+}
+
+/* a busy flight's ten seconds, all numbers as long as they get */
+static void on_most(void) {
+    wg_cost c = { .since = tgc_mono_ms() - 10000, .pictures = 600, .wanted = 6000, .read = 6000, .found = 600, .torn = 600, .torn_found = 600, .longest = { 1000, 1000, 32, 40000000 }, .gate = { 600, 600, 600, 60000, 60000, 60000 }, .idle = 0, .all = 1 };
+    for (int i = 0; i < WG_STEPS; i++) { c.ms[i] = 60000; c.times[i] = 600; }
+    wg_cost_tell(&c, 10);
+}
+
+/* how long this thread has waited for a core, ms */
+static void on_waited(void) { printf("%.2f", wg_clock_waited()); }
 
 /* how long to wait, ms; an earlier run was killed */
 static void on_ar(void) {
@@ -515,7 +551,7 @@ static void on_hold_cost(void) {
         plain_cells(&part, x, y, side, was);
     }
     for (int i = 0; i < TIMES; i++) {
-        const double from = wg_cost_busy();
+        const double from = wg_clock_busy();
         best = 0;
         for (int k = 0; k < 33 * 33; k++) {
             const double to[2] = { x + (k % 33 - 16) * side / 8, y + (k / 33 - 16) * side / 8 };
@@ -524,10 +560,10 @@ static void on_hold_cost(void) {
             for (int c = 0; c < WG_HOLD_CELLS * WG_HOLD_CELLS; c++) alike += is[c] * was[c];
             if (alike > best) { best = alike; at[0] = to[0]; at[1] = to[1]; }
         }
-        const double done = wg_cost_busy();
+        const double done = wg_clock_busy();
         held = kept;
         const int none = wg_hold_find(&held, &part, x, y);
-        holding += wg_cost_busy() - done;
+        holding += wg_clock_busy() - done;
         plain += done - from;
         if (none) printf("none ");
     }
@@ -796,7 +832,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "markers", on_markers },
     { "follows", on_follows },
     { "searches", on_searches },
-    { "pace", on_pace }, { "pace_steps", on_pace_steps },
+    { "pace", on_pace }, { "with_gate", on_with_gate }, { "queued", on_queued }, { "waited", on_waited }, { "round", on_round }, { "most", on_most }, { "pace_steps", on_pace_steps },
     { "ar", on_ar },
     { "ar_start", on_ar_start },
     { "pane_open", on_pane_open },

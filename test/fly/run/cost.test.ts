@@ -1,17 +1,32 @@
 // cost.c: how long steps take, for the log and for drawing the gates where they will be.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import device from "../../../../../contract/device.json" with { type: "json" };
 import { hostC } from "../../../../../host/testing.ts";
 import { tmpDir } from "../../../../../host/leftovers.ts";
 import { Flight } from "../../support/flight.ts";
+import { putWaited } from "../../support/unit.ts";
 
 const { after, before, test } = hostC;
 const TMP = tmpDir("whoopgates-cost-");
 let f: Flight;
 before(() => { f = new Flight(); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
+/** Goggles whose kernel says what a thread has waited for a core, ns; without: it does not. */
+function goggles(waited?: number): string {
+  const root = mkdtempSync(join(TMP, "goggles-"));
+  mkdirSync(join(root, device.paths.log), { recursive: true });
+  if (waited !== undefined) putWaited(root, waited);
+  return root;
+}
+/** What a command of the driver writes to the log. */
+function told(command: string, numbers: number[], root = goggles()): string[] {
+  const file = join(root, device.paths.log, device.files.log);
+  rmSync(file, { force: true });
+  f.ask({ TG_ROOT: root }, [command, numbers]);
+  return readFileSync(file, "utf8").trimEnd().split("\n");
+}
 /** what a step usually takes after it took so long, each time */
 const usual = (...took: number[]) => f.ask(["usual", took])[0].split(" ").map(Number);
 
@@ -37,22 +52,53 @@ test("a marker looked for in two places counts once, and as read when it was in 
 });
 
 test("the log says of the longest following how long it took, how much of that was work, and on what, anew in every line", () => {
-  const root = mkdtempSync(join(TMP, "longest-")), log = join(root, device.paths.log);
-  mkdirSync(log, { recursive: true });
-  f.ask({ TG_ROOT: root }, ["follows", [2, 1, 1, 100, 98, 40, 3, 250000, 5, 4, 1, 100]]);
-  assert.deepEqual([...readFileSync(join(log, device.files.log), "utf8").matchAll(/track ([\d.]+), at most (\d+) \((\d+) of work: (\d+) places, (\d+) thousand pixels\),/g)].map((m) => m.slice(1)), [["35.00", "98", "40", "3", "250"], ["1.00", "1", "1", "1", "0"]]);
+  const lines = told("follows", [2, 1, 1, 100, 98, 40, 3, 250000, 5, 4, 1, 100]);
+  assert.deepEqual([...lines.join("\n").matchAll(/track ([\d.]+), at most (\d+) \((\d+) of work: (\d+) places, (\d+) thousand pixels\),/g)].map((m) => m.slice(1)), [["35.00", "98", "40", "3", "250"], ["1.00", "1", "1", "1", "0"]]);
 });
 
 test("the log says how many searches found a tag, and how many had rows of two pictures", () => {
-  const root = mkdtempSync(join(TMP, "told-")), log = join(root, device.paths.log);
-  mkdirSync(log, { recursive: true });
   // tags found, torn; each copied in 30 ms
-  f.ask({ TG_ROOT: root }, ["searches", [2, 0, 0, 1, 1, 1, 0, 1, 0, 0]]);
-  assert.match(readFileSync(join(log, device.files.log), "utf8"), /search 90 ms, [\d.]+\/s, each done after 120 ms, copied in 30 ms, tags in 2 of 5; rows of two pictures in 3, tags in 1/);
+  assert.match(told("searches", [2, 0, 0, 1, 1, 1, 0, 1, 0, 0])[0], /search 90 ms, [\d.]+\/s, each done after 120 ms, copied in 30 ms, tags in 2 of 5; rows of two pictures in 3, tags in 1/);
 });
 
-test("a thread's own time does not count what it waited", () => {
-  const [slept, worked] = f.numbers("busy", [60]);
-  assert.ok(slept < 20, `${slept} ms for sleeping 60`);
-  assert.ok(worked >= 59, `${worked} ms for working 60`);
+test("the log says of pictures with a gate how many there were, how long they took, and how much of it was waiting for a core", () => {
+  const gate = (...pictures: number[]) => {
+    const lines = told("with_gate", pictures).filter((l) => l.includes("with a gate"));
+    assert.ok(lines.length < 2, "counted anew after a line");
+    return lines[0]?.replace(/.* with a gate/, "with a gate");
+  };
+  assert.match(gate(10, 6, 3, 30, 8, 21) ?? "", /^with a gate: (2\.0|1\.9|1\.8) pictures\/s of 20\.00 ms, 7\.00 of work, 12\.00 waiting for a core, 1 longer than 17 ms$/);
+  assert.match(gate(10, 6, -1) ?? "", /10\.00 ms, 6\.00 of work, 0 longer than 17 ms$/, "where the kernel does not tell what was waited");
+  assert.equal(gate(), undefined);
+});
+
+/** A picture that takes so long, asleep: as the driver's round has it. */
+const round = (gates: number, ms: number, env: Record<string, string>) => f.ask(env, ["round", [gates, ms]])[0].split(" ").map(Number);
+
+test("a picture's time is counted in all, and with a gate for itself too", () => {
+  const [none, whole, work] = round(0, 30, { TG_ROOT: goggles() });
+  assert.ok(none === 0 && whole >= 30 && work < 15, `${none} ${whole} ${work}`);
+  const [one, all, busy, ms, of, known] = round(1, 30, { TG_ROOT: goggles() });
+  assert.deepEqual([one, ms, of, known], [1, all, busy, 0], "what it waited is not known");
+  assert.deepEqual(round(1, 1, { TG_ROOT: goggles(12e6) }).slice(-2), [1, 0], "only what it waited meanwhile");
+});
+
+test("a picture's time holds all that is counted as work or waiting", () => {
+  const [, whole] = round(1, 1, { TG_ROOT: goggles(), SLOW_SCHEDSTAT: "30" });
+  assert.ok(whole >= 60, `${whole} ms, though reading what was waited took 30 at its begin and 30 at its end`);
+});
+
+test("the log says how long the thread waited for a core in all, also between pictures", () => {
+  const each = (before: number, root: string) => told("queued", [before], root).map((l) => /; waited for a core ([\d.]+) ms\/s/.exec(l)?.[1]).map((ms) => ms && Math.round(Number(ms) / 10));
+  assert.deepEqual(each(100, goggles()), [undefined, undefined], "the kernel does not tell");
+  assert.deepEqual(each(100, goggles(600e6)), [50, 0]);
+  assert.deepEqual(each(-1, goggles(600e6)), [undefined, 0], "not known before");
+});
+
+test("no line of the log is so long that it is cut", () => {
+  const root = goggles(9e12);
+  writeFileSync(join(root, "proc/stat"), "cpu 1 0 0 9 0 0 0\n");
+  const lines = told("most", [], root);
+  assert.equal(lines.length, 2);
+  for (const l of lines) assert.ok(l.length < device.limits.log_line - 1 && /cores idle 100 %; waited for a core [\d.]+ ms\/s$|longer than 17 ms$/.test(l), `${l.length}: ${l}`);
 });

@@ -28,7 +28,7 @@ export const library = (name: string, flags: string[], [first, ...rest]: string[
 /** as its CMakeLists.txt and mod.json have it */
 export const buildNapa = () => library("libnapa.so", ["-O2", "-ffp-contract=off"], [join(NAPA, "napa_core.c")], [NAPA]);
 
-const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "setpriority", "napa_create_family", "napa_set_threads", "napa_detect_options"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
+const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "setpriority", "sched_setscheduler", "pthread_mutex_unlock", "tgc_read", "napa_create_family", "napa_set_threads", "napa_detect_options"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
 
 /** main with the mod's sources, the platform's screen toolkit and faults.c's failures; returns its path. */
 function build(name: string, main: string, more: string[] = []): string {
@@ -50,6 +50,12 @@ export const buildDisplay = (without = "COMPLETE") => dirname(library("libduml_h
 export function putAr(root: string, props: Record<string, string> = {}): void {
   mkdirSync(join(root, "props"));
   for (const [name, value] of Object.entries({ "dji.arhome_service": "1", "init.svc.dji_arhome": "running", ...props })) writeFileSync(join(root, "props", name), value);
+}
+
+/** What the kernel says of a thread on the goggles below root: how long it was on a core, and waited for one, ns (clock.c). */
+export function putWaited(root: string, waited: number, ran = 5e6): void {
+  mkdirSync(join(root, "proc/thread-self"), { recursive: true });
+  writeFileSync(join(root, "proc/thread-self/schedstat"), `${ran} ${waited} 3\n`);
 }
 
 /** Which start of the goggles below root it is. */

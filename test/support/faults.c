@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,8 +49,18 @@ static int none_left(void) {
 void *__wrap_malloc(size_t n) { return none_left() ? NULL : __real_malloc(n); }
 void *__wrap_calloc(size_t k, size_t n) { return none_left() ? NULL : __real_calloc(k, n); }
 
+/* PRIORITY: a file for what is asked for, instead of asking, and for the threads begun, in turn: one takes the priority of the thread that begins it */
+static void asked_for(const char *file, const char *what, int a, int b, int c) {
+    FILE *f = fopen(file, "a");
+    if (!f) return;
+    fprintf(f, "%s %d %d %d %s\n", what, a, b, c, gettid() == getpid() ? "first" : "beside");
+    fclose(f);
+}
+
 /* FAULT_THREAD: no more threads */
 int __wrap_pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *arg) {
+    const char *file = getenv("PRIORITY");
+    if (file) asked_for(file, "thread", 0, 0, 0);
     return getenv("FAULT_THREAD") ? EAGAIN : __real_pthread_create(t, a, f, arg);
 }
 /* FAULT_MMAP: memory that cannot be mapped */
@@ -80,7 +91,11 @@ void __real_tgc_sleep_ms(int ms);
 void __wrap_tgc_sleep_ms(int ms);
 void __wrap_tgc_sleep_ms(int ms) {
     static long waited;
-    const char *clock = getenv("CLOCK");
+    const char *clock = getenv("CLOCK"), *slept = getenv("SLEPT");
+    if (slept && gettid() == getpid()) {            /* a file for the first thread's sleeps, ms */
+        FILE *f = fopen(slept, "a");
+        if (f) { fprintf(f, "%d\n", ms); fclose(f); }
+    }
     if (!clock) { __real_tgc_sleep_ms(ms); return; }
     const long until = __atomic_add_fetch(&waited, ms, __ATOMIC_RELAXED);
     char name[4096];
@@ -95,14 +110,41 @@ void __wrap_tgc_sleep_ms(int ms) {
     }
 }
 
-/* PRIORITY: a file for the priority a thread asks for, and whether it is the program's first; only root gets a higher one */
+/* NO_REAL_TIME: that is refused */
+int __real_sched_setscheduler(pid_t pid, int policy, const struct sched_param *p);
+int __wrap_sched_setscheduler(pid_t pid, int policy, const struct sched_param *p);
+int __wrap_sched_setscheduler(pid_t pid, int policy, const struct sched_param *p) {
+    const char *file = getenv("PRIORITY");
+    if (getenv("NO_REAL_TIME")) { errno = EPERM; return -1; }
+    if (!file) return __real_sched_setscheduler(pid, policy, p);
+    asked_for(file, "real time", policy == SCHED_FIFO, (int)pid, p->sched_priority);
+    return 0;
+}
+
+/* SLOW_SCHEDSTAT: ms that reading what a thread has waited takes */
+long __real_tgc_read(const char *path, char *buf, size_t n);
+long __wrap_tgc_read(const char *path, char *buf, size_t n);
+long __wrap_tgc_read(const char *path, char *buf, size_t n) {
+    const char *v = getenv("SLOW_SCHEDSTAT");
+    if (v && strstr(path, "schedstat")) usleep((useconds_t)atoi(v) * 1000);
+    return __real_tgc_read(path, buf, n);
+}
+
+/* SEARCH_HOLDS: a thread beside the first keeps a lock for so long, ms */
+int __real_pthread_mutex_unlock(pthread_mutex_t *m);
+int __wrap_pthread_mutex_unlock(pthread_mutex_t *m);
+int __wrap_pthread_mutex_unlock(pthread_mutex_t *m) {
+    const char *v = getenv("SEARCH_HOLDS");
+    if (v && gettid() != getpid()) usleep((useconds_t)atoi(v) * 1000);
+    return __real_pthread_mutex_unlock(m);
+}
+
 int __real_setpriority(int which, id_t who, int prio);
 int __wrap_setpriority(int which, id_t who, int prio);
 int __wrap_setpriority(int which, id_t who, int prio) {
     const char *file = getenv("PRIORITY");
     if (!file) return __real_setpriority(which, who, prio);
-    FILE *f = fopen(file, "a");
-    if (f) { fprintf(f, "%d %d %d %d\n", which == PRIO_PROCESS, (int)who, prio, gettid() == getpid()); fclose(f); }
+    asked_for(file, "nice", which == PRIO_PROCESS, (int)who, prio);
     return 0;
 }
 

@@ -2,9 +2,10 @@
 #include "fly/follow/follow.h"
 
 #include "fly/follow/search.h"
+#include "fly/run/clock.h"
 
 void wg_follow(wg_flight *f, wg_panel *panel, const wg_video *v, wg_finder *finder, uint8_t *room, int64_t ms, wg_cost *cost) {
-    const double from = wg_cost_now(), busy = wg_cost_busy();
+    const double from = wg_clock_now(), busy = wg_clock_busy();
     int pixels = 0;
     wg_window look[WG_MARKS];
     int n = wg_flight_windows(f, ms, look, WG_MARKS);
@@ -20,5 +21,5 @@ void wg_follow(wg_flight *f, wg_panel *panel, const wg_video *v, wg_finder *find
         const int read = wg_flight_part(f, &look[i], &part, mark, found, ms);
         wg_cost_marker(cost, i && look[i - 1].number == look[i].number, read);
     }
-    wg_cost_follow(cost, wg_cost_now() - from, wg_cost_busy() - busy, n, pixels);
+    wg_cost_follow(cost, wg_clock_now() - from, wg_clock_busy() - busy, n, pixels);
 }

@@ -117,6 +117,7 @@ test("it says in the log how long everything takes", async () => {
   putCores(p.g.root, 2);
   p.g.stop();
   assert.equal(await p.g.ended(), 0);
+  assert.match(p.log(), / with a gate: [\d.]+ pictures\/s of [\d.]+ ms, [\d.]+ of work, (?:[\d.]+ waiting for a core, )?\d+ longer than 17 ms/);
   assert.match(p.log(), /pictures\/s.*AprilTags read (?!0 of)\d+ of \d+.*look [\d.]+.*track [\d.]+.*draw [\d.]+.*show [\d.]+.*search [\d.]+ ms, [\d.]+\/s, each done after [\d.]+ ms, copied in [\d.]+ ms, tags in [1-9]\d* of \d+; rows of two pictures in 0, tags in 0; cores idle 30 %/);
 });
 
@@ -128,6 +129,7 @@ test("without a marker nothing is drawn", async () => {
   assert.equal(await p.g.ended(), 0);
   assert.ok(Number(p.log().match(/search \d+ ms, ([\d.]+)\/s/)?.[1]) > 0, "it has searched");
   assert.ok(!p.calls().includes("display_push_frame"));
+  assert.doesNotMatch(p.log(), /with a gate/);
 });
 
 test("a picture whose memory cannot be read brings no gates, and the switch still ends it", async () => {
@@ -150,8 +152,36 @@ test("the search does not wait for all that other programs do", async () => {
 test("following the gates comes before the goggles' other programs, the search does not", async () => {
   const file = join(TMP, "priority"), p = fly({ env: { PRIORITY: file } });
   await until("the gate", () => green(p.pane));
-  assert.equal(readFileSync(file, "utf8"), "1 0 -10 1\n", "asked for once, for the first thread alone");
+  assert.equal(readFileSync(file, "utf8"), "thread 0 0 0 first\nreal time 1 0 1 first\n", "asked for once, for the first thread alone, after the search has begun, and as the least of the real-time ones");
+  assert.match(p.log(), /following the gates comes first/);
   assert.doesNotMatch(p.log(), /waits its turn/);
+});
+
+test("when it may not run in real time it asks to come before most", async () => {
+  const file = join(TMP, "nice"), p = fly({ env: { PRIORITY: file, NO_REAL_TIME: "1" } });
+  await until("the gate", () => green(p.pane));
+  assert.equal(readFileSync(file, "utf8"), "thread 0 0 0 first\nnice 1 0 -10 first\n");
+  assert.match(p.log(), /following the gates is not real-time: Operation not permitted/);
+  assert.doesNotMatch(p.log(), /comes first|waits its turn/);
+});
+
+test("it rests after every picture, so that it never keeps a core to itself", async () => {
+  const slept = join(TMP, "slept"), p = fly({ env: { SLEPT: slept } }), pushes = () => p.calls().filter((c) => c === "display_push_frame").length;
+  await until("some pictures", () => pushes() > 20);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  const rests = readFileSync(slept, "utf8").split("\n").filter((ms) => ms === "1").length;
+  assert.ok(rests >= pushes(), `${rests} rests, ${pushes()} pictures`);
+});
+
+test("it does not wait for a search that is busy with its answer", async () => {
+  const p = fly({ env: { SEARCH_HOLDS: "300" } });
+  await until("its status", () => p.status().includes("value=On"));
+  await sleep(1000);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  const pictures = Number(/([\d.]+) pictures\/s/.exec(p.log())![1]);
+  assert.ok(pictures > 30, `${pictures} pictures a second`);
 });
 
 test("when it may not come first the gates are shown all the same, and the log says so", async () => {

@@ -20,6 +20,7 @@ typedef struct {
 /* From the texts of /proc/display/regcfg and /proc/display/plane. 0, or -1: no video on the panel that can be read. */
 int wg_video_parse(const char *regcfg, const char *plane, wg_video *out);
 
+#define WG_FIELD_MS 17          /* pictures come so far apart: NTSC's 59.94 fields a second (PAL has 50) */
 #define WG_NO_PICTURE_MS 100    /* without a picture, so long until the next look */
 
 typedef struct wg_panel wg_panel;

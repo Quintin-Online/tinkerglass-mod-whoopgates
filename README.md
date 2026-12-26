@@ -46,8 +46,8 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 - DJI's menus are on top of the gates. Once Show gates has been switched off, DJI moves its menus down a layer; switched on again, the gates are then on top of the menus, until the goggles restart.
 - While the picture has another shape than the lens was calibrated for, a video from the Album for example, Show gates waits without gates. DJI's AR service stays stopped meanwhile.
 - It cannot be on together with another mod that draws over the video (OverLap, PC Display).
-- [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. The search of the whole picture is limited to 40 % of one processor core. Known ones are followed in a small part of every picture; one that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like. Following and drawing run at a higher priority than the goggles' ordinary programs (nice -10); the search of the whole picture does not.
-- The log says what Calibrate lens asks for and the lens it finds, when Show gates starts, stops or changes state, where DJI's menus and the gates are among the display's layers whenever that changes, and every 10 s how long its steps took, how many AprilTags it read and how idle the processor is (from `/proc/stat`).
+- [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. The search of the whole picture is limited to 40 % of one processor core. Known ones are followed in a small part of every picture; one that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like. Following and drawing run in real time (SCHED_FIFO at its least priority: before the goggles' ordinary programs, behind real-time ones of a higher priority), or at nice -10 where that is refused, and rest for 1 ms after every picture; the search of the whole picture does not.
+- The log says what Calibrate lens asks for and the lens it finds, when Show gates starts, stops or changes state, where DJI's menus and the gates are among the display's layers whenever that changes, and every 10 s how long its steps took, how many AprilTags it read, how idle the processor is (from `/proc/stat`), how long following and drawing waited for a core (from `/proc/thread-self/schedstat`), and how long the pictures with a gate took.
 - It **writes** only its log and these files:
 
   | File | What it is |
@@ -98,7 +98,7 @@ What is not perfect yet is in the [Backlog](#backlog).
 | The tilt of a gate on the way in | host-tested in simulated pictures of both cameras; **validated on hardware** with both drones: see Flight results |
 | The Calibrate lens screen | host-tested; **validated on hardware** with both drones: see Flight results |
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
-| Following and drawing at a higher priority | host-tested; **validated on hardware** with both drones: the goggles allow it |
+| Following and drawing in real time | host-tested; not flown yet |
 | AprilTags of the family tag36h10, gates above and below their AprilTag, pink gates | host-tested; not flown yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
@@ -136,7 +136,7 @@ node mods-external/whoopgates/test/camera/range.ts                    # how far 
 | `src/course/` | the gates, and the number of the AprilTag that stands for each |
 | `src/lens/` | the lens: its model, the calibration, the saved file |
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand |
-| `src/fly/` | `follow/`: following the AprilTags; `draw/`: the gates' shapes and their glow; `display/`: the overlay; `run/`: its pace, its cost and its switch |
+| `src/fly/` | `follow/`: following the AprilTags; `draw/`: the gates' shapes and their glow; `display/`: the overlay; `run/`: its pace, its priority, its clocks, its cost and its switch |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |
 | `third_party/napa` | NAPA, with only the tag family the gates use |

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 
 #include "app.h"
-#include "fly/run/cost.h"
+#include "fly/run/clock.h"
 #include "see/picture/panel.h"
 #include "see/picture/torn.h"
 #include "tg_whoopgates_contract.h"
@@ -32,17 +32,17 @@ static int look(wg_search *s, uint8_t **room, size_t *size, wg_sighting *out) {
         if (!*room) return -1;
     }
     *out = (wg_sighting){ .w = v.w, .h = v.h };
-    const double from = wg_cost_busy(), began = wg_cost_now();
+    const double from = wg_clock_busy(), began = wg_clock_now();
     uint8_t *before = *room + whole, *after = before + some;
     if (wg_torn_rows(s->panel, &v, before) < 0) return -1;
-    const double copying = wg_cost_now();
+    const double copying = wg_clock_now();
     if (wg_panel_copy(s->panel, &v, 0, 0, v.w, v.h, *room, v.w) < 0) return -1;
-    out->copy_ms = wg_cost_now() - copying;
+    out->copy_ms = wg_clock_now() - copying;
     if (wg_torn_rows(s->panel, &v, after) < 0) return -1;
     out->torn = wg_torn(before, *room, after, v.w, v.h);
     out->n = wg_find(s->finder, *room, v.w, v.h, v.w, out->mark, WG_MARKS);
-    out->took_ms = wg_cost_busy() - from;
-    out->all_ms = wg_cost_now() - began;
+    out->took_ms = wg_clock_busy() - from;
+    out->all_ms = wg_clock_now() - began;
     return 0;
 }
 
@@ -78,7 +78,7 @@ wg_search *wg_search_begin(void) {
 }
 
 int wg_search_take(wg_search *s, wg_sighting *out) {
-    pthread_mutex_lock(&s->lock);
+    if (pthread_mutex_trylock(&s->lock)) return 0;         /* it is just being written, by a thread that may have to wait for a core: the next picture takes it */
     int fresh = s->fresh;
     if (fresh) *out = s->last;
     s->fresh = 0;

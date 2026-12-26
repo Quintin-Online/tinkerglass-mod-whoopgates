@@ -3,6 +3,7 @@
 
 #include <stdlib.h>
 
+#include "fly/run/clock.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -29,13 +30,13 @@ int wg_overlay_fit(wg_overlay *o, int w, int h) {
 
 void wg_overlay_draw(wg_overlay *o, const wg_flight *f, const wg_video *v, wg_cost *cost) {
     if (!v && !o->shown) return;
-    const double from = wg_cost_now();
+    const double from = wg_clock_now();
     wg_canvas_wipe(&o->canvas);
     const int64_t seen = tgc_mono_ms() + TG_FLY_AHEAD_MS + (int64_t)(cost->usual[WG_DRAW] + cost->usual[WG_SHOW]);
     const int gates = v ? wg_flight_draw(f, seen, &o->canvas, v->dx, v->dy) : 0;
-    const double drawn = wg_cost_now();
+    const double drawn = wg_clock_now();
     wg_cost_add(cost, WG_DRAW, drawn - from);
     if (!gates && !o->shown) return;            /* nothing there and nothing to take away */
     if (wg_pane_show(o->pane, &o->canvas) == 0) o->shown = gates;
-    wg_cost_add(cost, WG_SHOW, wg_cost_now() - drawn);
+    wg_cost_add(cost, WG_SHOW, wg_clock_now() - drawn);
 }
