@@ -86,8 +86,8 @@
   .paper { fill: #fff; }
   .tag { fill: #000; }
   .picks { display: grid; gap: 6px; min-width: 0; }
-  .head { min-height: 24px; }
   label { display: grid; gap: 4px; }
   .row { align-items: end; }
+  .row.head { align-items: baseline; min-height: 24px; }
   [role="status"]:empty { display: none; }
 </style>

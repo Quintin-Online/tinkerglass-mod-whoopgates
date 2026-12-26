@@ -100,7 +100,7 @@ What is not perfect yet is in the [Backlog](#backlog).
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
 | Following and drawing at a higher priority | host-tested; **validated on hardware** with both drones: the goggles allow it |
 | AprilTags of the family tag36h10, gates above and below their AprilTag, pink gates | host-tested; not flown yet |
-| The mod's page in the web app | host-tested, with the program on the goggles behind it; not tried on hardware yet |
+| The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
 ## Backlog
 
