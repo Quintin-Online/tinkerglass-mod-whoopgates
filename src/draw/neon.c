@@ -7,6 +7,7 @@
 
 #include "tg_whoopgates_contract.h"
 
+#define SEEN 3.6                /* tube radii: further out the glow is weaker than a step of alpha (make) */
 #define STEPS 1024              /* the light from the middle line to the glow's end, by the square of the distance */
 
 #define RUN 64                  /* so many pixels are worked out together */
@@ -15,7 +16,7 @@ typedef struct { uint32_t rgb, at[STEPS + 1]; int made; } light;        /* the l
 
 static uint32_t channel(double v) { return (uint32_t)fmin(fmax(v + 0.5, 0), 255); }
 
-/* A light core, the colour at the tube's edge, then the glow. Every channel only falls outwards. */
+/* A light core, the colour at the tube's edge, then the glow, as far as it can be seen. Every channel only falls outwards. */
 static void make(light *l, uint32_t rgb) {
     for (int i = 0; i < STEPS; i++) {
         double d = sqrt((i + 0.5) / STEPS) * WG_GLOW, a, white = 0;     /* tube radii */
@@ -28,6 +29,7 @@ static void make(light *l, uint32_t rgb) {
             if (d < 1.15) a += (1 - a) * (1.15 - d) / 0.15;             /* a soft edge */
         }
         uint32_t px = channel(a * 255) << 24;
+        if (!px) { l->at[i] = 0; continue; }
         for (int s = 16; s >= 0; s -= 8) {
             double c = rgb >> s & 255;
             px |= channel(c + (255 - c) * white) << s;
@@ -80,7 +82,7 @@ static void draw_row(uint32_t *row, int x0, int x1, float along, float off, cons
 
 /* One straight piece. before, after: how far it is drawn past its ends, where another piece leaves a gap. */
 static void piece(const wg_canvas *c, wg_box within, const wg_bead *a, const wg_bead *b, double before, double after, const light *l) {
-    const double length = hypot(b->x - a->x, b->y - a->y), wide = fmax(a->r, b->r) * WG_GLOW;
+    const double length = hypot(b->x - a->x, b->y - a->y), wide = fmax(a->r, b->r) * SEEN;
     const double ux = length > 1e-6 ? (b->x - a->x) / length : 1, uy = length > 1e-6 ? (b->y - a->y) / length : 0;
     const double reach_x = wide * fabs(uy) + fmax(before, after) * fabs(ux) + 1, reach_y = wide * fabs(ux) + fmax(before, after) * fabs(uy) + 1;
     const double left = fmax(fmin(a->x, b->x) - reach_x, within.x0), right = fmin(fmax(a->x, b->x) + reach_x, within.x1 - 1);
@@ -101,7 +103,7 @@ static void piece(const wg_canvas *c, wg_box within, const wg_bead *a, const wg_
 
 /* how far two pieces that meet in b have to go on for the glow outside the bend */
 static double bend(const wg_bead *a, const wg_bead *b, const wg_bead *c) {
-    const double wide = b->r * WG_GLOW, x0 = b->x - a->x, y0 = b->y - a->y, x1 = c->x - b->x, y1 = c->y - b->y;
+    const double wide = b->r * SEEN, x0 = b->x - a->x, y0 = b->y - a->y, x1 = c->x - b->x, y1 = c->y - b->y;
     const double turn = fabs(atan2(x0 * y1 - y0 * x1, x0 * x1 + y0 * y1));
     return turn < M_PI / 2 ? wide * tan(turn / 2) + 1 : wide;
 }
@@ -120,17 +122,27 @@ void wg_neon_tube(const wg_canvas *c, wg_box within, const wg_bead *bead, int n,
     const light *l = light_of(rgb);
     for (int i = 0; i + !closed < n; i++) {
         const wg_bead *a = bead + i, *b = bead + (i + 1) % n;
-        double before = i || closed ? bend(bead + (i + n - 1) % n, a, b) : a->r * WG_GLOW;
-        double after = i + 2 < n || closed ? bend(a, b, bead + (i + 2) % n) : b->r * WG_GLOW;
+        double before = i || closed ? bend(bead + (i + n - 1) % n, a, b) : a->r * SEEN;
+        double after = i + 2 < n || closed ? bend(a, b, bead + (i + 2) % n) : b->r * SEEN;
         piece(c, within, a, b, before, after, l);
     }
 }
 
+int wg_tiles_run(const uint8_t *a, const uint8_t *b, int w, int h, int *i, wg_box *out) {
+    const int wide = WG_TILES(w), n = wide * WG_TILES(h);
+    int k = *i;
+    while (k < n && !(a[k] | b[k])) k++;
+    if (k == n) return 0;
+    const int first = k, row = k / wide, end = (row + 1) * wide;
+    while (k < end && a[k] | b[k]) k++;
+    *i = k;
+    *out = (wg_box){ (first - row * wide) * WG_TILE, row * WG_TILE, (int)fmin((k - row * wide) * WG_TILE, w), (int)fmin((row + 1) * WG_TILE, h) };
+    return 1;
+}
+
 void wg_canvas_wipe(const wg_canvas *c) {
-    for (int i = 0; i < WG_TILES(c->w) * WG_TILES(c->h); i++) {
-        if (!c->tiles[i]) continue;
-        const wg_box t = wg_tile(c->w, c->h, i);
-        for (int y = t.y0; y < t.y1; y++) memset(c->px + (size_t)y * (size_t)c->w + t.x0, 0, (size_t)(t.x1 - t.x0) * sizeof *c->px);
-        c->tiles[i] = 0;
-    }
+    wg_box r;
+    for (int i = 0; wg_tiles_run(c->tiles, c->tiles, c->w, c->h, &i, &r);)
+        for (int y = r.y0; y < r.y1; y++) memset(c->px + (size_t)y * (size_t)c->w + r.x0, 0, (size_t)(r.x1 - r.x0) * sizeof *c->px);
+    memset(c->tiles, 0, (size_t)WG_TILES(c->w) * (size_t)WG_TILES(c->h));
 }

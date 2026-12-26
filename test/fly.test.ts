@@ -119,6 +119,9 @@ test("it says in the log how long everything takes", async () => {
   p.g.stop();
   assert.equal(await p.g.ended(), 0);
   assert.match(p.log(), / with a gate: [\d.]+ pictures\/s of [\d.]+ ms, [\d.]+ of work, (?:[\d.]+ waiting for a core, )?\d+ longer than 17 ms/);
+  const work = Object.fromEntries([.../with a gate, ms of work: (.*?);/.exec(p.log())![1].matchAll(/([a-z ]+) ([\d.]+)/g)].map((m) => [m[1].trim(), Number(m[2])]));
+  for (const part of ["copy in", "read", "hold", "wipe", "tubes", "copy out", "push"]) assert.ok(part === "wipe" ? work[part] >= 0 : work[part] > 0, `${part}: ${JSON.stringify(work)}`);
+  assert.match(p.log(), /real-time threads, ms\/s: .*; may use \d+ of \d+ cores/);
   assert.match(p.log(), /pictures\/s.*AprilTags read (?!0 of)\d+ of \d+.*look [\d.]+.*track [\d.]+.*draw [\d.]+.*show [\d.]+.*search [\d.]+ ms, [\d.]+\/s, each done after [\d.]+ ms, copied in [\d.]+ ms, tags in [1-9]\d* of \d+; rows of two pictures in 0, tags in 0; cores idle 30 %/);
 });
 
@@ -129,7 +132,7 @@ test("unless the setting Debug log is on, the log has no line of its own for the
     p.g.stop();
     assert.equal(await p.g.ended(), 0);
     assert.match(p.log(), /pictures\/s, 1 gates/);
-    assert.doesNotMatch(p.log(), /with a gate/);
+    assert.doesNotMatch(p.log(), /with a gate|real-time threads/);
   }
 });
 
@@ -184,6 +187,13 @@ test("it rests after every picture, so that it never keeps a core to itself", as
   assert.equal(await p.g.ended(), 0);
   const rests = readFileSync(slept, "utf8").split("\n").filter((ms) => ms === "1").length;
   assert.ok(rests >= pushes(), `${rests} rests, ${pushes()} pictures`);
+});
+
+test("the whole picture is searched at half its size, and every third time at its full one, from the first on", async () => {
+  const searched = join(TMP, "searched"), p = fly({ env: { SEARCHED: searched } }), widths = () => existsSync(searched) ? readFileSync(searched, "utf8").trimEnd().split("\n").map(Number) : [];
+  await until("seven searches", () => widths().length >= 7);
+  assert.deepEqual(widths().slice(0, 7), [1440, 720, 720, 1440, 720, 720, 1440]);
+  await until("the gate", () => green(p.pane));
 });
 
 test("it does not wait for a search that is busy with its answer", async () => {

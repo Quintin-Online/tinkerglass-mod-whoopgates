@@ -82,6 +82,9 @@ int __wrap_napa_set_threads(napa_detector *d, int threads) { return getenv("FAUL
 int __real_napa_detect_options(napa_detector *d, const uint8_t *px, int w, int h, int stride, const napa_params *how, napa_detection *out, int max, int shadows, int smallest_shadow, unsigned options);
 int __wrap_napa_detect_options(napa_detector *d, const uint8_t *px, int w, int h, int stride, const napa_params *how, napa_detection *out, int max, int shadows, int smallest_shadow, unsigned options);
 int __wrap_napa_detect_options(napa_detector *d, const uint8_t *px, int w, int h, int stride, const napa_params *how, napa_detection *out, int max, int shadows, int smallest_shadow, unsigned options) {
+    const char *widths = getenv("SEARCHED");       /* a file for how wide the pictures are that a thread beside the first looks at */
+    FILE *f = widths && gettid() != getpid() ? fopen(widths, "a") : NULL;
+    if (f) { fprintf(f, "%d\n", w); fclose(f); }
     return getenv("FAULT_FIND") ? -2 : __real_napa_detect_options(d, px, w, h, stride, how, out, max, shadows, smallest_shadow, options);
 }
 

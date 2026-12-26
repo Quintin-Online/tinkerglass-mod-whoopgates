@@ -63,7 +63,7 @@ test("the log says how many searches found a tag, and how many had rows of two p
 
 test("the log says of pictures with a gate how many there were, how long they took, and how much of it was waiting for a core", () => {
   const gate = (...pictures: number[]) => {
-    const lines = told("with_gate", pictures).filter((l) => l.includes("with a gate"));
+    const lines = told("with_gate", pictures).filter((l) => l.includes("with a gate:"));
     assert.ok(lines.length < 2, "counted anew after a line");
     return lines[0]?.replace(/.* with a gate/, "with a gate");
   };
@@ -75,7 +75,7 @@ test("the log says of pictures with a gate how many there were, how long they to
 });
 
 /** A picture that takes so long, asleep: as the driver's round has it. */
-const round = (gates: number, ms: number, env: Record<string, string>) => f.ask(env, ["round", [gates, ms]])[0].split(" ").map(Number);
+const round = (gates: number, ms: number, env: Record<string, string>, debug = 1) => f.ask(env, ["round", [gates, ms, debug]])[0].split(" ").map(Number);
 
 test("a picture's time is counted in all, and with a gate for itself too", () => {
   const [none, whole, work] = round(0, 30, { TG_ROOT: goggles() });
@@ -83,6 +83,7 @@ test("a picture's time is counted in all, and with a gate for itself too", () =>
   const [one, all, busy, ms, of, known] = round(1, 30, { TG_ROOT: goggles() });
   assert.deepEqual([one, ms, of, known], [1, all, busy, 0], "what it waited is not known");
   assert.deepEqual(round(1, 1, { TG_ROOT: goggles(12e6) }).slice(-2), [1, 0], "only what it waited meanwhile");
+  assert.deepEqual(round(1, 1, { TG_ROOT: goggles(12e6) }, 0).slice(-2), [0, 0], "not asked for without the setting Debug log: it takes time");
 });
 
 test("a picture's time holds all that is counted as work or waiting", () => {
@@ -98,6 +99,15 @@ test("the log says how long the thread waited for a core in all, also between pi
   assert.deepEqual(each(-1, goggles(600e6)), [undefined, 0], "not known before");
 });
 
+test("with the setting Debug log it says what the work on a picture with a gate went into", () => {
+  const parts = (debug: number, gates: number) => told("parts", [debug, gates, 20]).filter((l) => l.includes("ms of work")).map((l) => l.replace(/.* with a gate, /, ""));
+  const [line, ...more] = parts(1, 1), ms = [...(line ?? "").matchAll(/([a-z ]+) (\d+\.\d\d)[,;]/g)].map((m) => [m[1].replace(/^ms of work: /, "").trim(), Number(m[2])] as const);
+  assert.deepEqual([more, ms.map(([name]) => name)], [[], ["copy in", "read", "hold", "wipe", "tubes", "copy out", "push"]], line);
+  for (const [name, took] of ms) assert.ok(name === "tubes" ? took >= 19 && took < 25 : took < 1, `${name} ${took}`);       // the driver works 20 ms on the tubes of each of two pictures
+  assert.match(line, /; memory fetched \d{1,3} times, 0 of them from storage$/, "since the last line, not since the program began");
+  assert.deepEqual([parts(1, 0), parts(0, 1)], [[], []]);
+});
+
 test("the log begins to count at the start, then has a line a minute, or every ten seconds with the setting Debug log", () => {
   const due = (since: number, now: number, debug: number) => f.ask(["due", [since, now, debug]])[0];
   assert.deepEqual([due(0, 70000, 0), due(0, 70000, 1)], ["1", "1"]);
@@ -109,6 +119,6 @@ test("no line of the log is so long that it is cut", () => {
   const root = goggles(9e12);
   writeFileSync(join(root, "proc/stat"), "cpu 1 0 0 9 0 0 0\n");
   const lines = told("most", [], root);
-  assert.equal(lines.length, 2);
-  for (const l of lines) assert.ok(l.length < device.limits.log_line - 1 && /cores idle 100 %; waited for a core [\d.]+ ms\/s$|longer than 17 ms$/.test(l), `${l.length}: ${l}`);
+  assert.equal(lines.length, 3);
+  for (const l of lines) assert.ok(l.length < device.limits.log_line - 1 && /cores idle 100 %; waited for a core [\d.]+ ms\/s$|longer than 17 ms$|from storage$/.test(l), `${l.length}: ${l}`);
 });

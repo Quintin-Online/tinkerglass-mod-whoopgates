@@ -44,12 +44,20 @@ static int misled(const wg_flight *f, const wg_mark *m) {
     return gate >= 0 && gate < TG_GATE_MAX && f->track[gate].ms > f->read_ms[gate] && f->held[gate].known && wg_hold_off(&f->held[gate], m->corner) > ELSEWHERE;
 }
 
+/* The gate's place is in use from now on. */
+static void meet(wg_flight *f, int gate) {
+    for (int i = 0; i < f->n; i++) if (f->met[i] == gate) return;
+    f->met[f->n++] = gate;
+}
+
 /* A gate's marker is there. Its place, or -1. */
 static int there(wg_flight *f, const wg_mark *m, int64_t ms) {
     wg_pose found[2];
     double error[2];
     const int gate = place(f, m, found, error);
-    if (gate >= 0) wg_track_see(&f->track[gate], found, error, ms);
+    if (gate < 0) return -1;
+    meet(f, gate);
+    wg_track_see(&f->track[gate], found, error, ms);
     return gate;
 }
 
@@ -85,7 +93,9 @@ void wg_flight_hint(wg_flight *f, const wg_mark *marks, int n, int64_t now) {
         wg_pose found[2];
         double error[2];
         int gate = place(f, &marks[i], found, error);
-        if (gate >= 0 && (!f->track[gate].known || now - f->read_ms[gate] > LATE_MS)) f->hint[gate] = (wg_track){ .known = 1, .ms = now, .pose = found[0] };
+        if (gate < 0 || (f->track[gate].known && now - f->read_ms[gate] <= LATE_MS)) continue;
+        meet(f, gate);
+        f->hint[gate] = (wg_track){ .known = 1, .ms = now, .pose = found[0] };
     }
 }
 
@@ -109,7 +119,8 @@ static int window(const wg_flight *f, int number, const wg_pose *p, double spare
 
 int wg_flight_windows(const wg_flight *f, int64_t ms, wg_window *out, int max) {
     int n = 0;
-    for (int i = 0; i < TG_GATE_MAX && n < max; i++) {
+    for (int k = 0; k < f->n && n < max; k++) {
+        const int i = f->met[k];
         const wg_track *t = &f->track[i], *hint = &f->hint[i];
         wg_pose p;
         /* first where the search read it: what is read there counts, not what only looks like it */

@@ -11,6 +11,8 @@
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
+#define WHOLE_EVERY 3           /* so many searches, one at full size: the others, at half of it, do not find a marker far away. */
+
 struct wg_search {
     pthread_t thread;
     pthread_mutex_t lock;
@@ -18,13 +20,21 @@ struct wg_search {
     wg_sighting last;           /* under lock */
     wg_panel *panel;
     wg_finder *finder;
+    int turn;                   /* searches so far, up to WHOLE_EVERY */
 };
 
-/* 0, or -1 when there is no picture; room grows with the picture: the copy, and twice the rows that tell whether it is torn */
+/* The markers in the picture; half: room for a quarter of it. */
+static int find(wg_search *s, const uint8_t *px, int w, int h, uint8_t *half, wg_mark out[WG_MARKS]) {
+    const int whole = !s->turn;
+    s->turn = (s->turn + 1) % WHOLE_EVERY;
+    return whole ? wg_find(s->finder, px, w, h, w, out, WG_MARKS) : wg_find_half(s->finder, px, w, h, half, out, WG_MARKS);
+}
+
+/* 0, or -1 when there is no picture; room grows with the picture: the copy, twice the rows that tell whether it is torn, and the copy at half its size */
 static int look(wg_search *s, uint8_t **room, size_t *size, wg_sighting *out) {
     wg_video v;
     if (wg_panel_look(s->panel, &v) < 0) return -1;
-    const size_t whole = (size_t)v.w * (size_t)v.h, some = (size_t)v.w * WG_TORN_ROWS(v.h), need = whole + 2 * some;
+    const size_t whole = (size_t)v.w * (size_t)v.h, some = (size_t)v.w * WG_TORN_ROWS(v.h), need = whole + 2 * some + whole / 4;
     if (need > *size) {
         free(*room);
         *room = malloc(need);
@@ -33,14 +43,14 @@ static int look(wg_search *s, uint8_t **room, size_t *size, wg_sighting *out) {
     }
     *out = (wg_sighting){ .w = v.w, .h = v.h };
     const double from = wg_clock_busy(), began = wg_clock_now();
-    uint8_t *before = *room + whole, *after = before + some;
+    uint8_t *before = *room + whole, *after = before + some, *half = after + some;
     if (wg_torn_rows(s->panel, &v, before) < 0) return -1;
     const double copying = wg_clock_now();
     if (wg_panel_copy(s->panel, &v, 0, 0, v.w, v.h, *room, v.w) < 0) return -1;
     out->copy_ms = wg_clock_now() - copying;
     if (wg_torn_rows(s->panel, &v, after) < 0) return -1;
     out->torn = wg_torn(before, *room, after, v.w, v.h);
-    out->n = wg_find(s->finder, *room, v.w, v.h, v.w, out->mark, WG_MARKS);
+    out->n = find(s, *room, v.w, v.h, half, out->mark);
     out->took_ms = wg_clock_busy() - from;
     out->all_ms = wg_clock_now() - began;
     return 0;

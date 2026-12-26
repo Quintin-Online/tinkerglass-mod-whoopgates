@@ -22,6 +22,7 @@ typedef struct {
     wg_track hint[TG_GATE_MAX];         /* the same, from a picture some time ago: only where to look */
     wg_held held[TG_GATE_MAX];          /* what it looked like */
     int64_t read_ms[TG_GATE_MAX];       /* when its number was read last */
+    int n, met[TG_GATE_MAX];            /* the places above that are in use: of the markers seen so far */
 } wg_flight;
 
 /* lens: for a picture of w x h */

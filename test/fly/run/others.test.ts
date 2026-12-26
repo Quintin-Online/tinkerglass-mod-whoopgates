@@ -1,0 +1,48 @@
+// others.c: what the goggles' real-time threads do meanwhile.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import device from "../../../../../contract/device.json" with { type: "json" };
+import { hostC } from "../../../../../host/testing.ts";
+import { tmpDir } from "../../../../../host/leftovers.ts";
+import { Flight } from "../../support/flight.ts";
+
+const { after, before, test } = hostC;
+const TMP = tmpDir("whoopgates-others-");
+let f: Flight;
+before(() => { f = new Flight(); });
+after(() => rmSync(TMP, { recursive: true, force: true }));
+
+/** proc(5), /proc/pid/task/tid/stat: 14 and 15 are its time, in hundredths of a second, 40 its real-time priority, 41 its policy. */
+const stat = (tid: number, name: string, ticks: number, priority: number, policy: number) =>
+  name.endsWith("\n") ? `${tid} (${name}` : `${tid} (${name}) S ${Array(10).fill(0).join(" ")} ${ticks - Math.floor(ticks / 3)} ${Math.floor(ticks / 3)} ${Array(24).fill(0).join(" ")} ${priority} ${policy} 0\n`;
+type Thread = [pid: number, tid: number, name: string, before: number, after: number, priority: number, policy: number];
+function told(...threads: Thread[]): string {
+  const root = mkdtempSync(join(TMP, "goggles-")), log = join(root, device.paths.log), then = join(root, "then");
+  mkdirSync(log, { recursive: true });
+  for (const [pid, tid, name, was, is, priority, policy] of threads) for (const [at, ticks] of [[join(root, "proc"), was], [then, is]] as const) {
+    if (ticks < 0) continue;
+    mkdirSync(join(at, String(pid), "task", String(tid)), { recursive: true });
+    writeFileSync(join(at, String(pid), "task", String(tid), "stat"), stat(tid, name, ticks, priority, policy));
+  }
+  f.ask({ TG_ROOT: root }, ["others", [200], join(root, "proc"), then]);         // a fifth of a second goes by, and proc says what then holds
+  return readFileSync(join(log, device.files.log), "utf8").trimEnd().replace(/^.*?\] /, "");
+}
+
+test("the log says which real-time threads worked most meanwhile, with their priority, the first two scheduling policies of that kind alone", () => {
+  assert.match(told([10, 10, "radio", 100, 130, 40, 1], [10, 11, "work (2)", 5, 15, 36, 2], [20, 20, "ordinary", 0, 90, 0, 0], [30, 30, "idle", 7, 7, 50, 1]),
+    /^real-time threads, ms\/s: radio 40 1[45]\d\d, work \(2\) 36 (4[6-9]\d|500); may use \d+ of \d+ cores$/);
+});
+
+test("of a thousand real-time threads the busiest are told of, wherever proc has them", () => {
+  const line = told(...Array.from({ length: 1000 }, (_, i): Thread => [1, i + 1, `t${i}`, 5, 5 + i, 50, 1]));
+  assert.deepEqual([...line.matchAll(/t(\d+) 50/g)].map((m) => Number(m[1])), [999, 998, 997, 996, 995, 994, 993, 992]);
+});
+
+test("a thread whose line is cut short is left out", () => {
+  assert.match(told([10, 10, "cut) S 0\n", 0, 90, 40, 1]), /^real-time threads, ms\/s: none; may use/);
+});
+
+test("threads that came or went are left out", () => {
+  assert.match(told([10, 10, "went", 100, -1, 40, 1], [10, 12, "came", -1, 50, 40, 1]), /^real-time threads, ms\/s: none; may use/);
+});

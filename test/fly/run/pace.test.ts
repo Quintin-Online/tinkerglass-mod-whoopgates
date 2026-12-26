@@ -21,8 +21,8 @@ test("after a gap of 50 ms and more it is not known when the next picture is due
   assert.deepEqual(waits([1, 1000], [2, 1050], [2, 1051]), [0, 0, 3]);
 });
 
-test("a buffer that stays for 100 ms is taken every 17 ms, until another comes", () => {
-  assert.deepEqual(waits([1, 1000], [1, 1099], [1, 1100], [1, 1101], [1, 1116], [1, 1117], [2, 1118]), [0, 3, 0, 16, 1, 0, 0]);
+test("a buffer that stays for 100 ms is taken every 16 ms, until another comes", () => {
+  assert.deepEqual(waits([1, 1000], [1, 1099], [1, 1100], [1, 1101], [1, 1115], [1, 1116], [2, 1117]), [0, 3, 0, 15, 1, 0, 0]);
 });
 
 test("a buffer that stays is looked at every 100 ms", () => {
@@ -39,7 +39,7 @@ test("pictures in turning buffers are taken once each, with few looks", () => {
 
 test("pictures that all come in the buffer on the panel are taken as fast as fields come, and it is not looked at in between", () => {
   const [taken, looks] = f.numbers("pace", [16, STAYS, 2000]);
-  assert.ok(taken >= 100 && taken <= 125, `${taken} in 2 s`);
+  assert.ok(taken >= 118 && taken <= 125, `${taken} in 2 s`);
   assert.ok(looks <= 70, `${looks} looks`);
 });
 

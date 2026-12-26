@@ -21,6 +21,7 @@
 #include "fly/run/clock.h"
 #include "fly/run/cost.h"
 #include "fly/run/first.h"
+#include "fly/run/others.h"
 #include "fly/run/pace.h"
 #include "fly/run/switch.h"
 #include "lens/keep.h"
@@ -88,7 +89,6 @@ typedef struct {
     wg_overlay overlay;
     uint8_t *room;              /* for a whole picture */
     wg_cost cost;
-    int debug;                  /* the setting Debug log */
 } work;
 
 /* What the goggles need back; the rest goes with the process. */
@@ -126,7 +126,7 @@ static int debug_log(void) {
 /* What drawing the gates needs. 0, or what main returns; ar_ours: ar.h */
 static int get_ready(const folders *f, work *w, int ar_ours) {
     if (wg_ar_stop(AR_WAIT_MS, ar_ours, &stop) < 0 && !stop) return fails(f, "The overlay cannot be shown", "DJI's AR service does not stop. See the log");
-    w->debug = debug_log();
+    w->cost.debug = debug_log();
     const int found = wg_lens_load(f->data, w->lens_size, &w->lens);
     w->no_lens = found <= 0;
     if (w->no_lens) return fails(f, lens_first(found), "Open Calibrate lens");
@@ -166,7 +166,7 @@ static void take_search(work *w, const wg_video *v, int64_t now) {
 }
 
 static void draw_over(const folders *f, work *w, const wg_video *v, int64_t now) {
-    const wg_round began = wg_cost_begin();
+    const wg_round began = wg_cost_begin(&w->cost);
     w->cost.pictures++;
     say(f, "green", "On", "Looking for the gates' AprilTags", 0);
     take_search(w, v, now);
@@ -185,7 +185,7 @@ static int resized(const folders *f, work *w, view *p) {
 /* The next picture, or a wait for it. 0, or what main returns */
 static int next(const folders *f, work *w, view *p) {
     const int64_t now = tgc_mono_ms();
-    if (wg_cost_due(&w->cost, now, w->debug)) wg_cost_tell(&w->cost, w->overlay.shown, w->debug);
+    if (wg_cost_due(&w->cost, now)) wg_cost_tell(&w->cost, w->overlay.shown);
     look(w, p, now);
     if (!p->seen) { wait_without(f, w, "No picture", "Waiting for the drone"); return 0; }
     const int wait = wg_pace_wait(&p->pace, p->v.address, now);
@@ -204,10 +204,12 @@ static int next(const folders *f, work *w, view *p) {
 static int show_gates(const folders *f, work *w, int ar_ours) {
     view p = { 0 };
     int result = get_ready(f, w, ar_ours);
+    wg_others *others = w->cost.debug && !result ? wg_others_begin() : NULL;
     if (!result) wg_come_first();
     while (!result && !stop) result = next(f, w, &p);
+    wg_others_tell(others);
     if (result) return result;
-    wg_cost_tell(&w->cost, w->overlay.shown, w->debug);
+    wg_cost_tell(&w->cost, w->overlay.shown);
     unlink(f->status);
     return 0;
 }

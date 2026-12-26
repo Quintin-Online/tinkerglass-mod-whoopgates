@@ -123,22 +123,24 @@ static int take(wg_pane *p) {
     return i;
 }
 
-int wg_pane_show(wg_pane *p, const wg_canvas *c) {
+int wg_pane_show(wg_pane *p, const wg_canvas *c, wg_cost *cost) {
+    double at = wg_cost_mark(cost);
     const int i = take(p);
     uint8_t *tiles = p->buffer[i].tiles;
-    for (int k = 0; k < WG_TILES(p->w) * WG_TILES(p->h); k++) {         /* what this buffer still shows, and what is new */
-        if (!tiles[k] && !c->tiles[k]) continue;
-        const wg_box t = wg_tile(p->w, p->h, k);
-        for (int y = t.y0; y < t.y1; y++) {
-            uint8_t *to = p->buffer[i].at + (size_t)y * (size_t)p->stride + (size_t)t.x0 * 4;
-            memcpy(to, c->px + (size_t)y * (size_t)c->w + t.x0, (size_t)(t.x1 - t.x0) * 4);
-            wg_lines_out(to, (size_t)(t.x1 - t.x0) * 4);
+    wg_box b;
+    for (int k = 0; wg_tiles_run(tiles, c->tiles, p->w, p->h, &k, &b);) {               /* what this buffer still shows, and what is new */
+        for (int y = b.y0; y < b.y1; y++) {
+            uint8_t *to = p->buffer[i].at + (size_t)y * (size_t)p->stride + (size_t)b.x0 * 4;
+            memcpy(to, c->px + (size_t)y * (size_t)c->w + b.x0, (size_t)(b.x1 - b.x0) * 4);
+            wg_lines_out(to, (size_t)(b.x1 - b.x0) * 4);
         }
-        tiles[k] = c->tiles[k];
     }
+    memcpy(tiles, c->tiles, (size_t)WG_TILES(p->w) * (size_t)WG_TILES(p->h));
     wg_lines_done();
+    at = wg_cost_part(cost, WG_COPY_OUT, at);
     void *d = p->buffer[i].desc;
     int r = p->hal->display_push_frame(p->display, p->plane, d);
+    wg_cost_part(cost, WG_PUSH, at);
     if (!r) {
         p->in_a_row = 0;
         if (!p->pushed++) LOG('I', "the overlay shows: %d x %d", p->w, p->h);

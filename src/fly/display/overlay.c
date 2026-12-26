@@ -32,12 +32,15 @@ int wg_overlay_fit(wg_overlay *o, int w, int h) {
 void wg_overlay_draw(wg_overlay *o, const wg_flight *f, const wg_video *v, wg_cost *cost) {
     if (!v && !o->shown) return;
     const double from = wg_clock_now();
+    double at = wg_cost_mark(cost);
     wg_canvas_wipe(&o->canvas);
+    at = wg_cost_part(cost, WG_WIPE, at);
     const int64_t seen = tgc_mono_ms() + TG_FLY_AHEAD_MS + (int64_t)(cost->usual[WG_DRAW] + cost->usual[WG_SHOW]);
     const int gates = v ? wg_tubes_draw(f, seen, &o->canvas, v->dx, v->dy) : 0;
+    wg_cost_part(cost, WG_TUBES, at);
     const double drawn = wg_clock_now();
     wg_cost_add(cost, WG_DRAW, drawn - from);
     if (!gates && !o->shown) return;            /* nothing there and nothing to take away */
-    if (wg_pane_show(o->pane, &o->canvas) == 0) o->shown = gates;
+    if (wg_pane_show(o->pane, &o->canvas, cost) == 0) o->shown = gates;
     wg_cost_add(cost, WG_SHOW, wg_clock_now() - drawn);
 }

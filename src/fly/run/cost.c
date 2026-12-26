@@ -3,13 +3,14 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <sys/resource.h>
 
 #include "app.h"
 #include "fly/run/clock.h"
-#include "see/picture/panel.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
+#define LONG_MS 17              /* a picture that takes longer is not done when the next one comes: NTSC's are 16.7 ms apart */
 #define FOLLOWS 0.1             /* how much of a new time goes into the usual one */
 
 void wg_cost_add(wg_cost *c, int step, double ms) {
@@ -27,28 +28,41 @@ void wg_cost_follow(wg_cost *c, double ms, double busy_ms, int places, int pixel
     c->longest.pixels = pixels;
 }
 
+/* Asked for each picture only with the setting Debug log: it is a file to read. */
+static double waited_so_far(const wg_cost *c) { return c->debug ? wg_clock_waited() : -1; }
+
 /* The time first, and last in wg_cost_end: it holds all that is counted as work or waiting. */
-wg_round wg_cost_begin(void) {
-    const double ms = wg_clock_now(), busy = wg_clock_busy(), waited = wg_clock_waited();
+wg_round wg_cost_begin(const wg_cost *c) {
+    const double ms = wg_clock_now(), busy = wg_clock_busy(), waited = waited_so_far(c);
     return (wg_round){ ms, busy, waited };
+}
+
+double wg_cost_mark(const wg_cost *c) { return c->debug ? wg_clock_busy() : 0; }
+
+double wg_cost_part(wg_cost *c, int part, double from) {
+    const double now = wg_cost_mark(c);
+    c->part[part] += now - from;
+    return now;
 }
 
 void wg_cost_with_gate(wg_cost *c, const wg_round *took) {
     c->gate.pictures++;
-    c->gate.late += took->ms > WG_FIELD_MS;
+    c->gate.late += took->ms > LONG_MS;
     c->gate.ms += took->ms;
     c->gate.busy += took->busy;
+    for (int i = 0; i < WG_PARTS; i++) c->gate.part[i] += c->part[i];
     if (took->waited < 0) return;
     c->gate.known++;
     c->gate.waited += took->waited;
 }
 
 void wg_cost_end(wg_cost *c, const wg_round *began, int gates) {
-    const double waited = wg_clock_waited(), busy = wg_clock_busy(), ms = wg_clock_now();
+    const double waited = waited_so_far(c), busy = wg_clock_busy(), ms = wg_clock_now();
     const wg_round took = { ms - began->ms, busy - began->busy, began->waited < 0 ? -1 : waited - began->waited };
     wg_cost_add(c, WG_WHOLE, took.ms);
     wg_cost_add(c, WG_WORK, took.busy);
     if (gates) wg_cost_with_gate(c, &took);
+    memset(c->part, 0, sizeof c->part);
 }
 
 void wg_cost_search(wg_cost *c, double took_ms, double all_ms, double copy_ms, int markers, int torn) {
@@ -106,23 +120,44 @@ static void tell_gate(const wg_cost *c, double seconds) {
     const int k = c->gate.pictures;
     if (!k) return;
     if (c->gate.known) snprintf(waited, sizeof waited, " %.2f waiting for a core,", c->gate.waited / c->gate.known);
-    tgc_log('I', WG_APP, "with a gate: %.1f pictures/s of %.2f ms, %.2f of work,%s %d longer than %d ms", k / seconds, c->gate.ms / k, c->gate.busy / k, waited, c->gate.late, WG_FIELD_MS);
+    tgc_log('I', WG_APP, "with a gate: %.1f pictures/s of %.2f ms, %.2f of work,%s %d longer than %d ms", k / seconds, c->gate.ms / k, c->gate.busy / k, waited, c->gate.late, LONG_MS);
 }
 
-int wg_cost_due(const wg_cost *c, int64_t now, int debug) { return now - c->since >= (debug ? TG_FLY_DEBUG_LOG_MS : TG_FLY_LOG_MS); }
+int wg_cost_due(const wg_cost *c, int64_t now) { return now - c->since >= (c->debug ? TG_FLY_DEBUG_LOG_MS : TG_FLY_LOG_MS); }
 
-void wg_cost_tell(wg_cost *c, int gates, int debug) {
+/* How often this program's memory had to be fetched so far (getrusage(2)): minor and major faults. */
+static void fetches(wg_cost *c) {
+    struct rusage used = { 0 };
+    getrusage(RUSAGE_SELF, &used);
+    c->stored = used.ru_majflt;
+    c->fetched = used.ru_minflt + used.ru_majflt;
+}
+
+/* What the work on them went into, and how often memory had to be fetched since the last line; now: the counts of now. */
+static void tell_parts(const wg_cost *c, const wg_cost *now) {
+    static const char *const NAMES[WG_PARTS] = { [WG_COPY_IN] = "copy in", [WG_READ] = "read", [WG_HOLD] = "hold", [WG_WIPE] = "wipe", [WG_TUBES] = "tubes", [WG_COPY_OUT] = "copy out", [WG_PUSH] = "push" };
+    char parts[160] = "";
+    if (!c->gate.pictures) return;
+    for (int i = 0, n = 0; i < WG_PARTS; i++) n += snprintf(parts + n, sizeof parts - (size_t)n, "%s%s %.2f", i ? ", " : "", NAMES[i], c->gate.part[i] / c->gate.pictures);
+    tgc_log('I', WG_APP, "with a gate, ms of work: %s; memory fetched %ld times, %ld of them from storage", parts, now->fetched - c->fetched, now->stored - c->stored);
+}
+
+void wg_cost_tell(wg_cost *c, int gates) {
     const int64_t now = tgc_mono_ms();
     const double seconds = now > c->since ? (double)(now - c->since) / 1e3 : 1;
-    wg_cost next = { .since = now, .waited = wg_clock_waited() };
+    wg_cost next = { .debug = c->debug, .since = now, .waited = wg_clock_waited() };
     cores(&next.idle, &next.all);
+    fetches(&next);
     if (c->since) {
         char search[200], idle[32], waited[48];
         tell_search(c, seconds, search, sizeof search);
         tell_idle(c, next.idle, next.all, idle, sizeof idle);
         tell_waited(c, next.waited, seconds, waited, sizeof waited);
         tell_steps(c, gates, seconds, search, idle, waited);
-        if (debug) tell_gate(c, seconds);
+        if (c->debug) {
+            tell_gate(c, seconds);
+            tell_parts(c, &next);
+        }
     }
     memcpy(next.usual, c->usual, sizeof next.usual);
     *c = next;

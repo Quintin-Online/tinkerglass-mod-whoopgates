@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 
 #include "../camera/noise.h"
 #include "../camera/view.h"
@@ -14,6 +15,7 @@
 #include "fly/display/tubes.h"
 #include "fly/run/clock.h"
 #include "fly/run/cost.h"
+#include "fly/run/others.h"
 #include "fly/run/pace.h"
 #include "fly/display/pane.h"
 #include "fly/follow/search.h"
@@ -30,6 +32,7 @@
 #include "see/markers/find.h"
 #include "see/picture/panel.h"
 #include "see/markers/pose.h"
+#include "see/picture/half.h"
 #include "see/picture/torn.h"
 #include "tgc.h"
 
@@ -140,7 +143,7 @@ static int find_in(int w, int h, wg_box b, const char *file, wg_mark *out, int m
 /* what the commands work on, from one to the next */
 static wg_flight flight;
 static wg_canvas canvas;
-static wg_cost cost;
+static wg_cost cost = { .debug = 1 };
 static wg_pane *pane;
 static wg_calibration cal;
 static wg_track track;
@@ -233,7 +236,7 @@ static void on_at(void) {
     else say(p.turn, 6);
 }
 
-/* w, h, closed, rgb; beads; pixels to tell. Lit pixels: all, those without a tile,
+/* w, h, closed, rgb; beads; pixels to tell. Lit pixels: all, those without a tile or that cannot be seen,
  * those left after a wipe; then the pixels */
 static void on_neon(void) {
     int w = (int)num[0], h = (int)num[1], closed = (int)num[2], n = 0, lit = 0, untold = 0, left = 0;
@@ -243,7 +246,7 @@ static void on_neon(void) {
     wg_bead bead[20];
     for (int all = numbers(words[1]); 3 * n + 2 < all; n++) bead[n] = (wg_bead){ num[3 * n], num[3 * n + 1], num[3 * n + 2] };
     wg_neon_tube(&c, (wg_box){ 0, 0, w, h }, bead, n, closed, rgb);
-    for (int i = 0; i < w * h; i++) if (px[i]) { lit++; untold += !tiles[i / w / WG_TILE * WG_TILES(w) + i % w / WG_TILE]; }
+    for (int i = 0; i < w * h; i++) if (px[i]) { lit++; untold += !tiles[i / w / WG_TILE * WG_TILES(w) + i % w / WG_TILE] || !(px[i] >> 24); }
     uint32_t told[20];
     int tell = numbers(words[2]) / 2;
     for (int i = 0; i < tell; i++) told[i] = px[(int)num[2 * i + 1] * w + (int)num[2 * i]];
@@ -258,7 +261,7 @@ static void on_neon(void) {
 
 /* a step's times, ms: what it usually takes after them */
 static void on_usual(void) {
-    cost = (wg_cost){ 0 };
+    cost = (wg_cost){ .debug = 1 };
     for (int i = 0; num[i] > 0; i++) wg_cost_add(&cost, WG_DRAW, num[i]);
     printf("%.3f", cost.usual[WG_DRAW]);
 }
@@ -273,7 +276,7 @@ static void on_busy(void) {
 }
 
 static void on_usual_told(void) {
-    wg_cost_tell(&cost, 0, 1);
+    wg_cost_tell(&cost, 0);
     printf("%.3f", cost.usual[WG_DRAW]);
 }
 
@@ -296,19 +299,19 @@ static void on_markers(void) {
 
 /* of each time following: ms, of those work, places, pixels: told in the log, then told again after one of 1 ms */
 static void on_follows(void) {
-    wg_cost c = { .since = tgc_mono_ms() - 1000 };
+    wg_cost c = { .debug = 1, .since = tgc_mono_ms() - 1000 };
     for (int i = 0; num[i] > 0; i += 4) wg_cost_follow(&c, num[i], num[i + 1], (int)num[i + 2], (int)num[i + 3]);
-    wg_cost_tell(&c, 0, 1);
+    wg_cost_tell(&c, 0);
     wg_cost_follow(&c, 1, 1, 1, 100);
-    wg_cost_tell(&c, 0, 1);
+    wg_cost_tell(&c, 0);
     printf("told");
 }
 
 /* of five searches the markers and whether the picture was overwritten: told in the log */
 static void on_searches(void) {
-    wg_cost c = { .since = tgc_mono_ms() - 1000 };
+    wg_cost c = { .debug = 1, .since = tgc_mono_ms() - 1000 };
     for (int i = 0; i < 5; i++) wg_cost_search(&c, 90, 120, 30, (int)num[2 * i], (int)num[2 * i + 1]);
-    wg_cost_tell(&c, 0, 1);
+    wg_cost_tell(&c, 0);
     printf("told");
 }
 
@@ -343,37 +346,65 @@ static void on_pace_steps(void) {
 
 /* pictures with a gate: how long each took, of it work, waited for a core (less than 0: not known), ms */
 static void on_with_gate(void) {
-    wg_cost c = { .since = tgc_mono_ms() - 1000 };
+    wg_cost c = { .debug = 1, .since = tgc_mono_ms() - 1000 };
     for (int i = 0; num[i] > 0; i += 3) wg_cost_with_gate(&c, &(wg_round){ num[i], num[i + 1], num[i + 2] });
-    wg_cost_tell(&c, 1, 1);
-    wg_cost_tell(&c, 1, 1);
+    wg_cost_tell(&c, 1);
+    wg_cost_tell(&c, 1);
 }
 
 /* ms this thread had waited for a core at the last line (less than 0: not known), and how many seconds ago that was: told in the log, and told again a second later */
 static void on_queued(void) {
-    wg_cost c = { .since = tgc_mono_ms() - (int64_t)(num[1] * 1000), .waited = num[0] };
-    wg_cost_tell(&c, 0, 1);
+    wg_cost c = { .debug = 1, .since = tgc_mono_ms() - (int64_t)(num[1] * 1000), .waited = num[0] };
+    wg_cost_tell(&c, 0);
     c.since -= 1000;
-    wg_cost_tell(&c, 0, 1);
+    wg_cost_tell(&c, 0);
 }
 
-/* gates; ms: a picture that takes so long, asleep: pictures with a gate; all its time, of it work; the same of those with a gate; of how many the waiting is known, and how long it was */
+/* gates; ms; debug: a picture that takes so long, asleep: pictures with a gate; all its time, of it work; the same of those with a gate; of how many the waiting is known, and how long it was */
 static void on_round(void) {
-    wg_cost c = { 0 };
-    const wg_round began = wg_cost_begin();
+    wg_cost c = { .debug = (int)num[2] };
+    const wg_round began = wg_cost_begin(&c);
     tgc_sleep_ms((int)num[1]);
     wg_cost_end(&c, &began, (int)num[0]);
     printf("%d %.2f %.2f %.2f %.2f %d %.2f", c.gate.pictures, c.ms[WG_WHOLE], c.ms[WG_WORK], c.gate.ms, c.gate.busy, c.gate.known, c.gate.waited);
 }
 
+/* debug, gates, ms: two pictures, each with so much work on its tubes: told in the log */
+static void on_parts(void) {
+    wg_cost c = { .debug = (int)num[0] };
+    char *much = mmap(NULL, 1 << 23, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    madvise(much, 1 << 23, MADV_NOHUGEPAGE);
+    memset(much, 1, 1 << 23);           /* 2048 pages, before the first line */
+    wg_cost_tell(&c, 0);
+    for (int i = 0; i < 2; i++) {
+        const wg_round began = wg_cost_begin(&c);
+        const double at = wg_cost_part(&c, WG_WIPE, wg_cost_mark(&c)), from = wg_clock_busy();
+        while (wg_clock_busy() - from < num[2]);
+        wg_cost_part(&c, WG_PUSH, wg_cost_part(&c, WG_TUBES, at));
+        wg_cost_end(&c, &began, (int)num[1]);
+    }
+    wg_cost_tell(&c, 1);
+    munmap(much, 1 << 23);
+}
+
+/* ms; two folders: what the real-time threads did until the second one took the first one's place, so much later */
+static void on_others(void) {
+    char was[TGC_PATH_MAX];
+    wg_others *o = wg_others_begin();
+    tgc_sleep_ms((int)num[0]);
+    snprintf(was, sizeof was, "%s.was", words[1]);
+    if (rename(words[1], was) || rename(words[2], words[1])) printf("none");
+    wg_others_tell(o);
+}
+
 /* since, now, ms; debug: whether the log is due a line */
-static void on_due(void) { printf("%d", wg_cost_due(&(wg_cost){ .since = (int64_t)num[0] }, (int64_t)num[1], (int)num[2])); }
+static void on_due(void) { printf("%d", wg_cost_due(&(wg_cost){ .since = (int64_t)num[0], .debug = (int)num[2] }, (int64_t)num[1])); }
 
 /* a busy flight's ten seconds, all numbers as long as they get */
 static void on_most(void) {
-    wg_cost c = { .since = tgc_mono_ms() - 10000, .pictures = 600, .wanted = 6000, .read = 6000, .found = 600, .torn = 600, .torn_found = 600, .longest = { 1000, 1000, 32, 40000000 }, .gate = { 600, 600, 600, 60000, 60000, 60000 }, .idle = 0, .all = 1 };
+    wg_cost c = { .debug = 1, .since = tgc_mono_ms() - 10000, .pictures = 600, .wanted = 6000, .read = 6000, .found = 600, .torn = 600, .torn_found = 600, .longest = { 1000, 1000, 32, 40000000 }, .gate = { 600, 600, 600, 60000, 60000, 60000, { 60000, 60000, 60000, 60000, 60000, 60000, 60000 } }, .idle = 0, .all = 1 };
     for (int i = 0; i < WG_STEPS; i++) { c.ms[i] = 60000; c.times[i] = 600; }
-    wg_cost_tell(&c, 10, 1);
+    wg_cost_tell(&c, 10);
 }
 
 /* how long this thread has waited for a core, ms */
@@ -404,7 +435,7 @@ static void on_pane_show(void) {
         canvas.px[y * canvas.w + x] = (uint32_t)num[4];
         canvas.tiles[y / WG_TILE * WG_TILES(canvas.w) + x / WG_TILE] = 1;
     }
-    printf("%d", wg_pane_show(pane, &canvas));
+    printf("%d", wg_pane_show(pane, &canvas, &cost));
 }
 
 static void on_pane_close(void) {
@@ -636,6 +667,24 @@ static void on_draw(void) {
     free(tiles);
 }
 
+/* w, h; tiles, and tiles again: the parts of them */
+static void on_runs(void) {
+    const int w = (int)num[0], h = (int)num[1], n = WG_TILES(w) * WG_TILES(h);
+    uint8_t a[32], b[32];
+    for (int i = 0; i < n; i++) { a[i] = (uint8_t)num[2 + i]; b[i] = (uint8_t)num[2 + n + i]; }
+    wg_box r;
+    for (int i = 0, k = 0; wg_tiles_run(a, b, w, h, &i, &r); k++) printf("%s%d %d %d %d", k ? " " : "", r.x0, r.y0, r.x1, r.y1);
+}
+
+/* w, h, then the bytes of a picture: it at half its size */
+static void on_half(void) {
+    const int w = (int)num[0], h = (int)num[1];
+    uint8_t px[256], half[64];
+    for (int i = 0; i < w * h; i++) px[i] = (uint8_t)num[2 + i];
+    wg_half(px, w, h, half);
+    for (int i = 0; i < (w / 2) * (h / 2); i++) printf("%s%d", i ? " " : "", half[i]);
+}
+
 /* As draw: how many solid pixels. */
 static void on_solid(void) {
     const int w = (int)num[3], h = (int)num[4];
@@ -702,6 +751,25 @@ static void on_middle(void) {
     wg_mark m;
     if (find_in((int)num[0], (int)num[1], (wg_box){ 0, 0, (int)num[0], (int)num[1] }, words[1], &m, 1))
         printf("%d %.2f %.2f", m.number, (m.corner[0][0] + m.corner[1][0] + m.corner[2][0] + m.corner[3][0]) / 4, (m.corner[0][1] + m.corner[1][1] + m.corner[2][1] + m.corner[3][1]) / 4);
+}
+
+/* w, h; the file: a marker found in it at half its size: its number and corners, and how far each is from where it is at full size, at most */
+static void on_find_half(void) {
+    const int w = (int)num[0], h = (int)num[1];
+    uint8_t *px = malloc((size_t)w * (size_t)h), *half = malloc((size_t)w * (size_t)h / 4);
+    FILE *in = fopen(words[1], "rb");
+    wg_finder *finder = wg_finder_open(1);
+    wg_mark whole, m;
+    double most = 0;
+    if (fread(px, 1, (size_t)w * (size_t)h, in) != (size_t)w * (size_t)h || wg_find(finder, px, w, h, w, &whole, 1) != 1 || wg_find_half(finder, px, w, h, half, &m, 1) != 1) printf("none");
+    else {
+        for (int k = 0; k < 4; k++) most = fmax(most, hypot(m.corner[k][0] - whole.corner[k][0], m.corner[k][1] - whole.corner[k][1]));
+        printf("%d %.2f", m.number, most);
+    }
+    wg_finder_close(finder);
+    fclose(in);
+    free(px);
+    free(half);
 }
 
 /* w, h, lens; the file: its first marker's turn and place */
@@ -887,7 +955,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "markers", on_markers },
     { "follows", on_follows },
     { "searches", on_searches },
-    { "pace", on_pace }, { "with_gate", on_with_gate }, { "queued", on_queued }, { "waited", on_waited }, { "round", on_round }, { "most", on_most }, { "due", on_due }, { "pace_steps", on_pace_steps },
+    { "pace", on_pace }, { "with_gate", on_with_gate }, { "queued", on_queued }, { "waited", on_waited }, { "round", on_round }, { "most", on_most }, { "parts", on_parts }, { "others", on_others }, { "due", on_due }, { "pace_steps", on_pace_steps },
     { "ar", on_ar },
     { "ar_start", on_ar_start },
     { "pane_open", on_pane_open },
@@ -905,7 +973,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "runs", on_runs }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

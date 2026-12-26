@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fly/run/pace.h"
 
-#include "see/picture/panel.h"
-
 #define NAP_MS 3                /* between two looks for a new picture, once it is due */
 #define EARLY_MS 4              /* it is looked for so long before */
 #define LONGEST_MS 50           /* pictures come at least this often */
-#define FIXED_MS 100            /* a buffer on the panel for so long is written again and again: then it is taken every WG_FIELD_MS */
+#define FIXED_MS 100            /* a buffer on the panel for so long is written again and again: then it is taken every FIELD_MS */
+#define FIELD_MS 16             /* no less often than fields come, NTSC's every 16.7 ms (PAL's every 20): with 17 one in 50 is missed */
 
 /* Another buffer is on the panel: a new picture. The next one is due as long after it as it came after the last. */
 static void turned(wg_pace *p, uint64_t address, int64_t now) {
@@ -27,7 +26,7 @@ static int until_buffer(const wg_pace *p, int64_t now) {
 
 /* how long until the next field can be in a buffer that stays, ms; 0: it can */
 static int until_field(const wg_pace *p, int64_t now) {
-    const int64_t due = p->last + WG_FIELD_MS - now;
+    const int64_t due = p->last + FIELD_MS - now;
     return due > 0 ? (int)due : 0;
 }
 

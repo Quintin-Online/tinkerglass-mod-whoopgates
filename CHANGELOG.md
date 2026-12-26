@@ -4,8 +4,11 @@
 - A gate can stand above or below its AprilTag too, besides left and right of it.
 - Gates can be pink too.
 - Following and drawing the gates runs in real time, before the goggles' ordinary programs and behind real-time ones of a higher priority.
+- Two of three searches of the whole picture are at half its size.
+- What cannot be seen of a gate's glow is no longer drawn, and only the lit parts are wiped and copied.
+- A picture is looked for every 16 ms, before every 17.
 - The log says how long everything took once a minute, before every 10 seconds, and also how long following and drawing waited for a core.
-- The new setting Debug log writes that every 10 seconds, and also how many pictures a second have a gate and how long they take.
+- The new setting Debug log writes that every 10 seconds, and also how many pictures a second have a gate, how long they take, what the work on them went into, and which real-time threads of the goggles worked most.
 - The source files that draw the gates' shapes and glow moved from `src/fly/draw/` to `src/draw/`.
 - Calibrate lens, the lens's fit, the glow and the messages of Print gates are in smaller functions.
 - The mod's page in the web app: choose the gates there too, and save their sheets to the goggles' microSD card.

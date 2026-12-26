@@ -46,9 +46,9 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 - DJI's menus are on top of the gates. Once Show gates has been switched off, DJI moves its menus down a layer; switched on again, the gates are then on top of the menus, until the goggles restart.
 - While the picture has another shape than the lens was calibrated for, a video from the Album for example, Show gates waits without gates. DJI's AR service stays stopped meanwhile.
 - It cannot be on together with another mod that draws over the video (OverLap, PC Display).
-- [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. The search of the whole picture is limited to 40 % of one processor core. Known ones are followed in a small part of every picture; one that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like. Following and drawing run in real time (SCHED_FIFO at its least priority: before the goggles' ordinary programs, behind real-time ones of a higher priority), or at nice -10 where that is refused, and rest for 1 ms after every picture; the search of the whole picture does not.
+- [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. The search of the whole picture is limited to 40 % of one processor core; two of three searches are at half the picture's size, where AprilTags far away are not found. Known ones are followed in a small part of every picture; one that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like. Following and drawing run in real time (SCHED_FIFO at its least priority: before the goggles' ordinary programs, behind real-time ones of a higher priority), or at nice -10 where that is refused, and rest for 1 ms after every picture; the search of the whole picture does not.
 - The log says what Calibrate lens asks for and the lens it finds, when Show gates starts, stops or changes state, where DJI's menus and the gates are among the display's layers whenever that changes, and once a minute how long its steps took, how many AprilTags it read, how idle the processor is (from `/proc/stat`), and how long following and drawing waited for a core (from `/proc/thread-self/schedstat`).
-  With the setting **Debug log** on, it says so every 10 s, and also how many pictures a second have a gate and how long they take. The setting counts from the next time Show gates is switched on.
+  With the setting **Debug log** on, it says so every 10 s, and also how many pictures a second have a gate, how long they take and what the work on them went into, and at the end which real-time threads of the goggles worked most meanwhile (from `/proc`). The setting counts from the next time Show gates is switched on.
 - It **writes** only its log and these files:
 
   | File | What it is |
@@ -99,7 +99,8 @@ What is not perfect yet is in the [Backlog](#backlog).
 | The tilt of a gate on the way in | host-tested in simulated pictures of both cameras; **validated on hardware** with both drones: see Flight results |
 | The Calibrate lens screen | host-tested; **validated on hardware** with both drones: see Flight results |
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
-| Following and drawing in real time | host-tested; not flown yet |
+| Following and drawing in real time | host-tested; **validated on hardware** with a BETAFPV Air65 II Brushless Whoop - Freestyle (analog) |
+| Two of three searches at half the picture's size | host-tested, also on two flight recordings; not flown yet |
 | AprilTags of the family tag36h10, gates above and below their AprilTag, pink gates | host-tested; not flown yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
@@ -129,7 +130,7 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (2025 of 2027, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (2135 of 2137, counted with gcov).
 
 | Source | What it does |
 |---|---|

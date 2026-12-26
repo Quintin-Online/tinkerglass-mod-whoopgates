@@ -48,7 +48,8 @@ static void draw_gate(const wg_flight *f, const wg_gate *g, const wg_pose *p, co
 
 int wg_tubes_draw(const wg_flight *f, int64_t ms, const wg_canvas *c, int dx, int dy) {
     int n = 0;
-    for (int i = 0; i < TG_GATE_MAX; i++) {
+    for (int k = 0; k < f->n; k++) {
+        const int i = f->met[k];
         wg_pose p;
         wg_gate gate;
         if (wg_track_at(&f->track[i], ms, &p) < 0 || wg_gate_of(i + 1, &gate) < 0) continue;
