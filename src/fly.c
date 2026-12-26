@@ -88,6 +88,7 @@ typedef struct {
     wg_overlay overlay;
     uint8_t *room;              /* for a whole picture */
     wg_cost cost;
+    int debug;                  /* the setting Debug log */
 } work;
 
 /* What the goggles need back; the rest goes with the process. */
@@ -116,9 +117,16 @@ static int fit(work *w, const folders *f, const wg_video *v) {
     return wg_overlay_fit(&w->overlay, v->panel_w, v->panel_h) < 0 ? fails(f, "The overlay cannot be shown", "Is OverLap or PC Display on? See the log") : 0;
 }
 
+/* The setting Debug log, as the console saves it (docs/mods.md, config: a bool is 1 or 0). */
+static int debug_log(void) {
+    char on[TGC_CFG_VALUE];
+    return tgc_cfg_get(WG_APP, "debug", on, sizeof on) >= 0 && !strcmp(on, "1");
+}
+
 /* What drawing the gates needs. 0, or what main returns; ar_ours: ar.h */
 static int get_ready(const folders *f, work *w, int ar_ours) {
     if (wg_ar_stop(AR_WAIT_MS, ar_ours, &stop) < 0 && !stop) return fails(f, "The overlay cannot be shown", "DJI's AR service does not stop. See the log");
+    w->debug = debug_log();
     const int found = wg_lens_load(f->data, w->lens_size, &w->lens);
     w->no_lens = found <= 0;
     if (w->no_lens) return fails(f, lens_first(found), "Open Calibrate lens");
@@ -177,7 +185,7 @@ static int resized(const folders *f, work *w, view *p) {
 /* The next picture, or a wait for it. 0, or what main returns */
 static int next(const folders *f, work *w, view *p) {
     const int64_t now = tgc_mono_ms();
-    if (now - w->cost.since >= TG_FLY_LOG_MS) wg_cost_tell(&w->cost, w->overlay.shown);
+    if (wg_cost_due(&w->cost, now, w->debug)) wg_cost_tell(&w->cost, w->overlay.shown, w->debug);
     look(w, p, now);
     if (!p->seen) { wait_without(f, w, "No picture", "Waiting for the drone"); return 0; }
     const int wait = wg_pace_wait(&p->pace, p->v.address, now);
@@ -199,7 +207,7 @@ static int show_gates(const folders *f, work *w, int ar_ours) {
     if (!result) wg_come_first();
     while (!result && !stop) result = next(f, w, &p);
     if (result) return result;
-    wg_cost_tell(&w->cost, w->overlay.shown);
+    wg_cost_tell(&w->cost, w->overlay.shown, w->debug);
     unlink(f->status);
     return 0;
 }

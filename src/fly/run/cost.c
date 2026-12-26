@@ -7,6 +7,7 @@
 #include "app.h"
 #include "fly/run/clock.h"
 #include "see/picture/panel.h"
+#include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
 #define FOLLOWS 0.1             /* how much of a new time goes into the usual one */
@@ -108,7 +109,9 @@ static void tell_gate(const wg_cost *c, double seconds) {
     tgc_log('I', WG_APP, "with a gate: %.1f pictures/s of %.2f ms, %.2f of work,%s %d longer than %d ms", k / seconds, c->gate.ms / k, c->gate.busy / k, waited, c->gate.late, WG_FIELD_MS);
 }
 
-void wg_cost_tell(wg_cost *c, int gates) {
+int wg_cost_due(const wg_cost *c, int64_t now, int debug) { return now - c->since >= (debug ? TG_FLY_DEBUG_LOG_MS : TG_FLY_LOG_MS); }
+
+void wg_cost_tell(wg_cost *c, int gates, int debug) {
     const int64_t now = tgc_mono_ms();
     const double seconds = now > c->since ? (double)(now - c->since) / 1e3 : 1;
     wg_cost next = { .since = now, .waited = wg_clock_waited() };
@@ -119,7 +122,7 @@ void wg_cost_tell(wg_cost *c, int gates) {
         tell_idle(c, next.idle, next.all, idle, sizeof idle);
         tell_waited(c, next.waited, seconds, waited, sizeof waited);
         tell_steps(c, gates, seconds, search, idle, waited);
-        tell_gate(c, seconds);
+        if (debug) tell_gate(c, seconds);
     }
     memcpy(next.usual, c->usual, sizeof next.usual);
     *c = next;

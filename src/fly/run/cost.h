@@ -26,6 +26,7 @@ void wg_cost_end(wg_cost *c, const wg_round *began, int gates);         /* a pic
 void wg_cost_with_gate(wg_cost *c, const wg_round *took);               /* a picture with a gate */
 void wg_cost_search(wg_cost *c, double took_ms, double all_ms, double copy_ms, int markers, int torn);
 void wg_cost_marker(wg_cost *c, int again, int found);  /* a place where a marker was looked for; again: another one for the same marker */
-void wg_cost_tell(wg_cost *c, int gates);       /* a line in the log, and one of the pictures with a gate, then counts anew */
+int wg_cost_due(const wg_cost *c, int64_t now, int debug);      /* whether the log is to have a line now; debug: the setting Debug log */
+void wg_cost_tell(wg_cost *c, int gates, int debug);            /* a line in the log, with debug one of the pictures with a gate too, then counts anew */
 
 #endif

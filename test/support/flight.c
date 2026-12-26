@@ -273,7 +273,7 @@ static void on_busy(void) {
 }
 
 static void on_usual_told(void) {
-    wg_cost_tell(&cost, 0);
+    wg_cost_tell(&cost, 0, 1);
     printf("%.3f", cost.usual[WG_DRAW]);
 }
 
@@ -298,9 +298,9 @@ static void on_markers(void) {
 static void on_follows(void) {
     wg_cost c = { .since = tgc_mono_ms() - 1000 };
     for (int i = 0; num[i] > 0; i += 4) wg_cost_follow(&c, num[i], num[i + 1], (int)num[i + 2], (int)num[i + 3]);
-    wg_cost_tell(&c, 0);
+    wg_cost_tell(&c, 0, 1);
     wg_cost_follow(&c, 1, 1, 1, 100);
-    wg_cost_tell(&c, 0);
+    wg_cost_tell(&c, 0, 1);
     printf("told");
 }
 
@@ -308,7 +308,7 @@ static void on_follows(void) {
 static void on_searches(void) {
     wg_cost c = { .since = tgc_mono_ms() - 1000 };
     for (int i = 0; i < 5; i++) wg_cost_search(&c, 90, 120, 30, (int)num[2 * i], (int)num[2 * i + 1]);
-    wg_cost_tell(&c, 0);
+    wg_cost_tell(&c, 0, 1);
     printf("told");
 }
 
@@ -345,16 +345,16 @@ static void on_pace_steps(void) {
 static void on_with_gate(void) {
     wg_cost c = { .since = tgc_mono_ms() - 1000 };
     for (int i = 0; num[i] > 0; i += 3) wg_cost_with_gate(&c, &(wg_round){ num[i], num[i + 1], num[i + 2] });
-    wg_cost_tell(&c, 1);
-    wg_cost_tell(&c, 1);
+    wg_cost_tell(&c, 1, 1);
+    wg_cost_tell(&c, 1, 1);
 }
 
 /* ms this thread had waited for a core at the last line (less than 0: not known), and how many seconds ago that was: told in the log, and told again a second later */
 static void on_queued(void) {
     wg_cost c = { .since = tgc_mono_ms() - (int64_t)(num[1] * 1000), .waited = num[0] };
-    wg_cost_tell(&c, 0);
+    wg_cost_tell(&c, 0, 1);
     c.since -= 1000;
-    wg_cost_tell(&c, 0);
+    wg_cost_tell(&c, 0, 1);
 }
 
 /* gates; ms: a picture that takes so long, asleep: pictures with a gate; all its time, of it work; the same of those with a gate; of how many the waiting is known, and how long it was */
@@ -366,11 +366,14 @@ static void on_round(void) {
     printf("%d %.2f %.2f %.2f %.2f %d %.2f", c.gate.pictures, c.ms[WG_WHOLE], c.ms[WG_WORK], c.gate.ms, c.gate.busy, c.gate.known, c.gate.waited);
 }
 
+/* since, now, ms; debug: whether the log is due a line */
+static void on_due(void) { printf("%d", wg_cost_due(&(wg_cost){ .since = (int64_t)num[0] }, (int64_t)num[1], (int)num[2])); }
+
 /* a busy flight's ten seconds, all numbers as long as they get */
 static void on_most(void) {
     wg_cost c = { .since = tgc_mono_ms() - 10000, .pictures = 600, .wanted = 6000, .read = 6000, .found = 600, .torn = 600, .torn_found = 600, .longest = { 1000, 1000, 32, 40000000 }, .gate = { 600, 600, 600, 60000, 60000, 60000 }, .idle = 0, .all = 1 };
     for (int i = 0; i < WG_STEPS; i++) { c.ms[i] = 60000; c.times[i] = 600; }
-    wg_cost_tell(&c, 10);
+    wg_cost_tell(&c, 10, 1);
 }
 
 /* how long this thread has waited for a core, ms */
@@ -884,7 +887,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "markers", on_markers },
     { "follows", on_follows },
     { "searches", on_searches },
-    { "pace", on_pace }, { "with_gate", on_with_gate }, { "queued", on_queued }, { "waited", on_waited }, { "round", on_round }, { "most", on_most }, { "pace_steps", on_pace_steps },
+    { "pace", on_pace }, { "with_gate", on_with_gate }, { "queued", on_queued }, { "waited", on_waited }, { "round", on_round }, { "most", on_most }, { "due", on_due }, { "pace_steps", on_pace_steps },
     { "ar", on_ar },
     { "ar_start", on_ar_start },
     { "pane_open", on_pane_open },

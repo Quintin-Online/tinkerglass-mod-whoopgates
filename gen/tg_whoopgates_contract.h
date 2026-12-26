@@ -28,7 +28,8 @@
 #define TG_FLY_HOLD_MS 700
 #define TG_FLY_AHEAD_MS 20
 #define TG_FLY_SEARCH_PCT 40
-#define TG_FLY_LOG_MS 10000
+#define TG_FLY_LOG_MS 60000
+#define TG_FLY_DEBUG_LOG_MS 10000
 #define TG_FLY_STATE "fly.state"
 #define TG_FLY_STATUS "status"
 

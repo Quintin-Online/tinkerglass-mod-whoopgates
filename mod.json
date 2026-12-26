@@ -30,6 +30,15 @@
     "airdrop": ">=0.2.1 <1.0.0",
     "network": ">=0.3.0 <1.0.0"
   },
+  "config": {
+    "debug": {
+      "type": "bool",
+      "label": "Debug log",
+      "default": true,
+      "live": true,
+      "help": "Writes more about the speed of the gates to the log, and more often. Leave it off unless you look for a problem. Takes effect when Show gates is switched on."
+    }
+  },
   "capabilities": [
     "saves the calibrated lens in its data folder; the gates are not saved, their AprilTags say what they look like",
     "writes the sheets to print to the folder DCIM/WhoopGates on the microSD card, only when you choose Send over Wi-Fi or Save to microSD, or Save to goggles on the mod's page in the web app",

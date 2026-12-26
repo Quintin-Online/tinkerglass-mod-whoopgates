@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import device from "../../../../contract/device.json" with { type: "json" };
 import contract from "../../contract.json" with { type: "json" };
 import { built } from "./built.ts";
 
@@ -50,6 +51,12 @@ export const buildDisplay = (without = "COMPLETE") => dirname(library("libduml_h
 export function putAr(root: string, props: Record<string, string> = {}): void {
   mkdirSync(join(root, "props"));
   for (const [name, value] of Object.entries({ "dji.arhome_service": "1", "init.svc.dji_arhome": "running", ...props })) writeFileSync(join(root, "props", name), value);
+}
+
+/** A setting of the mod on the goggles below root, as the console saves it. */
+export function putSetting(root: string, key: string, value: string): void {
+  mkdirSync(join(root, device.paths.config), { recursive: true });
+  writeFileSync(join(root, device.paths.config, "whoopgates.conf"), `${key}=${value}\n`);
 }
 
 /** What the kernel says of a thread on the goggles below root: how long it waited for a core, ns, and how many turns on one it had (clock.c). */

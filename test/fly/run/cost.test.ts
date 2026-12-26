@@ -98,6 +98,13 @@ test("the log says how long the thread waited for a core in all, also between pi
   assert.deepEqual(each(-1, goggles(600e6)), [undefined, 0], "not known before");
 });
 
+test("the log begins to count at the start, then has a line a minute, or every ten seconds with the setting Debug log", () => {
+  const due = (since: number, now: number, debug: number) => f.ask(["due", [since, now, debug]])[0];
+  assert.deepEqual([due(0, 70000, 0), due(0, 70000, 1)], ["1", "1"]);
+  assert.deepEqual([59999, 60000].map((ms) => due(5000, 5000 + ms, 0)), ["0", "1"]);
+  assert.deepEqual([9999, 10000].map((ms) => due(5000, 5000 + ms, 1)), ["0", "1"]);
+});
+
 test("no line of the log is so long that it is cut", () => {
   const root = goggles(9e12);
   writeFileSync(join(root, "proc/stat"), "cpu 1 0 0 9 0 0 0\n");

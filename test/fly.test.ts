@@ -11,7 +11,7 @@ import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
 import { Flight } from "./support/flight.ts";
 import { allOff, Goggles, until } from "./support/goggles.ts";
-import { buildDisplay, buildProgram, putAr, putBoot } from "./support/unit.ts";
+import { buildDisplay, buildProgram, putAr, putBoot, putSetting } from "./support/unit.ts";
 
 const { after, afterEach, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-fly-");
@@ -29,7 +29,7 @@ afterEach(allOff);
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 /** clock: the time that passes for the program's waits, ms, instead of the real one (faults.c). */
-interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number; before?: (run: string) => void }
+interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number; debug?: boolean; before?: (run: string) => void }
 /** No wait of the program takes long. */
 const NO_WAIT = 1e9;
 const LENS = `1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`;
@@ -43,6 +43,7 @@ function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
     putCores(root, 1);
     putAr(root);
     putBoot(root, "one");
+    if (o.debug !== undefined) putSetting(root, "debug", o.debug ? "1" : "0");
     o.before?.(run);
   }
   const g = new Goggles(bin, TMP, { TG_DATA_DIR: data, TG_RUN_DIR: run, WG_PANE: join(root, "pane"), HAL_CALLS: join(root, "calls"), LD_LIBRARY_PATH: o.pane === false ? "/nowhere" : display, ...o.clock === undefined ? {} : { CLOCK: clock }, ...o.env }, args, root);
@@ -112,7 +113,7 @@ test("a place the display refuses is asked for again, and said once", async () =
 });
 
 test("it says in the log how long everything takes", async () => {
-  const p = fly({}, ["toggle"]);
+  const p = fly({ debug: true });
   await until("the gate", () => green(p.pane));
   putCores(p.g.root, 2);
   p.g.stop();
@@ -121,8 +122,19 @@ test("it says in the log how long everything takes", async () => {
   assert.match(p.log(), /pictures\/s.*AprilTags read (?!0 of)\d+ of \d+.*look [\d.]+.*track [\d.]+.*draw [\d.]+.*show [\d.]+.*search [\d.]+ ms, [\d.]+\/s, each done after [\d.]+ ms, copied in [\d.]+ ms, tags in [1-9]\d* of \d+; rows of two pictures in 0, tags in 0; cores idle 30 %/);
 });
 
+test("unless the setting Debug log is on, the log has no line of its own for the pictures with a gate", async () => {
+  for (const debug of [undefined, false]) {
+    const p = fly({ debug });
+    await until("the gate", () => green(p.pane));
+    p.g.stop();
+    assert.equal(await p.g.ended(), 0);
+    assert.match(p.log(), /pictures\/s, 1 gates/);
+    assert.doesNotMatch(p.log(), /with a gate/);
+  }
+});
+
 test("without a marker nothing is drawn", async () => {
-  const p = fly({ memory: Buffer.alloc(1440 * 1080, 110) });
+  const p = fly({ debug: true, memory: Buffer.alloc(1440 * 1080, 110) });
   await until("its status", () => p.status().includes("value=On"));
   await sleep(600);
   p.g.stop();
