@@ -130,7 +130,7 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (2135 of 2137, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (2158 of 2160, counted with gcov).
 
 | Source | What it does |
 |---|---|

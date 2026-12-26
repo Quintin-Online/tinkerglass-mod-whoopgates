@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "app.h"
+#include "see/picture/half.h"
 #include "see/picture/lines.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
@@ -111,15 +112,29 @@ static const uint8_t *mapped(wg_panel *p, uint64_t from, size_t size) {
     return at;
 }
 
-int wg_panel_copy(wg_panel *p, const wg_video *v, int x, int y, int w, int h, uint8_t *to, int to_stride) {
-    if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > v->w || y + h > v->h) return -1;
+/* The memory of w x h pixels from x, y on, of which one of so many rows is to be read, as it is now. NULL: it cannot be read. */
+static const uint8_t *fresh(wg_panel *p, const wg_video *v, int x, int y, int w, int h, int every) {
+    if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > v->w || y + h > v->h) return NULL;
     size_t in = (size_t)(v->address % PAGE), size = in + (size_t)v->stride * (size_t)v->h, stride = (size_t)v->stride;
     const uint8_t *at = mapped(p, v->address - in, (size + PAGE - 1) / PAGE * PAGE);
-    if (!at) return -1;
+    if (!at) return NULL;
     at += in + (size_t)y * stride + (size_t)x;
-    for (int i = 0; i < h; i++) wg_lines_drop(at + (size_t)i * stride, (size_t)w);
+    for (int i = 0; i < h; i += every) wg_lines_drop(at + (size_t)i * stride, (size_t)w);
     wg_lines_done();
-    for (int i = 0; i < h; i++) memcpy(to + (size_t)i * (size_t)to_stride, at + (size_t)i * stride, (size_t)w);
+    return at;
+}
+
+int wg_panel_copy(wg_panel *p, const wg_video *v, int x, int y, int w, int h, uint8_t *to, int to_stride) {
+    const uint8_t *at = fresh(p, v, x, y, w, h, 1);
+    if (!at) return -1;
+    for (int i = 0; i < h; i++) memcpy(to + (size_t)i * (size_t)to_stride, at + (size_t)i * (size_t)v->stride, (size_t)w);
+    return 0;
+}
+
+int wg_panel_half(wg_panel *p, const wg_video *v, uint8_t *half) {
+    const uint8_t *at = fresh(p, v, 0, 0, v->w, v->h, 2);
+    if (!at) return -1;
+    wg_half(at, v->stride, v->w, v->h, half);
     return 0;
 }
 

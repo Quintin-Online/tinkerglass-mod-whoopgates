@@ -7,11 +7,15 @@ const { before, test } = hostC;
 let f: Flight;
 before(() => { f = new Flight(); });
 
-test("a pixel is the mean of four, rounded", () => {
-  assert.deepEqual(f.numbers("half", [4, 2, 10, 20, 0, 255, 30, 40, 1, 255]), [25, 128]);
+test("a pixel is the mean of two beside each other, rounded, of every second row", () => {
+  assert.deepEqual(f.numbers("half", [4, 2, 4, 10, 21, 0, 255, 99, 99, 99, 99]), [16, 128]);
 });
 
 test("every row and column has its place, and an odd last one is left out", () => {
   const px = Array.from({ length: 5 * 5 }, (_, i) => 10 * Math.floor(i / 5 / 2) + 100 * Math.floor(i % 5 / 2));
-  assert.deepEqual(f.numbers("half", [5, 5, ...px]), [0, 100, 10, 110]);
+  assert.deepEqual(f.numbers("half", [5, 5, 5, ...px]), [0, 100, 10, 110]);
+});
+
+test("rows can be further apart than they are wide", () => {
+  assert.deepEqual(f.numbers("half", [2, 4, 3, 1, 3, 9, 9, 9, 9, 5, 7, 9, 9, 9, 9]), [2, 6]);
 });

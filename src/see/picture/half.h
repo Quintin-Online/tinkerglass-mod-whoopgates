@@ -8,7 +8,8 @@
 
 #include <stdint.h>
 
-/* half: w / 2 x h / 2, each pixel the mean of four; not in the picture's own memory */
-void wg_half(const uint8_t *restrict picture, int w, int h, uint8_t *restrict half);
+/* half: w / 2 x h / 2, each pixel the mean of two beside each other, of every second row. The rows between are not read: in three flights as many markers were found without them.
+ * picture: rows of w, stride apart; half is not in its memory */
+void wg_half(const uint8_t *restrict picture, int stride, int w, int h, uint8_t *restrict half);
 
 #endif

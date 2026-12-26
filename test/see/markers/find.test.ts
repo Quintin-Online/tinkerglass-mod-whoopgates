@@ -52,7 +52,7 @@ test("at half the picture's size a marker is found where it is at full size", ()
   for (const [aside, mm] of [[0, 1000], [25, 2000]]) {
     f.ask(["marker_picture", [MARK, FOV, 0, aside, 20, mm], file]);
     const [number, off] = f.numbers("find_half", [W, H], file);
-    assert.ok(number === MARK && off < 1, `${aside} degrees aside, ${mm} mm: ${number}, corners ${off} pixels off`);
+    assert.ok(number === MARK && off < 0.3, `${aside} degrees aside, ${mm} mm: ${number}, corners ${off} pixels off`);
   }
 });
 

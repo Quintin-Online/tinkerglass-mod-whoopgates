@@ -161,7 +161,7 @@ static void wait_without(const folders *f, work *w, const char *value, const cha
 static void take_search(work *w, const wg_video *v, int64_t now) {
     wg_sighting s;
     if (!wg_search_take(w->search, &s)) return;
-    wg_cost_search(&w->cost, s.took_ms, s.all_ms, s.copy_ms, s.n, s.torn);
+    wg_cost_search(&w->cost, s.half ? WG_HALF : WG_FULL, s.took_ms, s.all_ms, s.copy_ms, s.n, s.torn);
     if (s.w == v->w && s.h == v->h) wg_flight_hint(&w->flight, s.mark, s.n, now);
 }
 

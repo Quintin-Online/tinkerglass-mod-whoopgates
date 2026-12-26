@@ -57,8 +57,8 @@ test("the log says of the longest following how long it took, how much of that w
 });
 
 test("the log says how many searches found a tag, and how many had rows of two pictures", () => {
-  // tags found, torn; each copied in 30 ms
-  assert.match(told("searches", [2, 0, 0, 1, 1, 1, 0, 1, 0, 0])[0], /search 90 ms, [\d.]+\/s, each done after 120 ms, copied in 30 ms, tags in 2 of 5; rows of two pictures in 3, tags in 1/);
+  // tags found, torn; and three at half size, one with a tag
+  assert.match(told("searches", [2, 0, 0, 1, 1, 1, 0, 1, 0, 0])[1], / searches at full size: [45]\.\d\/s of 90 ms, done after 120, copied in 30, tags in 2 of 5, rows of two pictures in 3, of these with tags 1; at half: [23]\.\d\/s of 40 ms, done after 50, copied in 10, tags in 1 of 3/);
 });
 
 test("the log says of pictures with a gate how many there were, how long they took, and how much of it was waiting for a core", () => {
@@ -92,7 +92,7 @@ test("a picture's time holds all that is counted as work or waiting", () => {
 });
 
 test("the log says how long the thread waited for a core in all, also between pictures", () => {
-  const each = (before: number, root: string, seconds = 1) => told("queued", [before, seconds], root).map((l) => /; waited for a core ([\d.]+) ms\/s/.exec(l)?.[1]).map((ms) => ms && Math.round(Number(ms) / 10));
+  const each = (before: number, root: string, seconds = 1) => told("queued", [before, seconds], root).filter((l) => l.includes("pictures/s,")).map((l) => /; waited for a core ([\d.]+) ms\/s/.exec(l)?.[1]).map((ms) => ms && Math.round(Number(ms) / 10));
   assert.deepEqual(each(100, goggles()), [undefined, undefined], "the kernel does not tell");
   assert.deepEqual(each(100, goggles(600e6)), [50, 0]);
   assert.deepEqual(each(100, goggles(600e6), 5), [10, 0], "a second");
@@ -119,6 +119,6 @@ test("no line of the log is so long that it is cut", () => {
   const root = goggles(9e12);
   writeFileSync(join(root, "proc/stat"), "cpu 1 0 0 9 0 0 0\n");
   const lines = told("most", [], root);
-  assert.equal(lines.length, 3);
-  for (const l of lines) assert.ok(l.length < device.limits.log_line - 1 && /cores idle 100 %; waited for a core [\d.]+ ms\/s$|longer than 17 ms$|from storage$/.test(l), `${l.length}: ${l}`);
+  assert.equal(lines.length, 4);
+  for (const l of lines) assert.ok(l.length < device.limits.log_line - 1 && /cores idle 100 %; waited for a core [\d.]+ ms\/s$|longer than 17 ms$|from storage$|at half: .* tags in 600 of 600$/.test(l), `${l.length}: ${l}`);
 });

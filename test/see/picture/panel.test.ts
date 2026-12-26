@@ -91,4 +91,11 @@ test("a part of the picture can be read, but nothing beside it", () => {
   for (const part of [[-1, 0, 2, 2], [0, -1, 2, 2], [0, 0, 2, 0]]) assert.equal(panel({}, true, part), "unread", part.join());
 });
 
+test("the whole picture is read at half its size, or not at all", () => {
+  const root = mkdtempSync(join(TMP, "half-"));
+  putVideo(root, { address: 0x23a00410, w: 6, h: 4, stride: 64 }, Buffer.from([1, 3, 5, 7, 9, 11, ...Array(6).fill(99), 20, 22, 24, 26, 28, 30, ...Array(6).fill(99)]));
+  assert.equal(f.ask({ TG_ROOT: root }, ["panel_half"])[0], "2 6 10 21 25 29");
+  assert.equal(f.ask({ TG_ROOT: root, FAULT_MMAP: "1" }, ["panel_half"])[0], "unread");
+});
+
 test("without the memory there is nothing to open", () => assert.equal(panel({}, false), "closed"));

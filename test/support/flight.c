@@ -34,6 +34,7 @@
 #include "see/markers/pose.h"
 #include "see/picture/half.h"
 #include "see/picture/torn.h"
+#include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
 static double num[64];           /* the last numbers read */
@@ -307,10 +308,11 @@ static void on_follows(void) {
     printf("told");
 }
 
-/* of five searches the markers and whether the picture was overwritten: told in the log */
+/* of five searches at full size the markers and whether the picture was overwritten, and of three at half: told in the log */
 static void on_searches(void) {
     wg_cost c = { .debug = 1, .since = tgc_mono_ms() - 1000 };
-    for (int i = 0; i < 5; i++) wg_cost_search(&c, 90, 120, 30, (int)num[2 * i], (int)num[2 * i + 1]);
+    for (int i = 0; i < 5; i++) wg_cost_search(&c, WG_FULL, 90, 120, 30, (int)num[2 * i], (int)num[2 * i + 1]);
+    for (int i = 0; i < 3; i++) wg_cost_search(&c, WG_HALF, 40, 50, 10, i == 1, 0);
     wg_cost_tell(&c, 0);
     printf("told");
 }
@@ -402,7 +404,7 @@ static void on_due(void) { printf("%d", wg_cost_due(&(wg_cost){ .since = (int64_
 
 /* a busy flight's ten seconds, all numbers as long as they get */
 static void on_most(void) {
-    wg_cost c = { .debug = 1, .since = tgc_mono_ms() - 10000, .pictures = 600, .wanted = 6000, .read = 6000, .found = 600, .torn = 600, .torn_found = 600, .longest = { 1000, 1000, 32, 40000000 }, .gate = { 600, 600, 600, 60000, 60000, 60000, { 60000, 60000, 60000, 60000, 60000, 60000, 60000 } }, .idle = 0, .all = 1 };
+    wg_cost c = { .debug = 1, .since = tgc_mono_ms() - 10000, .pictures = 600, .wanted = 6000, .read = 6000, .search = { { 600, 600, 60000, 60000, 60000 }, { 600, 600, 60000, 60000, 60000 } }, .torn = 600, .torn_found = 600, .longest = { 1000, 1000, 32, 40000000 }, .gate = { 600, 600, 600, 60000, 60000, 60000, { 60000, 60000, 60000, 60000, 60000, 60000, 60000 } }, .idle = 0, .all = 1 };
     for (int i = 0; i < WG_STEPS; i++) { c.ms[i] = 60000; c.times[i] = 600; }
     wg_cost_tell(&c, 10);
 }
@@ -468,6 +470,37 @@ static void on_panel(void) {
         free(px);
     }
     if (p) wg_panel_close(p);
+}
+
+/* what the panel under TG_ROOT shows, at half its size */
+static void on_panel_half(void) {
+    wg_panel *p = wg_panel_open();
+    wg_video v;
+    uint8_t half[64];
+    if (wg_panel_look(p, &v) < 0 || wg_panel_half(p, &v, half) < 0) printf("unread");
+    else for (int i = 0; i < (v.w / 2) * (v.h / 2); i++) printf("%s%d", i ? " " : "", half[i]);
+    wg_panel_close(p);
+}
+
+/* one search at full size and one at half of a picture so wide: its size, how many markers and the first one's number, and whether the times are right; "none": not both in 5 s */
+static void searched(wg_search *s, int w) {
+    wg_sighting now, got[2] = { 0 };
+    for (const int64_t until = tgc_mono_ms() + 5000; !(got[0].w && got[1].w) && tgc_mono_ms() < until;) {
+        if (!wg_search_take(s, &now)) tgc_sleep_ms(1);
+        else if (now.w == w) got[now.half] = now;
+    }
+    if (!got[0].w || !got[1].w) printf("none");
+    else for (int i = 0; i < 2; i++) printf("%s%d %d %d %d %s", i ? ", " : "", got[i].w, got[i].h, got[i].n, got[i].n ? got[i].mark[0].number : 0, got[i].took_ms > 0 && got[i].copy_ms > 0 && got[i].copy_ms < got[i].all_ms ? "timed" : "untimed");
+}
+
+/* how wide the pictures are that the panel under TG_ROOT shows in turn; a file: the regcfg of the second */
+static void on_searched(void) {
+    char path[TGC_PATH_MAX];
+    wg_search *s = wg_search_begin();
+    for (int i = 0; s && num[i]; i++) {
+        if (i) { rename(words[1], tgc_path(path, sizeof path, TG_DISPLAY_REGCFG)); printf("; "); }
+        searched(s, (int)num[i]);
+    }
 }
 
 /* two times, ms; a file: whether there is a picture, then with the file gone after the one time, and after the other */
@@ -676,12 +709,12 @@ static void on_runs(void) {
     for (int i = 0, k = 0; wg_tiles_run(a, b, w, h, &i, &r); k++) printf("%s%d %d %d %d", k ? " " : "", r.x0, r.y0, r.x1, r.y1);
 }
 
-/* w, h, then the bytes of a picture: it at half its size */
+/* w, h, stride, then the bytes of a picture: it at half its size */
 static void on_half(void) {
-    const int w = (int)num[0], h = (int)num[1];
+    const int w = (int)num[0], h = (int)num[1], stride = (int)num[2];
     uint8_t px[256], half[64];
-    for (int i = 0; i < w * h; i++) px[i] = (uint8_t)num[2 + i];
-    wg_half(px, w, h, half);
+    for (int i = 0; i < stride * h; i++) px[i] = (uint8_t)num[3 + i];
+    wg_half(px, stride, w, h, half);
     for (int i = 0; i < (w / 2) * (h / 2); i++) printf("%s%d", i ? " " : "", half[i]);
 }
 
@@ -761,7 +794,8 @@ static void on_find_half(void) {
     wg_finder *finder = wg_finder_open(1);
     wg_mark whole, m;
     double most = 0;
-    if (fread(px, 1, (size_t)w * (size_t)h, in) != (size_t)w * (size_t)h || wg_find(finder, px, w, h, w, &whole, 1) != 1 || wg_find_half(finder, px, w, h, half, &m, 1) != 1) printf("none");
+    if (fread(px, 1, (size_t)w * (size_t)h, in) != (size_t)w * (size_t)h || wg_find(finder, px, w, h, w, &whole, 1) != 1) printf("none");
+    else if (wg_half(px, w, w, h, half), wg_find_half(finder, half, w / 2, h / 2, &m, 1) != 1) printf("none at half");
     else {
         for (int k = 0; k < 4; k++) most = fmax(most, hypot(m.corner[k][0] - whole.corner[k][0], m.corner[k][1] - whole.corner[k][1]));
         printf("%d %.2f", m.number, most);
@@ -973,7 +1007,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "runs", on_runs }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "runs", on_runs }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

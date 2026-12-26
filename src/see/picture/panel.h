@@ -31,6 +31,8 @@ int wg_panel_look(wg_panel *p, wg_video *out);          /* what the panel shows 
 int wg_panel_place(wg_panel *p);
 /* The brightness of w x h pixels from x, y on. 0, or -1. */
 int wg_panel_copy(wg_panel *p, const wg_video *v, int x, int y, int w, int h, uint8_t *to, int to_stride);
+/* All of it as wg_half has it, straight from the memory. 0, or -1. */
+int wg_panel_half(wg_panel *p, const wg_video *v, uint8_t *half);
 void wg_panel_close(wg_panel *p);
 
 #endif

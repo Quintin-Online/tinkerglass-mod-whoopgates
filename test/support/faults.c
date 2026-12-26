@@ -85,6 +85,8 @@ int __wrap_napa_detect_options(napa_detector *d, const uint8_t *px, int w, int h
     const char *widths = getenv("SEARCHED");       /* a file for how wide the pictures are that a thread beside the first looks at */
     FILE *f = widths && gettid() != getpid() ? fopen(widths, "a") : NULL;
     if (f) { fprintf(f, "%d\n", w); fclose(f); }
+    const char *takes = getenv("SEARCH_TAKES");    /* ms more that such a look takes: as long as on the goggles, each is counted before the next is done */
+    if (takes && gettid() != getpid()) usleep((useconds_t)atoi(takes) * 1000);
     return getenv("FAULT_FIND") ? -2 : __real_napa_detect_options(d, px, w, h, stride, how, out, max, shadows, smallest_shadow, options);
 }
 

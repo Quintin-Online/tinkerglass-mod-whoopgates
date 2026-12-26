@@ -23,34 +23,46 @@ struct wg_search {
     int turn;                   /* searches so far, up to WHOLE_EVERY */
 };
 
-/* The markers in the picture; half: room for a quarter of it. */
-static int find(wg_search *s, const uint8_t *px, int w, int h, uint8_t *half, wg_mark out[WG_MARKS]) {
-    const int whole = !s->turn;
-    s->turn = (s->turn + 1) % WHOLE_EVERY;
-    return whole ? wg_find(s->finder, px, w, h, w, out, WG_MARKS) : wg_find_half(s->finder, px, w, h, half, out, WG_MARKS);
+/* Room for what a search reads of the picture: all of it, and twice the rows that tell whether that is torn. It grows with the picture. NULL: no memory */
+static uint8_t *room_for(const wg_video *v, uint8_t **room, size_t *size) {
+    const size_t need = (size_t)v->w * (size_t)(v->h + 2 * WG_TORN_ROWS(v->h));
+    if (need <= *size) return *room;
+    free(*room);
+    *room = malloc(need);
+    *size = *room ? need : 0;
+    return *room;
 }
 
-/* 0, or -1 when there is no picture; room grows with the picture: the copy, twice the rows that tell whether it is torn, and the copy at half its size */
+/* The markers in the whole picture; copy: room_for's. 0, or -1 when it cannot be read. */
+static int search_full(wg_search *s, const wg_video *v, uint8_t *copy, wg_sighting *out) {
+    uint8_t *before = copy + (size_t)v->w * (size_t)v->h, *after = before + (size_t)v->w * WG_TORN_ROWS(v->h);
+    if (wg_torn_rows(s->panel, v, before) < 0) return -1;
+    const double copying = wg_clock_now();
+    if (wg_panel_copy(s->panel, v, 0, 0, v->w, v->h, copy, v->w) < 0) return -1;
+    out->copy_ms = wg_clock_now() - copying;
+    if (wg_torn_rows(s->panel, v, after) < 0) return -1;
+    out->torn = wg_torn(before, copy, after, v->w, v->h);
+    out->n = wg_find(s->finder, copy, v->w, v->h, v->w, out->mark, WG_MARKS);
+    return 0;
+}
+
+/* The same at half its size, without a copy of it. */
+static int search_half(wg_search *s, const wg_video *v, uint8_t *half, wg_sighting *out) {
+    const double copying = wg_clock_now();
+    if (wg_panel_half(s->panel, v, half) < 0) return -1;
+    out->copy_ms = wg_clock_now() - copying;
+    out->n = wg_find_half(s->finder, half, v->w / 2, v->h / 2, out->mark, WG_MARKS);
+    return 0;
+}
+
+/* 0, or -1 when there is no picture */
 static int look(wg_search *s, uint8_t **room, size_t *size, wg_sighting *out) {
     wg_video v;
-    if (wg_panel_look(s->panel, &v) < 0) return -1;
-    const size_t whole = (size_t)v.w * (size_t)v.h, some = (size_t)v.w * WG_TORN_ROWS(v.h), need = whole + 2 * some + whole / 4;
-    if (need > *size) {
-        free(*room);
-        *room = malloc(need);
-        *size = *room ? need : 0;
-        if (!*room) return -1;
-    }
-    *out = (wg_sighting){ .w = v.w, .h = v.h };
+    if (wg_panel_look(s->panel, &v) < 0 || !room_for(&v, room, size)) return -1;
+    *out = (wg_sighting){ .w = v.w, .h = v.h, .half = s->turn != 0 };
+    s->turn = (s->turn + 1) % WHOLE_EVERY;
     const double from = wg_clock_busy(), began = wg_clock_now();
-    uint8_t *before = *room + whole, *after = before + some, *half = after + some;
-    if (wg_torn_rows(s->panel, &v, before) < 0) return -1;
-    const double copying = wg_clock_now();
-    if (wg_panel_copy(s->panel, &v, 0, 0, v.w, v.h, *room, v.w) < 0) return -1;
-    out->copy_ms = wg_clock_now() - copying;
-    if (wg_torn_rows(s->panel, &v, after) < 0) return -1;
-    out->torn = wg_torn(before, *room, after, v.w, v.h);
-    out->n = find(s, *room, v.w, v.h, half, out->mark);
+    if ((out->half ? search_half : search_full)(s, &v, *room, out) < 0) return -1;
     out->took_ms = wg_clock_busy() - from;
     out->all_ms = wg_clock_now() - began;
     return 0;

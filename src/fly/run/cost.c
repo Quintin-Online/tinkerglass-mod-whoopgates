@@ -65,11 +65,12 @@ void wg_cost_end(wg_cost *c, const wg_round *began, int gates) {
     memset(c->part, 0, sizeof c->part);
 }
 
-void wg_cost_search(wg_cost *c, double took_ms, double all_ms, double copy_ms, int markers, int torn) {
-    wg_cost_add(c, WG_SEARCH, took_ms);
-    wg_cost_add(c, WG_SEARCHED, all_ms);
-    wg_cost_add(c, WG_COPY, copy_ms);
-    c->found += markers > 0;
+void wg_cost_search(wg_cost *c, int size, double took_ms, double all_ms, double copy_ms, int markers, int torn) {
+    c->search[size].n++;
+    c->search[size].found += markers > 0;
+    c->search[size].took += took_ms;
+    c->search[size].all += all_ms;
+    c->search[size].copy += copy_ms;
     c->torn += torn;
     c->torn_found += torn && markers > 0;
 }
@@ -103,15 +104,22 @@ static void tell_waited(const wg_cost *c, double waited, double seconds, char *o
     if (c->waited >= 0 && waited >= 0) snprintf(out, n, "; waited for a core %.1f ms/s", (waited - c->waited) / seconds);
 }
 
-static void tell_search(const wg_cost *c, double seconds, char *out, size_t n) {
-    snprintf(out, n, "search %.0f ms, %.1f/s, each done after %.0f ms, copied in %.0f ms, tags in %d of %d; rows of two pictures in %d, tags in %d",
-             each(c, WG_SEARCH), c->times[WG_SEARCH] / seconds, each(c, WG_SEARCHED), each(c, WG_COPY), c->found, c->times[WG_SEARCH], c->torn, c->torn_found);
+static void tell_size(const wg_cost *c, int size, double seconds, char *out, size_t n) {
+    const int k = c->search[size].n, some = k ? k : 1;
+    snprintf(out, n, "%.1f/s of %.0f ms, done after %.0f, copied in %.0f, tags in %d of %d", k / seconds, c->search[size].took / some, c->search[size].all / some, c->search[size].copy / some, c->search[size].found, k);
 }
 
-static void tell_steps(const wg_cost *c, int gates, double seconds, const char *search, const char *idle, const char *waited) {
-    tgc_log('I', WG_APP, "%.1f pictures/s, %d gates, AprilTags read %d of %d; ms: look %.2f, track %.2f, at most %.0f (%.0f of work: %d places, %d thousand pixels), draw %.2f, show %.2f, in all %.2f, %.2f of work; %s%s%s",
+static void tell_search(const wg_cost *c, double seconds) {
+    char full[96], half[96];
+    tell_size(c, WG_FULL, seconds, full, sizeof full);
+    tell_size(c, WG_HALF, seconds, half, sizeof half);
+    tgc_log('I', WG_APP, "searches at full size: %s, rows of two pictures in %d, of these with tags %d; at half: %s", full, c->torn, c->torn_found, half);
+}
+
+static void tell_steps(const wg_cost *c, int gates, double seconds, const char *idle, const char *waited) {
+    tgc_log('I', WG_APP, "%.1f pictures/s, %d gates, AprilTags read %d of %d; ms: look %.2f, track %.2f, at most %.0f (%.0f of work: %d places, %d thousand pixels), draw %.2f, show %.2f, in all %.2f, %.2f of work%s%s",
             c->pictures / seconds, gates, c->read, c->wanted, each(c, WG_LOOK), each(c, WG_TRACK), c->longest.ms, c->longest.busy, c->longest.places, c->longest.pixels / 1000,
-            each(c, WG_DRAW), each(c, WG_SHOW), each(c, WG_WHOLE), each(c, WG_WORK), search, idle, waited);
+            each(c, WG_DRAW), each(c, WG_SHOW), each(c, WG_WHOLE), each(c, WG_WORK), idle, waited);
 }
 
 /* A line of its own: the log cuts a line at TG_LIMIT_LOG_LINE. */
@@ -149,11 +157,11 @@ void wg_cost_tell(wg_cost *c, int gates) {
     cores(&next.idle, &next.all);
     fetches(&next);
     if (c->since) {
-        char search[200], idle[32], waited[48];
-        tell_search(c, seconds, search, sizeof search);
+        char idle[32], waited[48];
         tell_idle(c, next.idle, next.all, idle, sizeof idle);
         tell_waited(c, next.waited, seconds, waited, sizeof waited);
-        tell_steps(c, gates, seconds, search, idle, waited);
+        tell_steps(c, gates, seconds, idle, waited);
+        tell_search(c, seconds);
         if (c->debug) {
             tell_gate(c, seconds);
             tell_parts(c, &next);

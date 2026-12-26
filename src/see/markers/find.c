@@ -4,7 +4,6 @@
 #include <stddef.h>
 
 #include "napa_core.h"
-#include "see/picture/half.h"
 #include "tg_whoopgates_contract.h"
 
 /* Every pixel is looked at, for markers of this many and more a side. In ten recordings of the goggles (2026-12-09, tag36h11) 910 of the 939 markers were found that this or
@@ -35,10 +34,12 @@ int wg_find(wg_finder *f, const uint8_t *picture, int w, int h, int stride, wg_m
     return n < 0 ? 0 : n;       /* no memory: the next picture may be read again */
 }
 
-int wg_find_half(wg_finder *f, const uint8_t *picture, int w, int h, uint8_t *half, wg_mark *out, int max) {
-    wg_half(picture, w, h, half);
-    const int n = wg_find(f, half, w / 2, h / 2, w / 2, out, max);
-    for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) { out[i].corner[k][0] *= 2; out[i].corner[k][1] *= 2; }
+int wg_find_half(wg_finder *f, const uint8_t *half, int w, int h, wg_mark *out, int max) {
+    const int n = wg_find(f, half, w, h, w, out, max);
+    for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) {
+        out[i].corner[k][0] *= 2;
+        out[i].corner[k][1] = 2 * out[i].corner[k][1] - 0.5;            /* its rows are the upper ones of two */
+    }
     return n;
 }
 
