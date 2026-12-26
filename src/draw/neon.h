@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 
-#define WG_TILE 32                                      /* pixels, each way */
+#define WG_TILE 16                                      /* pixels, each way */
 #define WG_TILES(length) (((length) + WG_TILE - 1) / WG_TILE)
 
 /* px: w x h, straight alpha, 0xAARRGGBB. tiles: WG_TILES(w) x WG_TILES(h), 1 where something is drawn. */
@@ -21,11 +21,8 @@ typedef struct { double x, y, r; } wg_bead;             /* a point of the tube's
 /* Lights the pixels round the line through n beads, of those within, a part of the canvas; closed: and back to the first. A brighter pixel stays. */
 void wg_neon_tube(const wg_canvas *c, wg_box within, const wg_bead *bead, int n, int closed, uint32_t rgb);
 
-/* the pixels of a w x h canvas's tile i */
-static inline wg_box wg_tile(int w, int h, int i) {
-    const int x = i % WG_TILES(w) * WG_TILE, y = i / WG_TILES(w) * WG_TILE;
-    return (wg_box){ x, y, w - x < WG_TILE ? w : x + WG_TILE, h - y < WG_TILE ? h : y + WG_TILE };
-}
+/* The next tiles of a w x h canvas, beside each other in a row, that a or b has: their pixels. i: where to look from, then where they end. 0: there are none. */
+int wg_tiles_run(const uint8_t *a, const uint8_t *b, int w, int h, int *i, wg_box *out);
 
 void wg_canvas_wipe(const wg_canvas *c);
 

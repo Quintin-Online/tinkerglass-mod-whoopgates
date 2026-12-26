@@ -1,7 +1,7 @@
 // neon.c: a tube with a light core in its colour and a glow round it.
 import assert from "node:assert/strict";
-import { hostC } from "../../../../../host/testing.ts";
-import { Flight } from "../../support/flight.ts";
+import { hostC } from "../../../../host/testing.ts";
+import { Flight } from "../support/flight.ts";
 
 const { before, test } = hostC;
 let f: Flight;
@@ -20,6 +20,11 @@ test("the middle is light, the edge in the colour, both solid; then a glow that 
   assert.ok(edge.a > 230 && edge.r < mid.r, JSON.stringify(edge));
   assert.ok(near.a > far.a && near.a < 230 && far.a > 0 && none.a === 0, JSON.stringify([near, far, none]));
   assert.ok(Math.abs(near.r - 0x1e) < 3 && Math.abs(near.g - 0x6e) < 3 && near.b > 252, JSON.stringify(near));
+});
+
+test("the glow goes on until it is too weak to be seen, and no further", () => {
+  const at = (radii: number) => [100, 50 + Math.round(10 * radii)], { px } = draw([20, 50, 10, 180, 50, 10], [at(3.4), at(3.5), at(3.7)]);
+  assert.ok(px[0].a >= 1 && px[1].a >= 1 && px[2].a === 0, JSON.stringify(px));
 });
 
 test("free ends are round", () => {
@@ -49,4 +54,10 @@ test("what is off the picture is left out, and one point is a dot", () => {
   for (const line of [[-40, 50, 5, 20, 50, 5], [190, 95, 9, 260, 140, 9], [30, -10, 5, 30, 120, 5]]) assert.ok(draw(line).lit > 0);
   assert.equal(draw([-500, -500, 5, -400, -400, 5]).lit, 0);
   assert.equal(draw([90, 50, 5, 90, 50, 5], [[90, 50]]).px[0].a, 255);
+});
+
+test("tiles beside each other in a row are one part, those of either list, and none goes on into the next row", () => {
+  // 5 x 2 tiles of 16 pixels, the last column and row cut short
+  assert.deepEqual(f.numbers("runs", [70, 20, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]), [0, 0, 48, 16, 64, 0, 70, 16, 0, 16, 16, 20]);
+  assert.equal(f.ask(["runs", [32, 16, 0, 0, 0, 0]])[0], "");
 });

@@ -1,4 +1,4 @@
-/* Changed for Whoop Gates on 2026-12-23: only tag36h11 is left of the nine families. */
+/* Changed for Whoop Gates on 2026-12-25: only tag36h10 is left of the nine families: napa_create and napa_tag36h11_code, which are for tag36h11, find none. */
 /* The tag families Napa detects, converted from upstream AprilTag into families/.
  *
  * Every family is a square `width` cells across whose outer ring of cells is the border, with a one-cell
@@ -23,9 +23,9 @@ typedef struct {
     const uint64_t *codes; /* a set bit is a white cell of the printed tag */
 } napa_family;
 
-#include "families/tag36h11.h"
+#include "families/tag36h10.h"
 
-static const napa_family napa_families[] = { NAPA_TAG36H11_FAMILY };
+static const napa_family napa_families[] = { NAPA_TAG36H10_FAMILY };
 #define NAPA_FAMILY_COUNT ((int)(sizeof napa_families / sizeof napa_families[0]))
 
 #endif

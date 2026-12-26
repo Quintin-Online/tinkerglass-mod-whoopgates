@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import device from "../../../../contract/device.json" with { type: "json" };
 import contract from "../../contract.json" with { type: "json" };
 import { built } from "./built.ts";
 
@@ -28,7 +29,7 @@ export const library = (name: string, flags: string[], [first, ...rest]: string[
 /** as its CMakeLists.txt and mod.json have it */
 export const buildNapa = () => library("libnapa.so", ["-O2", "-ffp-contract=off"], [join(NAPA, "napa_core.c")], [NAPA]);
 
-const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "setpriority", "napa_create", "napa_set_threads", "napa_detect_options"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
+const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "setpriority", "sched_setscheduler", "pthread_mutex_unlock", "tgc_read", "napa_create_family", "napa_set_threads", "napa_detect_options"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
 
 /** main with the mod's sources, the platform's screen toolkit and faults.c's failures; returns its path. */
 function build(name: string, main: string, more: string[] = []): string {
@@ -39,7 +40,7 @@ function build(name: string, main: string, more: string[] = []): string {
 }
 
 /** A program behind one of the console's rows. */
-export const buildProgram = (name: "setup" | "calibrate" | "fly") => build(name, join(SRC, name + ".c"));
+export const buildProgram = (name: "setup" | "calibrate" | "fly" | "sheets") => build(name, join(SRC, name + ".c"));
 export const buildDriver = () => build("driver", join(HERE, "driver.c"));
 /** The driver of the flight tests, with the simulated camera. */
 export const buildFlight = () => build("flight", join(HERE, "flight.c"), ["view.c", "noise.c"].map((f) => join(HERE, "../camera", f)));
@@ -50,6 +51,18 @@ export const buildDisplay = (without = "COMPLETE") => dirname(library("libduml_h
 export function putAr(root: string, props: Record<string, string> = {}): void {
   mkdirSync(join(root, "props"));
   for (const [name, value] of Object.entries({ "dji.arhome_service": "1", "init.svc.dji_arhome": "running", ...props })) writeFileSync(join(root, "props", name), value);
+}
+
+/** A setting of the mod on the goggles below root, as the console saves it. */
+export function putSetting(root: string, key: string, value: string): void {
+  mkdirSync(join(root, device.paths.config), { recursive: true });
+  writeFileSync(join(root, device.paths.config, "whoopgates.conf"), `${key}=${value}\n`);
+}
+
+/** What the kernel says of a thread on the goggles below root: how long it waited for a core, ns, and how many turns on one it had (clock.c). */
+export function putWaited(root: string, waited: number, turns = 3): void {
+  mkdirSync(join(root, "proc/thread-self"), { recursive: true });
+  writeFileSync(join(root, "proc/thread-self/schedstat"), `${turns && 5e6} ${waited} ${turns}\n`);
 }
 
 /** Which start of the goggles below root it is. */

@@ -1,5 +1,5 @@
 /*
- * tag.h — what an AprilTag of the family tag36h11 looks like: 8 x 8 squares, the outer ones black.
+ * tag.h — what an AprilTag of the gates' family (contract.json) looks like: 8 x 8 squares, the outer ones black.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */

@@ -25,6 +25,11 @@ test("in a simulated picture a marker is found, and its distance and turn are ri
   }
 });
 
+test("every number there is a marker for is read, the last one of the calibration page too", () => {
+  const { first, columns, rows } = contract.calibration;
+  for (const number of [1, contract.gate.max, first, first + columns * rows - 1]) assert.deepEqual(f.numbers("look", [number, 117.6, 1, 0, 0, 1000]).slice(0, 2), [1, number]);
+});
+
 test("a turned marker in a DJI O4 Wide's picture, clean or poor, is read turned as it is", () => {
   const { args, good, poor } = CAMERAS.find((c) => c.name === "DJI O4 Wide")!, fov = Number(args[1]), focal = Math.hypot(W, H) / rad(fov);
   const lens: Lens = [focal, focal, W / 2, H / 2, 0, 0], file = join(TMP, "turned.raw");
@@ -42,6 +47,15 @@ test("a marker of two pixels a cell is found, and where it is", () => {
   near(f.numbers("middle", [W, H], file), [MARK, W / 2, H / 2], 1, "number, x, y");       // the camera points up to a pixel beside it (view.c)
 });
 
+test("at half the picture's size a marker is found where it is at full size", () => {
+  const file = join(TMP, "half.raw");
+  for (const [aside, mm] of [[0, 1000], [25, 2000]]) {
+    f.ask(["marker_picture", [MARK, FOV, 0, aside, 20, mm], file]);
+    const [number, off] = f.numbers("find_half", [W, H], file);
+    assert.ok(number === MARK && off < 0.3, `${aside} degrees aside, ${mm} mm: ${number}, corners ${off} pixels off`);
+  }
+});
+
 test("a marker in a dim room is found, and in a grey picture none", () => {
   const file = join(TMP, "clear.raw"), dim = join(TMP, "dim.raw");
   f.ask(["marker_picture", [MARK, FOV, 0, 0, 0, 1000], file]);
@@ -52,12 +66,12 @@ test("a marker in a dim room is found, and in a grey picture none", () => {
   assert.deepEqual([50, 40, 10].map(found), [String(MARK), String(MARK), ""]);
 });
 
-test("a marker with two of its cells wrong is read, with five it is not", () => {
+test("a marker with two of its cells wrong, or three beside each other, is read, with five it is not", () => {
   const file = join(TMP, "whole.raw"), spoilt = join(TMP, "spoilt.raw"), MM = 1000, CELL = FOCAL * contract.gate.marker_mm / MM / 8;
   f.ask(["marker_picture", [MARK, FOV, 0, 0, 0, MM], file]);
-  const read = (wrong: number) => {
+  const read = (wrong: number, cells = [[2, 2], [4, 3], [3, 5], [5, 5], [5, 1]]) => {
     const px = readFileSync(file);
-    for (const [row, column] of [[2, 2], [4, 3], [3, 5], [5, 5], [5, 1]].slice(0, wrong))
+    for (const [row, column] of cells.slice(0, wrong))
       for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
         const at = Math.round(H / 2 + (row - 4) * CELL + y) * W + Math.round(W / 2 + (column - 4) * CELL + x);
         px[at] = 255 - px[at];
@@ -65,7 +79,8 @@ test("a marker with two of its cells wrong is read, with five it is not", () => 
     writeFileSync(spoilt, px);
     return f.ask(["find", [W, H, 0, 0, W, H], spoilt])[0];
   };
-  assert.deepEqual([0, 1, 2, 5].map(read), [String(MARK), String(MARK), String(MARK), ""]);
+  assert.deepEqual([0, 1, 2, 5].map((wrong) => read(wrong)), [String(MARK), String(MARK), String(MARK), ""]);
+  assert.equal(read(3, [[2, 2], [2, 3], [3, 3]]), String(MARK));
 });
 
 test("without memory for its work a picture has no markers", () => {

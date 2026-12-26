@@ -15,11 +15,14 @@ function shown({ seen = 0, fresh = 0, next = -1, todo = TODO.LEFT, distance = 0 
   return { frame: all.slice(0, PARTS), top: all[PARTS], bottom: all[PARTS + 1] };
 }
 
-test("every part that is missing has a frame, the next one another than the rest, and a part that was seen none", () => {
+/** How much more red than blue: amber has a lot, grey hardly any. */
+const warm = (c: number) => (c >> 16 & 255) - (c & 255);
+
+test("every part that is missing has a grey frame, the next one an amber one, and a part that was seen none", () => {
   const seen = 0b10011, next = 6, { frame } = shown({ seen, next });
   const others = frame.filter((_, i) => i !== next && !(seen >> i & 1));
   assert.ok(others[0] && others.every((c) => c === others[0]), String(others));
-  assert.ok(frame[next] && frame[next] !== others[0]);
+  assert.ok(warm(frame[next]) > 100 && Math.abs(warm(others[0])) < 40, `${frame[next].toString(16)}, ${others[0].toString(16)}`);
   frame.forEach((c, i) => { if (seen >> i & 1) assert.equal(c, 0, `part ${i}`); });
 });
 

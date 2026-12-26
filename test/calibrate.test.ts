@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import device from "../../../contract/device.json" with { type: "json" };
 import { linuxC } from "../../../host/testing.ts";
 import { tmpDir } from "../../../host/leftovers.ts";
@@ -98,6 +99,19 @@ test("without a picture it says so, and goes on when there is one", async () => 
   await says(g, "No picture from the drone");
   putVideo(g.root, VIDEO, pages[2]);
   await says(g, "Turn the nose");
+});
+
+test("the log says of every picture taken how many looks it took, counted anew", async () => {
+  const { g } = calibrate(), looks = () => [...log(g).join("\n").matchAll(/taken after (\d+) looks/g)].map((m) => Number(m[1]));
+  await until("the first picture", () => looks().length === 1);
+  putVideo(g.root, { ...VIDEO, on: false });
+  await sleep(700);
+  putVideo(g.root, VIDEO, pages[1]);
+  await until("the second one", () => looks().length === 2);
+  putVideo(g.root, VIDEO, pages[2]);
+  await until("the third one", () => looks().length === 3);
+  const [, waited, soon] = looks();
+  assert.ok(waited > 5 && soon < waited, `${waited}, then ${soon}`);
 });
 
 test("a picture whose memory cannot be read is none", async () => {

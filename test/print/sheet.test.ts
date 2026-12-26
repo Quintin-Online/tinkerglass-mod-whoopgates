@@ -1,5 +1,6 @@
 // sheet.c, tag.c: find.c finds the right markers on the printed pages, at their true size.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostC } from "../../../../host/testing.ts";
@@ -37,8 +38,14 @@ const plain = (n: number) => Array<string>(n).fill("square small red left");
 const LOOKS = G.shapes.flatMap((a) => G.sizes.flatMap((b) => G.colours.flatMap((c) => G.sides.map((d) => `${a} ${b} ${c} ${d}`))));
 const markers = (gates: string[]) => ask(bin, {}, ["markers", gatesField(gates)])[0].split(" ").map(Number);
 
-test("a marker is drawn as AprilTag 3.4.5 draws it (apriltag_to_image, without the white round it)", () => {
-  assert.deepEqual(ask(bin, {}, ["tag", "567"])[0].split(" "), ["########", "#.###.##", "#.##.###", "####.#.#", "#..##.##", "#.###..#", "##....##", "########"]);
+test("a marker is drawn as AprilTag has it (tag36h10.c at 8948f956: its code's bits at bit_x, bit_y, a set one white)", () => {
+  assert.deepEqual(ask(bin, {}, ["tag", "1261"])[0].split(" "), ["########", "#.#.#..#", "#....#.#", "#.#.#..#", "##....##", "##..#..#", "##.##..#", "########"]);
+});
+
+test("every marker the pages can have is drawn as AprilTag has it (the same, each on a line, as SHA-256)", () => {
+  const numbers = Array.from({ length: C.first + C.columns * C.rows - 1 }, (_, i) => String(i + 1));
+  const drawn = ask(bin, {}, ...numbers.map((n) => ["tag", n]));
+  assert.equal(createHash("sha256").update(drawn.map((l) => l + "\n").join("")).digest("hex"), "89e42af2c4b9995750134d10754c854e322bd065b93495bbb1fcadfdc08981b3");
 });
 
 test("a page for each gate, with that gate's marker at its size and in the middle, on every paper", () => {
@@ -52,7 +59,7 @@ test("a page for each gate, with that gate's marker at its size and in the middl
       const [{ left, right, top, bottom, upright }] = found;
       assert.ok(upright, `gate ${gate} is turned`);
       assert.ok(near(right - left, G.marker_mm) && near(bottom - top, G.marker_mm), `${right - left} x ${bottom - top}`);
-      assert.ok(near(left + right, page.width), `${left} ${right}`);
+      assert.ok(near(left + right, page.width) && near(top, G.marker_top_mm), `${left} ${right} ${top}`);
       assert.match(text(page), new RegExp(`^Gate ${gate}$`, "m"));
     }
   }
@@ -99,13 +106,12 @@ test("every page has a line to check the printed size with", () => {
 });
 
 test("a gate's page says what it looks like, how to put it up and on which side the gate appears", () => {
-  const all = make(["square small red left", "octagon large purple right"], "A4");
+  const all = make(["square small red left", "octagon large purple right", "circle small red above", "circle small red below"], "A4");
   assert.match(text(all[0]), /^square, small, red$/m);
   assert.match(text(all[1]), /^octagon, large, purple$/m);
-  assert.equal(all.length, 3);
-  [["left", "right"], ["right", "left"]].forEach(([side, other], i) => {
+  assert.equal(all.length, 5);
+  ["to the LEFT of", "to the RIGHT of", "ABOVE", "BELOW"].forEach((where, i) => {
     assert.match(text(all[i]), /upright/);
-    assert.match(text(all[i]), new RegExp(`to the ${side.toUpperCase()} of this sheet`));
-    assert.doesNotMatch(text(all[i]), new RegExp(`\\b${other}\\b`, "i"));
+    assert.match(text(all[i]), new RegExp(`^The gate appears ${where} this sheet\\.$`, "m"));
   });
 });

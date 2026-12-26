@@ -51,43 +51,56 @@ static int look(eye *e, wg_calibration *c, wg_video *v) {
     return wg_calibration_see(c, mark, wg_find(e->finder, e->room, v->w, v->h, v->w, mark, MARKS), ms);
 }
 
+/* How far it is: what is on the screen, the parts just seen and since when, and the looks since the last picture taken and how long they took */
+typedef struct { wg_guide shown; unsigned fresh; int64_t fresh_ms, took; int looks; } progress;
+
+/* The lens, if the pictures tell it. 1; 0: another picture is needed; -2: there can be no more. */
+static int tell_lens(const wg_calibration *c, wg_lens *lens) {
+    wg_fitted how;
+    if (wg_calibration_lens(c, lens, &how) == 0) {
+        tgc_log('I', WG_APP, "lens %d x %d: %.1f %.1f %.1f %.1f %.4f %.4f, off by %.2f pixels, from %d pictures", c->w, c->h, lens->fx, lens->fy, lens->cx, lens->cy, lens->k1, lens->k2, how.error, c->n);
+        return 1;
+    }
+    if (c->seen == WG_ALL_PARTS) tgc_log('I', WG_APP, "lens not told by %d pictures: off by %.2f pixels, focal length sure to %.1f %%", c->n, how.error, how.unsure * 100);
+    return c->n == WG_VIEWS ? -2 : 0;
+}
+
+/* A picture was taken; before: the parts seen until then. The next one tells what is to be done now. */
+static void show_taken(tg_ui *ui, const wg_video *v, const wg_calibration *c, unsigned before, progress *p) {
+    tgc_log('I', WG_APP, "calibrate: taken after %d looks of %d ms", p->looks, (int)(p->took / p->looks));
+    p->looks = 0;
+    p->took = 0;
+    p->fresh = c->seen & ~before;
+    p->fresh_ms = tgc_mono_ms();
+    if (c->seen == WG_ALL_PARTS) show(ui, v, &(wg_guide){ c->seen, p->fresh, c->next, WG_TAKEN, 0 }, 0);
+    p->shown.todo = NONE;
+}
+
+static void show_todo(tg_ui *ui, const wg_video *v, const wg_calibration *c, int todo, progress *p) {
+    if (tgc_mono_ms() - p->fresh_ms > FRESH_MS) p->fresh = 0;
+    const wg_guide now = { c->seen, p->fresh, c->next, todo, todo == WG_CLOSER || todo == WG_FURTHER ? c->distance_pct : 0 };
+    if (memcmp(&now, &p->shown, sizeof now)) show(ui, v, &now, now.todo == p->shown.todo && now.distance_pct == p->shown.distance_pct);
+    p->shown = now;
+}
+
 /* Has the drone turned until its pictures tell the lens. 1, or 0 when the user goes back, -1 without memory, -2 when
  * there are as many pictures as there can be and they do not tell it, -3 when the user leaves the console. */
 static int pictures(tg_ui *ui, eye *e, wg_calibration *c, wg_lens *lens) {
-    int64_t took = 0;
-    wg_guide shown = { .todo = NONE };
-    unsigned fresh = 0;
-    int64_t fresh_ms = 0;
-    for (int looks = 0;;) {
+    progress p = { .shown = { .todo = NONE } };
+    for (;;) {
         wg_video v;
-        int64_t from = tgc_mono_ms();
+        const int64_t from = tgc_mono_ms();
         const unsigned before = c->seen;
-        int todo = look(e, c, &v);
+        const int todo = look(e, c, &v);
         if (todo == -2) return -1;
-        took += tgc_mono_ms() - from;
-        looks++;
+        p.took += tgc_mono_ms() - from;
+        p.looks++;
         if (todo == WG_TAKEN) {
-            wg_fitted how;
-            tgc_log('I', WG_APP, "calibrate: taken after %d looks of %d ms", looks, (int)(took / looks));
-            looks = 0;
-            took = 0;
-            fresh = c->seen & ~before;
-            fresh_ms = tgc_mono_ms();
-            if (c->seen == WG_ALL_PARTS) show(ui, &v, &(wg_guide){ c->seen, fresh, c->next, WG_TAKEN, 0 }, 0);
-            shown.todo = NONE;
-            if (wg_calibration_lens(c, lens, &how) == 0) {
-                tgc_log('I', WG_APP, "lens %d x %d: %.1f %.1f %.1f %.1f %.4f %.4f, off by %.2f pixels, from %d pictures", c->w, c->h, lens->fx, lens->fy, lens->cx, lens->cy, lens->k1, lens->k2, how.error, c->n);
-                return 1;
-            }
-            if (c->seen == WG_ALL_PARTS) tgc_log('I', WG_APP, "lens not told by %d pictures: off by %.2f pixels, focal length sure to %.1f %%", c->n, how.error, how.unsure * 100);
-            if (c->n == WG_VIEWS) return -2;
-        } else {                                /* taken: the next picture tells what is to be done now */
-            if (tgc_mono_ms() - fresh_ms > FRESH_MS) fresh = 0;
-            const wg_guide now = { c->seen, fresh, c->next, todo, todo == WG_CLOSER || todo == WG_FURTHER ? c->distance_pct : 0 };
-            if (memcmp(&now, &shown, sizeof now)) show(ui, &v, &now, now.todo == shown.todo && now.distance_pct == shown.distance_pct);
-            shown = now;
-        }
-        int key = tg_ui_key(ui, BETWEEN_MS);
+            show_taken(ui, &v, c, before, &p);
+            const int told = tell_lens(c, lens);
+            if (told) return told;
+        } else show_todo(ui, &v, c, todo, &p);
+        const int key = tg_ui_key(ui, BETWEEN_MS);
         if (key == TG_UI_BACK) return 0;
         if (key == TG_UI_EXIT) return -3;
     }

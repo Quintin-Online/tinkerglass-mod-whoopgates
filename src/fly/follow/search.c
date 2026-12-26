@@ -5,11 +5,13 @@
 #include <stdlib.h>
 
 #include "app.h"
-#include "fly/run/cost.h"
+#include "fly/run/clock.h"
 #include "see/picture/panel.h"
 #include "see/picture/torn.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
+
+#define WHOLE_EVERY 3           /* so many searches, one at full size: the others, at half of it, do not find a marker far away. */
 
 struct wg_search {
     pthread_t thread;
@@ -18,31 +20,51 @@ struct wg_search {
     wg_sighting last;           /* under lock */
     wg_panel *panel;
     wg_finder *finder;
+    int turn;                   /* searches so far, up to WHOLE_EVERY */
 };
 
-/* 0, or -1 when there is no picture; room grows with the picture: the copy, and twice the rows that tell whether it is torn */
+/* Room for what a search reads of the picture: all of it, and twice the rows that tell whether that is torn. It grows with the picture. NULL: no memory */
+static uint8_t *room_for(const wg_video *v, uint8_t **room, size_t *size) {
+    const size_t need = (size_t)v->w * (size_t)(v->h + 2 * WG_TORN_ROWS(v->h));
+    if (need <= *size) return *room;
+    free(*room);
+    *room = malloc(need);
+    *size = *room ? need : 0;
+    return *room;
+}
+
+/* The markers in the whole picture; copy: room_for's. 0, or -1 when it cannot be read. */
+static int search_full(wg_search *s, const wg_video *v, uint8_t *copy, wg_sighting *out) {
+    uint8_t *before = copy + (size_t)v->w * (size_t)v->h, *after = before + (size_t)v->w * WG_TORN_ROWS(v->h);
+    if (wg_torn_rows(s->panel, v, before) < 0) return -1;
+    const double copying = wg_clock_now();
+    if (wg_panel_copy(s->panel, v, 0, 0, v->w, v->h, copy, v->w) < 0) return -1;
+    out->copy_ms = wg_clock_now() - copying;
+    if (wg_torn_rows(s->panel, v, after) < 0) return -1;
+    out->torn = wg_torn(before, copy, after, v->w, v->h);
+    out->n = wg_find(s->finder, copy, v->w, v->h, v->w, out->mark, WG_MARKS);
+    return 0;
+}
+
+/* The same at half its size, without a copy of it. */
+static int search_half(wg_search *s, const wg_video *v, uint8_t *half, wg_sighting *out) {
+    const double copying = wg_clock_now();
+    if (wg_panel_half(s->panel, v, half) < 0) return -1;
+    out->copy_ms = wg_clock_now() - copying;
+    out->n = wg_find_half(s->finder, half, v->w / 2, v->h / 2, out->mark, WG_MARKS);
+    return 0;
+}
+
+/* 0, or -1 when there is no picture */
 static int look(wg_search *s, uint8_t **room, size_t *size, wg_sighting *out) {
     wg_video v;
-    if (wg_panel_look(s->panel, &v) < 0) return -1;
-    const size_t whole = (size_t)v.w * (size_t)v.h, some = (size_t)v.w * WG_TORN_ROWS(v.h), need = whole + 2 * some;
-    if (need > *size) {
-        free(*room);
-        *room = malloc(need);
-        *size = *room ? need : 0;
-        if (!*room) return -1;
-    }
-    *out = (wg_sighting){ .w = v.w, .h = v.h };
-    const double from = wg_cost_busy(), began = wg_cost_now();
-    uint8_t *before = *room + whole, *after = before + some;
-    if (wg_torn_rows(s->panel, &v, before) < 0) return -1;
-    const double copying = wg_cost_now();
-    if (wg_panel_copy(s->panel, &v, 0, 0, v.w, v.h, *room, v.w) < 0) return -1;
-    out->copy_ms = wg_cost_now() - copying;
-    if (wg_torn_rows(s->panel, &v, after) < 0) return -1;
-    out->torn = wg_torn(before, *room, after, v.w, v.h);
-    out->n = wg_find(s->finder, *room, v.w, v.h, v.w, out->mark, WG_MARKS);
-    out->took_ms = wg_cost_busy() - from;
-    out->all_ms = wg_cost_now() - began;
+    if (wg_panel_look(s->panel, &v) < 0 || !room_for(&v, room, size)) return -1;
+    *out = (wg_sighting){ .w = v.w, .h = v.h, .half = s->turn != 0 };
+    s->turn = (s->turn + 1) % WHOLE_EVERY;
+    const double from = wg_clock_busy(), began = wg_clock_now();
+    if ((out->half ? search_half : search_full)(s, &v, *room, out) < 0) return -1;
+    out->took_ms = wg_clock_busy() - from;
+    out->all_ms = wg_clock_now() - began;
     return 0;
 }
 
@@ -78,7 +100,7 @@ wg_search *wg_search_begin(void) {
 }
 
 int wg_search_take(wg_search *s, wg_sighting *out) {
-    pthread_mutex_lock(&s->lock);
+    if (pthread_mutex_trylock(&s->lock)) return 0;         /* it is just being written, by a thread that may have to wait for a core: the next picture takes it */
     int fresh = s->fresh;
     if (fresh) *out = s->last;
     s->fresh = 0;

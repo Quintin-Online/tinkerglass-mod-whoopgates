@@ -11,11 +11,11 @@ import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
 import { Flight } from "./support/flight.ts";
 import { allOff, Goggles, until } from "./support/goggles.ts";
-import { buildDisplay, buildProgram, putAr, putBoot } from "./support/unit.ts";
+import { buildDisplay, buildProgram, putAr, putBoot, putSetting } from "./support/unit.ts";
 
 const { after, afterEach, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-fly-");
-let bin = "", display = "", picture = Buffer.alloc(0);
+let bin = "", display = "", picture = Buffer.alloc(0), distant = picture;         // distant: its marker is 14 pixels wide
 const FOV = 117.6, FOCAL = 1080 / (FOV * Math.PI / 180 / 2 / Math.hypot(0.5 * 4 / 3, 0.5));
 before(() => {
   bin = buildProgram("fly");
@@ -24,12 +24,14 @@ before(() => {
   const flight = new Flight();
   flight.ask(["marker_picture", [flight.marker("circle medium green right"), FOV, 1, 0, 0, 2000], file]);
   picture = readFileSync(file);
+  flight.ask(["marker_picture", [flight.marker("circle medium green right"), FOV, 0, 0, 0, FOCAL * contract.gate.marker_mm / 14], file]);
+  distant = readFileSync(file);
 });
 afterEach(allOff);
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 /** clock: the time that passes for the program's waits, ms, instead of the real one (faults.c). */
-interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number; before?: (run: string) => void }
+interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number; debug?: boolean; before?: (run: string) => void }
 /** No wait of the program takes long. */
 const NO_WAIT = 1e9;
 const LENS = `1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`;
@@ -43,6 +45,7 @@ function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
     putCores(root, 1);
     putAr(root);
     putBoot(root, "one");
+    if (o.debug !== undefined) putSetting(root, "debug", o.debug ? "1" : "0");
     o.before?.(run);
   }
   const g = new Goggles(bin, TMP, { TG_DATA_DIR: data, TG_RUN_DIR: run, WG_PANE: join(root, "pane"), HAL_CALLS: join(root, "calls"), LD_LIBRARY_PATH: o.pane === false ? "/nowhere" : display, ...o.clock === undefined ? {} : { CLOCK: clock }, ...o.env }, args, root);
@@ -111,23 +114,55 @@ test("a place the display refuses is asked for again, and said once", async () =
   assert.equal(p.log().match(/ E whoopgates.*cannot be at place 2: -7/g)?.length, 1);
 });
 
+/** What the log says of the searches at each size: how many there were, and how many found a tag. */
+function searches(log: string) {
+  const [found, of, foundHalf, ofHalf] = / searches at full size: .*, tags in (\d+) of (\d+), rows .*; at half: .*, tags in (\d+) of (\d+)\n/.exec(log)!.slice(1).map(Number);
+  return { full: { found, of }, half: { found: foundHalf, of: ofHalf } };
+}
+
+/** Searches as slow as on the goggles, so that each is counted before the next is done, and what waits for ten more of them. */
+function slowSearches(name: string) {
+  const file = join(TMP, name), begun = () => existsSync(file) ? readFileSync(file, "utf8").split("\n").length - 1 : 0;
+  return { env: { SEARCHED: file, SEARCH_TAKES: "40" }, ten: async () => { const before = begun(); await until("ten searches", () => begun() >= before + 10); } };
+}
+
 test("it says in the log how long everything takes", async () => {
-  const p = fly({}, ["toggle"]);
+  const p = fly({ debug: true });
   await until("the gate", () => green(p.pane));
   putCores(p.g.root, 2);
   p.g.stop();
   assert.equal(await p.g.ended(), 0);
-  assert.match(p.log(), /pictures\/s.*AprilTags read (?!0 of)\d+ of \d+.*look [\d.]+.*track [\d.]+.*draw [\d.]+.*show [\d.]+.*search [\d.]+ ms, [\d.]+\/s, each done after [\d.]+ ms, copied in [\d.]+ ms, tags in [1-9]\d* of \d+; rows of two pictures in 0, tags in 0; cores idle 30 %/);
+  assert.match(p.log(), / with a gate: [\d.]+ pictures\/s of [\d.]+ ms, [\d.]+ of work, (?:[\d.]+ waiting for a core, )?\d+ longer than 17 ms/);
+  const work = Object.fromEntries([.../with a gate, ms of work: (.*?);/.exec(p.log())![1].matchAll(/([a-z ]+) ([\d.]+)/g)].map((m) => [m[1].trim(), Number(m[2])]));
+  for (const part of ["copy in", "read", "hold", "wipe", "tubes", "copy out", "push"]) assert.ok(["copy in", "wipe"].includes(part) ? work[part] >= 0 : work[part] > 0, `${part}: ${JSON.stringify(work)}`);
+  assert.match(p.log(), /real-time threads, ms\/s: .*; may use \d+ of \d+ cores/);
+  assert.match(p.log(), /pictures\/s.*AprilTags read (?!0 of)\d+ of \d+.*look [\d.]+.*track [\d.]+.*draw [\d.]+.*show [\d.]+.*; cores idle 30 %/);
+  const { full, half } = searches(p.log());
+  assert.ok(full.found + half.found > 0, "the gate came from a search");
+  assert.match(p.log(), /, rows of two pictures in 0, of these with tags 0; at half: /);
+});
+
+test("unless the setting Debug log is on, the log has no line of its own for the pictures with a gate", async () => {
+  for (const debug of [undefined, false]) {
+    const p = fly({ debug });
+    await until("the gate", () => green(p.pane));
+    p.g.stop();
+    assert.equal(await p.g.ended(), 0);
+    assert.match(p.log(), /pictures\/s, 1 gates/);
+    assert.doesNotMatch(p.log(), /with a gate|real-time threads/);
+  }
 });
 
 test("without a marker nothing is drawn", async () => {
-  const p = fly({ memory: Buffer.alloc(1440 * 1080, 110) });
+  const slow = slowSearches("searched-grey"), p = fly({ debug: true, memory: Buffer.alloc(1440 * 1080, 110), env: slow.env });
   await until("its status", () => p.status().includes("value=On"));
-  await sleep(600);
+  await slow.ten();
   p.g.stop();
   assert.equal(await p.g.ended(), 0);
-  assert.ok(Number(p.log().match(/search \d+ ms, ([\d.]+)\/s/)?.[1]) > 0, "it has searched");
+  const { full, half } = searches(p.log());
+  assert.ok(full.of > 0 && half.of > 0 && full.found + half.found === 0, p.log());
   assert.ok(!p.calls().includes("display_push_frame"));
+  assert.doesNotMatch(p.log(), /with a gate/);
 });
 
 test("a picture whose memory cannot be read brings no gates, and the switch still ends it", async () => {
@@ -137,7 +172,7 @@ test("a picture whose memory cannot be read brings no gates, and the switch stil
   p.g.stop();
   assert.equal(await p.g.ended(), 0);
   assert.ok(!p.calls().includes("display_push_frame"));
-  assert.match(p.log(), /tags in 0 of 0/);
+  assert.deepEqual(searches(p.log()), { full: { found: 0, of: 0 }, half: { found: 0, of: 0 } });
 });
 
 test("the search does not wait for all that other programs do", async () => {
@@ -150,8 +185,52 @@ test("the search does not wait for all that other programs do", async () => {
 test("following the gates comes before the goggles' other programs, the search does not", async () => {
   const file = join(TMP, "priority"), p = fly({ env: { PRIORITY: file } });
   await until("the gate", () => green(p.pane));
-  assert.equal(readFileSync(file, "utf8"), "1 0 -10 1\n", "asked for once, for the first thread alone");
+  assert.equal(readFileSync(file, "utf8"), "thread 0 0 0 first\nreal time 1 0 1 first\n", "asked for once, for the first thread alone, after the search has begun, and as the least of the real-time ones");
+  assert.match(p.log(), /following the gates comes first/);
   assert.doesNotMatch(p.log(), /waits its turn/);
+});
+
+test("when it may not run in real time it asks to come before most", async () => {
+  const file = join(TMP, "nice"), p = fly({ env: { PRIORITY: file, NO_REAL_TIME: "1" } });
+  await until("the gate", () => green(p.pane));
+  assert.equal(readFileSync(file, "utf8"), "thread 0 0 0 first\nnice 1 0 -10 first\n");
+  assert.match(p.log(), /following the gates is not real-time: Operation not permitted/);
+  assert.doesNotMatch(p.log(), /comes first|waits its turn/);
+});
+
+test("it rests after every picture, so that it never keeps a core to itself", async () => {
+  const slept = join(TMP, "slept"), p = fly({ env: { SLEPT: slept } }), pushes = () => p.calls().filter((c) => c === "display_push_frame").length;
+  await until("some pictures", () => pushes() > 20);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  const rests = readFileSync(slept, "utf8").split("\n").filter((ms) => ms === "1").length;
+  assert.ok(rests >= pushes(), `${rests} rests, ${pushes()} pictures`);
+});
+
+test("the whole picture is searched at half its size, and every third time at its full one, from the first on", async () => {
+  const searched = join(TMP, "searched"), p = fly({ env: { SEARCHED: searched } }), widths = () => existsSync(searched) ? readFileSync(searched, "utf8").trimEnd().split("\n").map(Number) : [];
+  await until("seven searches", () => widths().length >= 7);
+  assert.deepEqual(widths().slice(0, 7), [1440, 720, 720, 1440, 720, 720, 1440]);
+});
+
+test("the log tells the searches at full size, which alone find a marker far away, from those at half", async () => {
+  const slow = slowSearches("searched-distant"), p = fly({ memory: distant, env: slow.env });
+  await until("the gate, from a search at full size", () => p.calls().includes("display_push_frame"));
+  await slow.ten();
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  const { full, half } = searches(p.log());
+  assert.ok(full.found > 0 && half.of > 0 && half.found === 0, p.log());
+});
+
+test("it does not wait for a search that is busy with its answer", async () => {
+  const p = fly({ env: { SEARCH_HOLDS: "300" } });
+  await until("its status", () => p.status().includes("value=On"));
+  await sleep(1000);
+  p.g.stop();
+  assert.equal(await p.g.ended(), 0);
+  const pictures = Number(/([\d.]+) pictures\/s/.exec(p.log())![1]);
+  assert.ok(pictures > 30, `${pictures} pictures a second`);
 });
 
 test("when it may not come first the gates are shown all the same, and the log says so", async () => {
@@ -165,7 +244,7 @@ test("the log says how long a picture took in all, and how much of that was work
   await until("the gate", () => green(p.pane));
   p.g.stop();
   assert.equal(await p.g.ended(), 0);
-  const [all, work] = p.log().match(/show [\d.]+, in all ([\d.]+), ([\d.]+) of work;/)!.slice(1).map(Number);
+  const [all, work] = p.log().match(/show [\d.]+, in all ([\d.]+), ([\d.]+) of work(?:;|\n)/)!.slice(1).map(Number);
   assert.ok(work > 0 && work <= all + 0.1, `${work} of ${all}`);
 });
 
@@ -313,7 +392,7 @@ test("an AR service that a killed run left stopped is started again", async () =
 
 test("after a restart of the goggles a service another mod has stopped is left to that mod, also when a run was cut off before it", async () => {
   const p = fly();
-  await until("the gate", () => green(p.pane));
+  await until("the overlay, told in the log", () => p.log().includes("the overlay shows"));
   await p.g.off();
   putBoot(p.g.root, "two");
   const next = fly({}, ["toggle"], p.g);

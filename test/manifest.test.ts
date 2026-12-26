@@ -12,6 +12,11 @@ test("the manifest is a valid mod with the ID and name the owner chose", () => {
   assert.deepEqual([m.id, m.name], ["whoopgates", "Whoop Gates"]);
 });
 
+test("the debug log is off by default", () => {
+  const { config } = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
+  assert.deepEqual([config?.debug?.type, config?.debug?.default], ["bool", false]);
+});
+
 test("every mod that Send over Wi-Fi tells the user to switch on is required", () => {
   const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
   assert.deepEqual(Object.keys(m.requires ?? {}).sort(), ["airdrop", "core.display", "core.menu", "network"]);

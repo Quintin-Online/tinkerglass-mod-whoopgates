@@ -6,12 +6,10 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/resource.h>
 #include <unistd.h>
 
 #include "app.h"
@@ -20,7 +18,10 @@
 #include "fly/follow/flight.h"
 #include "fly/follow/follow.h"
 #include "fly/follow/search.h"
+#include "fly/run/clock.h"
 #include "fly/run/cost.h"
+#include "fly/run/first.h"
+#include "fly/run/others.h"
 #include "fly/run/pace.h"
 #include "fly/run/switch.h"
 #include "lens/keep.h"
@@ -30,7 +31,6 @@
 #include "tgc.h"
 
 #define CRASH_S 2
-#define FIRST -10               /* setpriority(2): 0 is usual, less comes earlier */
 #define AR_WAIT_MS 2000         /* the platform kills a program 3 s after asking it to end */
 
 static const int CRASHES[] = { SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE };
@@ -117,9 +117,16 @@ static int fit(work *w, const folders *f, const wg_video *v) {
     return wg_overlay_fit(&w->overlay, v->panel_w, v->panel_h) < 0 ? fails(f, "The overlay cannot be shown", "Is OverLap or PC Display on? See the log") : 0;
 }
 
+/* The setting Debug log, as the console saves it (docs/mods.md, config: a bool is 1 or 0). */
+static int debug_log(void) {
+    char on[TGC_CFG_VALUE];
+    return tgc_cfg_get(WG_APP, "debug", on, sizeof on) >= 0 && !strcmp(on, "1");
+}
+
 /* What drawing the gates needs. 0, or what main returns; ar_ours: ar.h */
 static int get_ready(const folders *f, work *w, int ar_ours) {
     if (wg_ar_stop(AR_WAIT_MS, ar_ours, &stop) < 0 && !stop) return fails(f, "The overlay cannot be shown", "DJI's AR service does not stop. See the log");
+    w->cost.debug = debug_log();
     const int found = wg_lens_load(f->data, w->lens_size, &w->lens);
     w->no_lens = found <= 0;
     if (w->no_lens) return fails(f, lens_first(found), "Open Calibrate lens");
@@ -134,9 +141,9 @@ typedef struct { wg_video v, before; wg_pace pace; int seen, fits; } view;
 
 static void look(work *w, view *p, int64_t now) {
     if (p->seen && !wg_pace_look(&p->pace, now)) return;
-    const double from = wg_cost_now();
+    const double from = wg_clock_now();
     p->seen = wg_panel_look(w->panel, &p->v) == 0;
-    if (p->seen) wg_cost_add(&w->cost, WG_LOOK, wg_cost_now() - from);
+    if (p->seen) wg_cost_add(&w->cost, WG_LOOK, wg_clock_now() - from);
     wg_overlay_place(&w->overlay, wg_panel_place(w->panel));
 }
 
@@ -154,51 +161,53 @@ static void wait_without(const folders *f, work *w, const char *value, const cha
 static void take_search(work *w, const wg_video *v, int64_t now) {
     wg_sighting s;
     if (!wg_search_take(w->search, &s)) return;
-    wg_cost_search(&w->cost, s.took_ms, s.all_ms, s.copy_ms, s.n, s.torn);
+    wg_cost_search(&w->cost, s.half ? WG_HALF : WG_FULL, s.took_ms, s.all_ms, s.copy_ms, s.n, s.torn);
     if (s.w == v->w && s.h == v->h) wg_flight_hint(&w->flight, s.mark, s.n, now);
 }
 
 static void draw_over(const folders *f, work *w, const wg_video *v, int64_t now) {
-    const double from = wg_cost_now(), busy = wg_cost_busy();
+    const wg_round began = wg_cost_begin(&w->cost);
     w->cost.pictures++;
     say(f, "green", "On", "Looking for the gates' AprilTags", 0);
     take_search(w, v, now);
     wg_follow(&w->flight, w->panel, v, w->finder, w->room, now, &w->cost);
     wg_overlay_draw(&w->overlay, &w->flight, v, &w->cost);
-    wg_cost_add(&w->cost, WG_WHOLE, wg_cost_now() - from);
-    wg_cost_add(&w->cost, WG_WORK, wg_cost_busy() - busy);
+    wg_cost_end(&w->cost, &began, w->overlay.shown);
+}
+
+/* A picture of another size than the last, or the first. 0, or what main returns */
+static int resized(const folders *f, work *w, view *p) {
+    tgc_log('I', WG_APP, "picture %d x %d on a panel of %d x %d", p->v.w, p->v.h, p->v.panel_w, p->v.panel_h);
+    p->fits = fit(w, f, &p->v);
+    return p->fits > 0 ? p->fits : 0;
 }
 
 /* The next picture, or a wait for it. 0, or what main returns */
 static int next(const folders *f, work *w, view *p) {
     const int64_t now = tgc_mono_ms();
-    if (now - w->cost.since >= TG_FLY_LOG_MS) wg_cost_tell(&w->cost, w->overlay.shown);
+    if (wg_cost_due(&w->cost, now)) wg_cost_tell(&w->cost, w->overlay.shown);
     look(w, p, now);
     if (!p->seen) { wait_without(f, w, "No picture", "Waiting for the drone"); return 0; }
     const int wait = wg_pace_wait(&p->pace, p->v.address, now);
     if (wait) { tgc_sleep_ms(wait); return 0; }
-    if (!same_size(&p->v, &p->before)) {
-        tgc_log('I', WG_APP, "picture %d x %d on a panel of %d x %d", p->v.w, p->v.h, p->v.panel_w, p->v.panel_h);
-        p->fits = fit(w, f, &p->v);
-        if (p->fits > 0) return p->fits;
-    }
+    const int failed = same_size(&p->v, &p->before) ? 0 : resized(f, w, p);
+    if (failed) return failed;
     p->before = p->v;
     if (p->fits < 0) wait_without(f, w, "Waiting", "The lens is for a picture of another shape");       /* a video from the Album, or another camera */
-    else draw_over(f, w, &p->v, now);
+    else {
+        draw_over(f, w, &p->v, now);
+        wg_rest();
+    }
     return 0;
-}
-
-/* Ahead of the goggles' other programs, which keep all four cores busy: in a flight's log of 2026-12-10 the longest followings were for three quarters waiting for a core.
- * Behind the analog video, whose threads are real-time ones (tinkerglass, mods/analog/view/view.c:51). The search, begun before, stays as it is. */
-static void come_first(void) {
-    if (setpriority(PRIO_PROCESS, 0, FIRST) < 0) tgc_log('W', WG_APP, "following the gates waits its turn: %s", strerror(errno));
 }
 
 static int show_gates(const folders *f, work *w, int ar_ours) {
     view p = { 0 };
     int result = get_ready(f, w, ar_ours);
-    if (!result) come_first();
+    wg_others *others = w->cost.debug && !result ? wg_others_begin() : NULL;
+    if (!result) wg_come_first();
     while (!result && !stop) result = next(f, w, &p);
+    wg_others_tell(others);
     if (result) return result;
     wg_cost_tell(&w->cost, w->overlay.shown);
     unlink(f->status);

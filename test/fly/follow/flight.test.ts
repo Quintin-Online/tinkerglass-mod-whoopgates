@@ -1,4 +1,4 @@
-// flight.c: from a marker's corners to a gate over the picture.
+// flight.c and tubes.c: from a marker's corners to a gate over the picture.
 import assert from "node:assert/strict";
 import { hostC } from "../../../../../host/testing.ts";
 import contract from "../../../contract.json" with { type: "json" };
@@ -30,6 +30,15 @@ test("the gate stands beside its marker, at its size, in its colour", () => {
   const [left] = f.numbers("pixel", [...LENS, BESIDE - G.openings_mm[1] / 2 - 2 * G.tube_mm, 0, 3000]), [right] = f.numbers("pixel", [...LENS, BESIDE + G.openings_mm[1] / 2 + 2 * G.tube_mm, 0, 3000]);
   near([got.w], [right - left], 4);
   assert.ok((got.rgb >> 8 & 255) > (got.rgb >> 16 & 255) + 60 && (got.rgb >> 8 & 255) > (got.rgb & 255) + 60, got.rgb.toString(16));
+});
+
+test("a gate above or below stands there, at its size", () => {
+  const up = G.marker_top_mm + G.marker_mm / 2, off = G.clear_mm + 2 * G.tube_mm + G.openings_mm[1] / 2;      // from the marker's middle to the paper's top; from the paper's edge to the gate's middle
+  for (const [side, y] of [["above", -up - off], ["below", Math.max(...contract.paper.height_mm) - up + off]] as const) {
+    const got = draw(0, [see(0, 0, [0, 0, 3000], f.marker(`circle medium green ${side}`))]), r = G.openings_mm[1] / 2 + 2 * G.tube_mm;
+    near([got.x, got.y], f.numbers("pixel", [...LENS, 0, y, 3000]), 3, side);
+    near([got.h], [f.numbers("pixel", [...LENS, 0, y + r, 3000])[1] - f.numbers("pixel", [...LENS, 0, y - r, 3000])[1]], 4, side);
+  }
 });
 
 test("a marker seen from the side has its gate turned as much", () => {
@@ -74,6 +83,30 @@ test("flying past, only the part of a gate the lens can see is drawn", () => {
   for (const shape of ["circle", "arch", "square"]) {
     const [n, x0, , x1] = f.ask(wide, see(0, 90, [-300, 0, 150], f.marker(`${shape} small red right`)), ["draw", [0, 0, 0, 3000, 2000]]).at(-1)!.split(" ").map(Number);
     assert.ok(n === 1 && x1 - x0 > 100 && x1 < ahead, `${shape}: ${x0} to ${x1}`);
+  }
+});
+
+test("a gate far away has a line of two pixels at least, and one right before the lens a line of 64 at most", () => {
+  const solid = (at: number[]) => Number(f.ask(course(), see(0, 0, at), ["solid", [0, 0, 0, W, H]]).at(-1)), far = [0, 0, 20000], close = [-200, 0, 100];
+  const round = Math.PI * draw(0, [see(0, 0, far)]).w;
+  assert.ok(solid(far) > 2 * round, `${solid(far)} pixels on ${round}`);
+  assert.ok(solid(close) > 0 && solid(close) < 1.1 * 64 * H, `${solid(close)} pixels from the top to the bottom`);
+});
+
+test("an arch is open at its feet", () => {
+  const { x, y, h } = draw(0, [see(0, 0, [0, 0, 3000], f.marker("arch medium green right"))]);
+  assert.equal(f.ask(course(), see(0, 0, [0, 0, 3000], f.marker("arch medium green right")), ["lit", [0, x, y + h / 2 - 3]]).at(-1), "0");
+  assert.equal(f.ask(course(), see(0, 0, [0, 0, 3000], f.marker("arch medium green right")), ["lit", [0, x, y - h / 2 + 2]]).at(-1), "1");
+});
+
+test("the part of a gate the lens can see is in one piece, wherever its line begins", () => {
+  // the sheet stands along the way, 30 cm to the right; the gate begins beside the drone and ends behind it
+  const ahead = 1500, wide: [string, number[]] = ["flight", [LENS[0], LENS[1], ahead, 1000, LENS[4], LENS[5], 3000, 2000]];
+  for (const shape of contract.gate.shapes) {
+    const [box, pieces] = f.ask(wide, see(0, -90, [300, 0, 150], f.marker(`${shape} small red left`)), ["draw", [0, 0, 0, 3000, 2000]], ["pieces", [0, 0, 0, 3000, 2000]]).slice(-2);
+    const [n, x0, , x1] = box.split(" ").map(Number);
+    assert.ok(n === 1 && x1 - x0 > 100 && x0 > ahead, `${shape}: ${x0} to ${x1}`);
+    assert.equal(pieces, "1", shape);
   }
 });
 

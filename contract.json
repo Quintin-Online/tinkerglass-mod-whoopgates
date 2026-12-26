@@ -1,24 +1,30 @@
 {
   "$comment": "Values only Whoop Gates uses (docs/mods.md, A mod's own contract). gen/tg_whoopgates_contract.h is generated from this file.",
+  "marker": {
+    "$family": "the AprilTags on the printed pages, by their name in third_party/napa/families",
+    "family": "tag36h10"
+  },
   "gate": {
     "shapes": ["square", "circle", "arch", "hexagon", "octagon"],
     "sizes": ["small", "medium", "large"],
-    "colours": ["red", "orange", "yellow", "green", "blue", "purple"],
-    "$sides": "where the gate stands, seen by the pilot who faces its marker: beside it, so that nobody flies into the marker",
-    "sides": ["left", "right"],
+    "colours": ["red", "orange", "yellow", "green", "blue", "purple", "pink"],
+    "$sides": "where the gate stands, seen by the pilot who faces its marker: off the sheet, so that nobody flies into the marker",
+    "sides": ["left", "right", "above", "below"],
     "$alike": "so many gates that look the same have markers of their own: a marker's number stands for the look and which of them it is",
     "alike": 3,
     "$max": "gates in one course: a marker for every look there is, as many times",
-    "max": 540,
+    "max": 1260,
     "$marker_mm": "the printed marker's black square, the same on every paper",
     "marker_mm": 160,
+    "$marker_top_mm": "from the paper's top edge to it",
+    "marker_top_mm": 72,
     "$openings_mm": "the openings of real gates, a size's in its place: NewBeeDrone Micro Race Gate 16.5 in (racedayquads.com), MultiGP Tiny Whoop class (multigp.com/?p=17105), Tiny Whoop Cube Gate V2 62 cm (tinywhoop.com)",
     "openings_mm": [420, 483, 620],
     "$rgb": "a colour's in its place",
-    "rgb": ["ff1e1e", "ff7808", "ffdc00", "14e63c", "1e6eff", "a028ff"],
+    "rgb": ["ff1e1e", "ff7808", "ffdc00", "14e63c", "1e6eff", "a028ff", "ff50b4"],
     "$tube_mm": "the radius of the tube a gate is drawn as",
     "tube_mm": 19,
-    "$clear_mm": "between the widest sheet and the tube",
+    "$clear_mm": "between the largest sheet and the tube",
     "clear_mm": 60
   },
   "store": {
@@ -32,16 +38,17 @@
     "ahead_ms": 20,
     "$search_pct": "how much of one processor core the search of the whole picture may take",
     "search_pct": 40,
-    "$log_ms": "how often the log tells how long everything took",
-    "log_ms": 10000,
+    "$log_ms": "how often the log tells how long everything took; debug_log_ms: with the setting Debug log",
+    "log_ms": 60000,
+    "debug_log_ms": 10000,
     "$state": "in the mod's run folder: whose process shows the gates, for the switch in the console",
     "state": "fly.state",
     "$status": "there too: what the mod's page and Home say",
     "status": "status"
   },
   "calibration": {
-    "$first": "the sheet's markers are numbered from here, left to right and down: the last ones of the family",
-    "first": 567,
+    "$first": "the sheet's markers are numbered from here, left to right and down: the last ones there are",
+    "first": 1261,
     "columns": 4,
     "rows": 5,
     "marker_mm": 32,
@@ -72,6 +79,12 @@
     "$regcfg": "the display driver's texts: its registers, and which layers are on",
     "regcfg": "/proc/display/regcfg",
     "plane": "/proc/display/plane"
+  },
+  "page": {
+    "$answers": "what src/sheets.c says to the mod's page in the web app: the answers of src/print/card.h in their order, and to what is not a list of gates",
+    "answers": ["saved", "no card", "full", "failed", "no memory", "wrong"],
+    "$wait_ms": "for the page to connect, and to say which gates",
+    "wait_ms": 10000
   },
   "card": {
     "$path": "where the goggles mount the microSD card",

@@ -1,5 +1,5 @@
 /*
- * shape.h — a gate's line, beside its marker: points on the marker's sheet (pose.h's axes, mm from the
+ * shape.h — a gate's line, beside, above or below its marker: points on the marker's sheet (pose.h's axes, mm from the
  * marker's middle).
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
