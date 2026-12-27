@@ -8,6 +8,9 @@
 
 #include "race/trail.h"
 
+/* The last sights, which say how it flies, the last one first. How many; 0 of an empty trail. */
+int wg_path_sights(const wg_trail *t, const wg_sight *out[WG_TRAIL]);
+
 /* at: where it meets the plane, on the marker's axes, mm. 0, or -1: it was not coming nearer, or that is too long after the last sight to be known. */
 int wg_path_end(const wg_trail *t, double at[2]);
 

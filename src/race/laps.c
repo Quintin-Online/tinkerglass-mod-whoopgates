@@ -24,7 +24,7 @@ static int first_gate(wg_laps *l, const wg_route *r, const wg_pass *p) {
         return start(l, r, p, WG_LAP_AGAIN);
     }
     const int sure = p->verdict == WG_THROUGH && l->started.verdict == WG_THROUGH;
-    wg_times_add(&l->times, (wg_time){ p->ms - l->started.ms, sure && p->read && l->started.read }, sure);
+    wg_times_add(&l->times, p->ms - l->started.ms, sure);
     return start(l, r, p, WG_LAP_DONE);
 }
 

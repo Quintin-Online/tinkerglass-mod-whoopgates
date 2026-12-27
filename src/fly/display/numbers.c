@@ -22,7 +22,7 @@ static double strength(double away, int is_next) { return fmin(fmax((away - NEAR
 static void draw(const wg_canvas *c, wg_box within, int number, wg_letter l) {
     char text[12];
     snprintf(text, sizeof text, "%d", number);
-    l.x -= wg_text_width(text, l.high) / 2.0;
+    l.x -= wg_text_width(text, l.high, l.style) / 2.0;
     wg_text_draw(c, within, text, l);
 }
 
@@ -37,6 +37,6 @@ void wg_numbers_draw(const wg_flight *f, int64_t ms, const wg_route *r, int next
         wg_shape_opening(&gate, middle, &half);
         if (wg_flight_spot(f, &p, middle[0], middle[1] - half - 2 * TG_GATE_TUBE_MM, at, &away) < 0) continue;
         const int high = STEP * (int)lround(fmin(fmax(OF_GATE * 2 * half * focal / away, HIGH_MIN), HIGH_MAX) / STEP);
-        draw(c, picture, i + 1, (wg_letter){ at[0] + dx, at[1] + dy - GAP, strength(away, i == next), high, WG_WHITE });
+        draw(c, picture, i + 1, (wg_letter){ at[0] + dx, at[1] + dy - GAP, strength(away, i == next), high, WG_EDGED, WG_WHITE });
     }
 }

@@ -8,7 +8,7 @@
 
 #include "race/trail.h"
 
-/* The time, ms. read: from the sights there; or 0, worked out from those nearest to it, at worst it is the time of the nearest one. The trail is not empty. */
-double wg_line_when(const wg_trail *t, int *read);
+/* The time, ms: from the sights there, or from those nearest to it; at worst it is the time of the nearest one. The trail is not empty. */
+double wg_line_when(const wg_trail *t);
 
 #endif

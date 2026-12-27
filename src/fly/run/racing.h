@@ -11,10 +11,11 @@
 #include "race/pass.h"
 #include "race/race.h"
 
-typedef struct { wg_race race; wg_passes passes; wg_desk *desk; int on[WG_SWITCHES]; } wg_racing;
+/* debug: the setting Debug log */
+typedef struct { wg_race race; wg_passes passes; wg_desk *desk; int on[WG_SWITCHES], debug; } wg_racing;
 
 /* As wg_desk_open. 0, or -1 */
-int wg_racing_open(wg_racing *r, const char *folder, void (*learn_first)(void));
+int wg_racing_open(wg_racing *r, const char *folder, int debug, void (*learn_first)(void));
 
 /* The flight begins anew. */
 void wg_racing_begin(wg_racing *r);

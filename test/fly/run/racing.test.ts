@@ -18,7 +18,7 @@ type Cmd = [string, ...(string | number[])[]];
 const DATA = "/data-dir", LOST = 1e6;
 
 /** Goggles with these switches and this track saved. */
-function goggles(on: { learn?: number; timer?: number; numbers?: number } = {}, track?: number[]) {
+function goggles(on: { learn?: number; timer?: number; numbers?: number; debug?: number } = {}, track?: number[]) {
   const root = mkdtempSync(join(TMP, "goggles-")), config = join(root, device.paths.config), data = join(root, DATA), conf = join(config, "whoopgates.conf");
   for (const d of [config, data, join(root, device.paths.log)]) mkdirSync(d, { recursive: true });
   const set = (values: Record<string, number>) => Object.entries(values).map(([k, v]) => k + "=" + v + "\n").join("");
@@ -26,7 +26,7 @@ function goggles(on: { learn?: number; timer?: number; numbers?: number } = {}, 
   const file = join(data, contract.store.track);
   if (track) writeFileSync(file, track.join(" ") + "\n");
   const env = { TG_ROOT: root, ...putSchema(root) };
-  return { root, data, conf, ask: (...cmds: Cmd[]) => f.ask(env, ["racing", [], data], ...cmds, ["racing_close"]).slice(1, -1),
+  return { root, data, conf, ask: (...cmds: Cmd[]) => f.ask(env, ["racing", [on.debug ?? 0], data], ...cmds, ["racing_close"]).slice(1, -1),
            saved: () => existsSync(file) ? readFileSync(file, "utf8") : "", settings: () => readFileSync(conf, "utf8") };
 }
 const switched = (learn: number, timer: number, numbers: number): Cmd => ["racing_switched", [learn, timer, numbers]];
@@ -43,8 +43,8 @@ test("Gate numbers shows the saved track's, the next one marked, without a board
 
 test("Lap timer shows the board: laps over the saved track", () => {
   const said = goggles({ timer: 1 }, [A, B, C]).ask(switched(0, 1, 0), shows(1000), fly(10000, A, B, C, A), see(20400), shows(20500));
-  assert.equal(said[1], "no numbers / [LAP 1][TIME 00.0][NEXT 1]|");
-  assert.match(said[4], /^no numbers \/ \[LAP 2\]\[TIME 00\.\d\]\[NEXT 2\]\|\[LAST 09\.00 good\]\[BEST 09\.00\]$/);
+  assert.equal(said[1], "no numbers / [LAP 1][TIME 0.00][NEXT 1]|");
+  assert.match(said[4], /^no numbers \/ \[LAP 2\]\[TIME 0\.\d\d\]\[NEXT 2\]\|\[LAST 9\.00 good\]\[BEST 9\.00 good\]$/);
 });
 
 test("Learn track learns, saves the track, switches itself off, and lap 1 is on its way", () => {
@@ -52,7 +52,7 @@ test("Learn track learns, saves the track, switches itself off, and lap 1 is on 
   const said = g.ask(switched(1, 1, 1), shows(1000), fly(10000, A, B), shows(15000), fly(16000, C, A), see(20400), shows(20500), switched(0, 1, 1));
   assert.deepEqual([said[0], said[1]], ["seen 0", "no numbers / [LEARNING 0]|"]);
   assert.equal(said[3], `${A} / [LEARNING 1]|`, "B is known a little after it was flown through");
-  assert.match(said[6], new RegExp(`^${A} ${B}\\* ${C} / \\[LAP 1\\]\\[TIME 0\\d\\.\\d\\]\\[NEXT 2\\]\\|$`));
+  assert.match(said[6], new RegExp(`^${A} ${B}\\* ${C} / \\[LAP 1\\]\\[TIME \\d\\.\\d\\d\\]\\[NEXT 2\\]\\|$`));
   assert.equal(said[7], "seen 0");
   assert.equal(g.saved(), `${A} ${B} ${C}\n`);
   assert.deepEqual(g.settings(), "learn=0\ntimer=1\nnumbers=1\n", "the other switches stay");
@@ -102,9 +102,9 @@ test("a damaged track is none, and the log says so", () => {
 test("when the picture goes the lap is dropped, what was just flown through still counts, and the first gate is next", () => {
   const g = goggles({ timer: 1, numbers: 1 }, [A, B]);
   const said = g.ask(switched(0, 1, 1), fly(10000, A, B, A), ["racing_lost", [17050]], shows(17100), ["racing_lost", [17200]], shows(17300), see(LOST), shows(LOST));
-  assert.match(said[3], new RegExp(`^${A}\\* ${B} / \\[LAP 2\\]\\[TIME 00\\.0\\]\\[NEXT 1\\]\\|\\[LAST 06\\.00 good\\]\\[BEST 06\\.00\\]$`));
+  assert.match(said[3], new RegExp(`^${A}\\* ${B} / \\[LAP 2\\]\\[TIME 0\\.00\\]\\[NEXT 1\\]\\|\\[LAST 6\\.00 good\\]\\[BEST 6\\.00 good\\]$`));
   assert.match(said[5], /LAP 2.*NEXT 1/);
-  assert.match(said[7], /LAP 2\]\[TIME 00\.0\]\[NEXT 1/, "nothing is told twice");
+  assert.match(said[7], /LAP 2\]\[TIME 0\.00\]\[NEXT 1/, "nothing is told twice");
 });
 
 test("when the picture goes while learning, learning begins anew and the saved track stays", () => {
@@ -130,7 +130,7 @@ test("after a track was learned Lap timer off and on asks for none, and another 
 test("Learn track on and off again: the old track stays, its lap does not", () => {
   const g = goggles({ timer: 1 }, [A, B]), set = (values: string): Cmd => ["racing_set", [], g.conf, values];
   const said = g.ask(switched(0, 1, 0), fly(10000, A), see(11400), set("timer=1 learn=1"), switched(1, 1, 0), set("timer=1 learn=0"), switched(0, 1, 0), shows(20000));
-  assert.equal(said.at(-1), "no numbers / [LAP 1][TIME 00.0][NEXT 1]|");
+  assert.equal(said.at(-1), "no numbers / [LAP 1][TIME 0.00][NEXT 1]|");
   assert.equal(g.saved(), `${A} ${B}\n`);
 });
 
@@ -142,6 +142,21 @@ test("when Learn track cannot be switched off, the track learned stays all the s
     assert.doesNotMatch(said.at(-1)!, /LEARNING/);
     assert.deepEqual([g.saved(), g.settings()], [`${A} ${B}\n`, "learn=1\ntimer=1\n"]);
   } finally { chmodSync(config, 0o755); }
+});
+
+test("with Debug log the log says where the drone was seen last, for a gate it was not told to fly through", () => {
+  const said = (debug: number, ...cmds: Cmd[]) => {
+    const g = goggles({ debug });
+    g.ask(switched(0, 0, 0), ...cmds);
+    return readFileSync(join(g.root, device.paths.log, device.files.log), "utf8").split("\n").flatMap((l) => / (AprilTag .*)/.exec(l)?.[1] ?? []);
+  };
+  const beside: Cmd[] = [["racing_near", [10000, A, 610]], see(11000)], not = `AprilTag ${A} out of view near its gate: not known`;
+  const [told, ...rows] = said(1, ...beside);
+  assert.equal(told, not);
+  const sights = rows.flatMap((r) => r.replace(`AprilTag ${A} was seen, ms before and mm: `, "").split(", "));
+  assert.deepEqual(sights, Array.from({ length: 26 }, (_, i) => `${i * 20} -610 -460 ${-1400 - i * 40}`), "all that say how it flew");
+  assert.deepEqual(said(0, ...beside), [not]);
+  assert.equal(said(1, fly(10000, A), see(11400)).length, 1, "nothing more of a gate flown through");
 });
 
 test("a flight that begins anew forgets what was seen, not the race", () => {

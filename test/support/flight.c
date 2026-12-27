@@ -13,6 +13,7 @@
 #include "fly/follow/flight.h"
 #include "draw/letter.h"
 #include "draw/neon.h"
+#include "draw/box.h"
 #include "draw/text.h"
 #include "fly/display/numbers.h"
 #include "fly/display/places.h"
@@ -269,12 +270,8 @@ static void on_path(void) {
     else say(at, 2);
 }
 
-/* when the drone was at the clock's line, and whether that was read there */
-static void on_line_when(void) {
-    int read;
-    const double ms = wg_line_when(&trail, &read);
-    printf("%.3f %s", ms, read ? "read" : "worked out");
-}
+/* when the drone was at the clock's line */
+static void on_line_when(void) { printf("%.3f", wg_line_when(&trail)); }
 
 static wg_route route;
 static void say_route(void) { for (int i = 0; i < route.n; i++) printf(" %d", route.number[i]); }
@@ -300,7 +297,7 @@ static void on_route_load(void) {
     say_route();
 }
 
-static void say_time(const char *what, const wg_time *t) { if (t->ms > 0) printf(" %s %s%.0f", what, t->read ? "" : "~", t->ms); }
+static void say_time(const char *what, double ms) { if (ms > 0) printf(" %s %.0f", what, ms); }
 
 static wg_laps laps;
 /* the track's markers: a race over it begins */
@@ -308,14 +305,14 @@ static void on_laps(void) {
     memset(&laps, 0, sizeof laps);
     take_route();
 }
-/* marker, verdict, ms, read: what comes of it, the lap's number, the next gate's, and the times */
+/* marker, verdict, ms: what comes of it, the lap's number, the next gate's, and the times */
 static void on_flown(void) {
     static const char *const said[] = { "nothing", "started", "gate", "done", "missed", "again" };
-    printf("%s", said[wg_laps_pass(&laps, &route, &(wg_pass){ .number = (int)num[0], .verdict = (int)num[1], .ms = num[2], .read = (int)num[3] })]);
+    printf("%s", said[wg_laps_pass(&laps, &route, &(wg_pass){ .number = (int)num[0], .verdict = (int)num[1], .ms = num[2] })]);
     if (laps.running) printf(" lap %d next %d", laps.times.laps + 1, laps.next + 1);
-    say_time("last", &laps.times.last);
-    say_time("best", &laps.times.best);
-    say_time("best3", &laps.times.best3);
+    say_time("last", laps.times.last);
+    say_time("best", laps.times.best);
+    say_time("best3", laps.times.best3);
 }
 static void on_landed(void) { wg_laps_stop(&laps); }
 static void on_route(void) { say_route(); }
@@ -323,7 +320,7 @@ static void on_route(void) { say_route(); }
 static wg_flight race_flight;
 static wg_passes passes;
 static wg_pass told_last;
-static void on_race_time(void) { printf("%.0f %s", told_last.ms, told_last.read ? "read" : "worked out"); }
+static void on_race_time(void) { printf("%.0f", told_last.ms); }
 static void on_race_begin(void) {
     memset(&race_flight, 0, sizeof race_flight);
     wg_pass_begin(&passes);
@@ -846,27 +843,43 @@ static void on_letter(void) {
     const wg_canvas c = { px, tiles, w, h };
     const uint32_t before = words[2] ? (uint32_t)strtoul(words[2], NULL, 16) : 0;
     for (int i = 0; i < w * h; i++) px[i] = before;
-    wg_letter_draw(&c, (wg_box){ (int)num[6], (int)num[7], (int)num[8], (int)num[9] }, words[1][0], &(wg_letter){ num[2], num[3], num[5], (int)num[4], WG_WHITE });
-    if (before) printf("%08x %08x", px[0], px[(int)num[11] * w + (int)num[10]]);
-    else if (num[10] > 0) for (int i = 0; i < w * h; i++) putchar(px[i] >> 24 > 127 && (px[i] & 255) > 127 ? '1' : '0');
+    wg_letter_draw(&c, (wg_box){ (int)num[7], (int)num[8], (int)num[9], (int)num[10] }, words[1][0], &(wg_letter){ num[2], num[3], num[5], (int)num[4], (int)num[6], WG_WHITE });
+    if (before) printf("%08x %08x", px[0], px[(int)num[12] * w + (int)num[11]]);
+    else if (num[11] > 0) for (int i = 0; i < w * h; i++) putchar(px[i] >> 24 > 127 && (px[i] & 255) > 127 ? '1' : '0');
     else say_canvas(&c);
     free(px);
     free(tiles);
 }
 
-/* height; the character */
-static void on_letter_width(void) { printf("%d", wg_glyph_width(words[1][0], (int)num[0])); }
+/* w, h, a box, how round, its colour and alpha; what every pixel is before: how many are not told of, and all of them */
+static void on_box(void) {
+    const int w = (int)num[0], h = (int)num[1];
+    uint32_t *px = calloc((size_t)w * (size_t)h, 4);
+    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
+    const uint32_t before = (uint32_t)strtoul(words[1], NULL, 16);
+    for (int i = 0; i < w * h; i++) px[i] = before;
+    wg_box_fill(&(wg_canvas){ px, tiles, w, h }, (wg_box){ (int)num[2], (int)num[3], (int)num[4], (int)num[5] }, (int)num[6], (uint32_t)num[7], num[8]);
+    int untold = 0;
+    for (int i = 0; i < w * h; i++) untold += px[i] != before && !tiles[i / w / WG_TILE * WG_TILES(w) + i % w / WG_TILE];
+    printf("%d ", untold);
+    for (int i = 0; i < w * h; i++) printf("%08x", px[i]);
+    free(px);
+    free(tiles);
+}
 
-/* w, h, x, bottom, high, rgb; the text: its width, and what is on the canvas */
+/* height, style; the character */
+static void on_letter_width(void) { printf("%d", wg_glyph_width(words[1][0], (int)num[0], (int)num[1])); }
+
+/* w, h, x, bottom, high, rgb, style; the text: its width, and what is on the canvas */
 static void on_text(void) {
     const int w = (int)num[0], h = (int)num[1];
     uint32_t *px = calloc((size_t)w * (size_t)h, 4);
     uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
     const wg_canvas c = { px, tiles, w, h };
     int coloured = 0;
-    wg_text_draw(&c, (wg_box){ 0, 0, w, h }, words[1], (wg_letter){ num[2], num[3], 1, (int)num[4], (uint32_t)num[5] });
+    wg_text_draw(&c, (wg_box){ 0, 0, w, h }, words[1], (wg_letter){ num[2], num[3], 1, (int)num[4], (int)num[6], (uint32_t)num[5] });
     for (int i = 0; i < w * h; i++) coloured += (px[i] & 0xffffff) == (uint32_t)num[5];
-    printf("%d %d ", wg_text_width(words[1], (int)num[4]), coloured);
+    printf("%d %d ", wg_text_width(words[1], (int)num[4], (int)num[6]), coloured);
     say_canvas(&c);
     free(px);
     free(tiles);
@@ -883,9 +896,9 @@ static void on_race_learn(void) { wg_race_learn(&race); }
 static void on_race_give_up(void) { wg_race_give_up(&race); }
 static void on_race_land(void) { wg_laps_stop(&race.laps); }
 
-/* marker, verdict, the time at the line, whether it was read there, the time it is known, ms: whether the track is learned, and the track */
+/* marker, verdict, the time at the line, the time it is known, ms: whether the track is learned, and the track */
 static void on_race_pass(void) {
-    printf("%d", wg_race_pass(&race, &(wg_pass){ .number = (int)num[0], .verdict = (int)num[1], .ms = num[2], .read = (int)num[3] }, (int64_t)num[4]));
+    printf("%d", wg_race_pass(&race, &(wg_pass){ .number = (int)num[0], .verdict = (int)num[1], .ms = num[2] }, (int64_t)num[3]));
     route = race.route;
     say_route();
 }
@@ -895,11 +908,12 @@ static int learn_firsts;
 static void on_learn_first(void) { __atomic_add_fetch(&learn_firsts, 1, __ATOMIC_SEQ_CST); }
 
 /* the mod's data folder */
+/* whether Debug log is on */
 static void on_racing(void) {
     memset(&race_flight, 0, sizeof race_flight);
     memset(&racing, 0, sizeof racing);
     learn_firsts = 0;
-    printf("%d", wg_racing_open(&racing, words[1], on_learn_first));
+    printf("%d", wg_racing_open(&racing, words[1], (int)num[0], on_learn_first));
 }
 /* learn, timer, numbers: waits until the race sees them so, at most 5 s, in pictures without a marker from ms on. How often it was told that a track is to be learned first */
 static void on_racing_switched(void) {
@@ -911,12 +925,12 @@ static void on_racing_switched(void) {
     } while (tgc_mono_ms() < end);
     printf("%s %d", tgc_mono_ms() < end ? "seen" : "not seen", __atomic_load_n(&learn_firsts, __ATOMIC_SEQ_CST));
 }
-/* A gate is flown at from ms on, for 0.6 s, from 2.6 m to 1.4 m: its marker is still in view */
+/* A gate is flown at from ms on, for 0.6 s, from 2.6 m to 1.4 m, so far beside its middle: its marker is still in view */
 static void on_racing_near(void) {
     const int gate = (int)num[1] - 1;
     if (!race_flight.n) race_flight.met[race_flight.n++] = gate;
     for (int t = 0; t <= 600; t += 20) {
-        race_flight.track[gate] = (wg_track){ .known = 1, .ms = (int64_t)num[0] + t, .pose = { .at = { 0, 460, 2600 - 2 * t } } };
+        race_flight.track[gate] = (wg_track){ .known = 1, .ms = (int64_t)num[0] + t, .pose = { .at = { num[2], 460, 2600 - 2 * t } } };
         wg_racing_see(&racing, &race_flight, (int64_t)num[0] + t);
     }
 }
@@ -996,19 +1010,20 @@ static void on_places(void) {
     uint32_t *px = calloc((size_t)w * (size_t)h, 4);
     uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
     const wg_canvas c = { px, tiles, w, h };
-    wg_places_draw(&wg_places_usual, &b, &c);
+    wg_places_draw(&b, &c);
     for (int side = 0; side < 2; side++) {
-        int n = 0, red = 0, green = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
+        int n = 0, red = 0, green = 0, white = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
         for (int i = 0; i < w * h; i++) {
             const int x = i % w, y = i / w, r = px[i] >> 16 & 255, g = px[i] >> 8 & 255;
             if (!(px[i] >> 24) || x * 2 / w != side) continue;
             n++;
             red += r > g + 80;
             green += g > r + 80;
+            white += r > 200 && g > 200 && (px[i] & 255) > 200;
             x0 = x < x0 ? x : x0; x1 = x > x1 ? x : x1;
             y0 = y < y0 ? y : y0; y1 = y > y1 ? y : y1;
         }
-        printf("%s%d %d %d %d %d %d %d", side ? " " : "", n, red, green, x0, y0, x1, y1);
+        printf("%s%d %d %d %d %d %d %d %d", side ? " " : "", n, red, green, white, x0, y0, x1, y1);
     }
     free(px);
     free(tiles);
@@ -1337,7 +1352,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

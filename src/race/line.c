@@ -44,14 +44,11 @@ static int by_sights(const wg_trail *t, int64_t from, int64_t to, double *ms) {
     return *ms < -FAR_MS || *ms > (double)(to - from) + FAR_MS ? -1 : 0;
 }
 
-double wg_line_when(const wg_trail *t, int *read) {
+double wg_line_when(const wg_trail *t) {
     const wg_sight *first = first_inside(t), *nearest = first ? first : wg_trail_back(t, 0);
-    const int seen = first && came_from_outside(t, first);
     int64_t from = nearest->ms - NEAREST_MS, to = nearest->ms;          /* lost before the line */
     if (first) { from = first->ms; to = from + NEAREST_MS; }
-    if (seen) { from = first->ms - ROUND_MS; to = first->ms + ROUND_MS; }
+    if (first && came_from_outside(t, first)) { from = first->ms - ROUND_MS; to = first->ms + ROUND_MS; }
     double ms;
-    const int known = by_sights(t, from, to, &ms) == 0;
-    *read = known && seen && ms >= 0 && ms <= (double)(to - from);
-    return known ? (double)from + ms : (double)nearest->ms;
+    return by_sights(t, from, to, &ms) == 0 ? (double)from + ms : (double)nearest->ms;
 }

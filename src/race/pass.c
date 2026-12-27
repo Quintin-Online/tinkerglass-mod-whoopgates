@@ -48,7 +48,7 @@ static int verdict(int number, const wg_trail *t) {
 static void tell(int number, const wg_trail *t, wg_pass *out) {
     out->number = number;
     out->verdict = verdict(number, t);
-    out->ms = wg_line_when(t, &out->read);
+    out->ms = wg_line_when(t);
 }
 
 int wg_pass_next(wg_passes *p, const wg_flight *f, int64_t ms, wg_pass *out) {
@@ -58,6 +58,7 @@ int wg_pass_next(wg_passes *p, const wg_flight *f, int64_t ms, wg_pass *out) {
         const int64_t seen = wg_trail_back(t, 0)->ms;
         const int again = p->through[k] && seen - p->through[k] <= AGAIN_MS;
         if (!again) tell(f->met[k] + 1, t, out);
+        p->told = *t;
         t->n = 0;
         if (again) continue;
         if (out->verdict == WG_THROUGH) p->through[k] = seen;

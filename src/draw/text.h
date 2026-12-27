@@ -1,5 +1,5 @@
 /*
- * text.h — words over the video, white or in a colour, with a dark edge.
+ * text.h — words over the video.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -11,6 +11,6 @@
 /* The first character's left edge at l's x, the others beside it. */
 void wg_text_draw(const wg_canvas *c, wg_box within, const char *text, wg_letter l);
 
-int wg_text_width(const char *text, int high);
+int wg_text_width(const char *text, int high, int style);
 
 #endif

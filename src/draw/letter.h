@@ -9,8 +9,8 @@
 #include "draw/glyph.h"
 #include "draw/neon.h"
 
-/* x: its middle, bottom: the line it stands on, high: its height without the edge, pixels; alpha: 0 to 1; rgb: what is white in the glyph. One without a glyph leaves the canvas as it is. */
-typedef struct { double x, bottom, alpha; int high; uint32_t rgb; } wg_letter;
+/* x: its middle, bottom: the line it stands on, high: its height without the edge, pixels; alpha: 0 to 1; style: glyph.h; rgb: what is white in the glyph. One without a glyph leaves the canvas as it is. */
+typedef struct { double x, bottom, alpha; int high, style; uint32_t rgb; } wg_letter;
 
 #define WG_WHITE 0xffffff
 

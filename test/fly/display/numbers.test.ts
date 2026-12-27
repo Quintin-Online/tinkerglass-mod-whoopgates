@@ -68,14 +68,14 @@ const FAR: Seen[] = [];
 before(() => { FAR.push([red, 0, 500, 9000]); });
 const HIGH = 52;                                // of every number that far away
 /** The pixels of one character of that height. */
-const letter = (what: string) => f.numbers("letter", [200, 200, 100, 150, HIGH, 1, 0, 0, 200, 200], what)[0];
+const letter = (what: string) => f.numbers("letter", [200, 200, 100, 150, HIGH, 1, 1, 0, 0, 200, 200], what)[0];
 
 test("a gate's number is its place in the track, from 1 on", () => {
   for (const place of [1, 2, 9, 10, 12]) assert.equal(look([...others(place - 1), red], FAR, { next: place - 1 }).n, [...String(place)].reduce((n, d) => n + letter(d), 0), `${place}`);
 });
 
 test("the digits of a number stand in their order", () => {
-  const one = look([red], FAR), ten = look([...others(9), red], FAR, { next: 9 }), [wide] = f.numbers("letter_width", [HIGH], "0");
+  const one = look([red], FAR), ten = look([...others(9), red], FAR, { next: 9 }), [wide] = f.numbers("letter_width", [HIGH, 1], "0");
   assert.ok(Math.abs(one.x0 - wide / 2 - ten.x0) <= 1, `the 1 at ${one.x0}, before the 0 at ${ten.x0}`);
 });
 

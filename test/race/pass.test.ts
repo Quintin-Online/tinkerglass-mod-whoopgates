@@ -65,7 +65,7 @@ test("a pass has the time the drone was at the clock's line", () => {
   const [x, y] = middle("square small above"), sights = Array.from({ length: 40 }, (_, i) => ({ ms: 1000 + (i - 39) * 20, z: -700 + (i - 39) * 40 }));
   f.ask(["race_begin"], ...sights.map((s) => ["race", [s.ms, red, x, y, s.z]] as [string, number[]]), ["race", [1400]]);
   const [at] = f.ask(["race_begin"], ...sights.map((s) => ["race", [s.ms, red, x, y, s.z]] as [string, number[]]), ["race", [1400]], ["race_time"]).slice(-1);
-  assert.equal(at, `${Math.round(1000 - (Math.sqrt(1200 ** 2 - x ** 2 - y ** 2) - 700) / 2)} read`);
+  assert.equal(at, `${Math.round(1000 - (Math.sqrt(1200 ** 2 - x ** 2 - y ** 2) - 700) / 2)}`);
 });
 
 test("when the flight begins anew the ways so far are forgotten", () => {

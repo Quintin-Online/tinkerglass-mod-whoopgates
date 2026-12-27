@@ -12,11 +12,11 @@
 /* WG_THROUGH: at the gate, also a little over or beside it: the path is not known better; WG_PAST: clearly not; WG_UNSURE: near the gate, no more is known */
 enum { WG_THROUGH, WG_PAST, WG_UNSURE };
 extern const char *const wg_pass_said[];                /* a verdict in words */
-/* number: the marker's; ms: when the drone was at the clock's line, read: as line.h has it */
-typedef struct { int number, verdict, read; double ms; } wg_pass;
+/* number: the marker's; ms: when the drone was at the clock's line (line.h) */
+typedef struct { int number, verdict; double ms; } wg_pass;
 
-/* n: of how many of the flight's markers there is a trail, in the order they were met; through: when its gate was flown through last, ms; 0: not yet. All zero: none */
-typedef struct { int n; wg_trail trail[TG_GATE_MAX]; int64_t through[TG_GATE_MAX]; } wg_passes;
+/* n: of how many of the flight's markers there is a trail, in the order they were met; through: when its gate was flown through last, ms; 0: not yet; told: what the last pass was told from. All zero: none */
+typedef struct { int n; wg_trail trail[TG_GATE_MAX]; int64_t through[TG_GATE_MAX]; wg_trail told; } wg_passes;
 
 /* The flight begins anew. */
 void wg_pass_begin(wg_passes *p);

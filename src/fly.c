@@ -151,7 +151,7 @@ static int get_ready(const folders *f, work *w, int ar_ours) {
     w->finder = wg_finder_open(1);
     w->search = wg_search_begin();
     if (!w->panel || !w->finder || !w->search) return fails(f, "The picture cannot be read", "See the log");
-    return wg_racing_open(&w->racing, f->data, tell_learn_first) < 0 ? fails(f, "Not enough memory", "See the log") : 0;
+    return wg_racing_open(&w->racing, f->data, w->cost.debug, tell_learn_first) < 0 ? fails(f, "Not enough memory", "See the log") : 0;
 }
 
 /* seen: v is what the panel shows; fits: as fit(); before: the picture drawn over last */

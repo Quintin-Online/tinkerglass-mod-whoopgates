@@ -7,8 +7,8 @@ const { before, test } = hostC;
 let f: Flight;
 before(() => { f = new Flight(); });
 const W = 600, H = 100, GREEN = 0x46eb64, WHITE = 0xffffff;
-function look(text: string, { x = 20, high = 40, rgb = WHITE } = {}) {
-  const [width, coloured, n, untold, x0, y0, x1, y1] = f.numbers("text", [W, H, x, 80, high, rgb], text);
+function look(text: string, { x = 20, high = 40, rgb = WHITE, style = 1 } = {}) {
+  const [width, coloured, n, untold, x0, y0, x1, y1] = f.numbers("text", [W, H, x, 80, high, rgb, style], text);
   return { width, coloured, n, untold, x0, y0, x1, y1 };
 }
 
@@ -16,7 +16,7 @@ test("a text begins at its left edge and is as wide as its characters", () => {
   const one = look("8"), three = look("888"), time = look("12.84");
   assert.equal(three.width, 3 * one.width);
   assert.ok(time.width < 5 * one.width && time.width > 4 * one.width);
-  for (const got of [one, three, time]) assert.ok(got.x0 >= 20 && got.x0 < 26 && got.x1 < 20 + got.width && got.x1 > 20 + got.width - 10, JSON.stringify(got));
+  for (const got of [one, three, time]) assert.ok(got.x0 >= 20 && got.x0 < 32 && got.x1 < 20 + got.width && got.x1 > 20 + got.width - 10, JSON.stringify(got));
   assert.deepEqual([three.untold, three.n], [0, 3 * one.n]);
 });
 

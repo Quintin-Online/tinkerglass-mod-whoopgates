@@ -27,7 +27,7 @@ The track stays saved until you switch Learn track on again, for example after m
 - Beside the picture you see the lap, its time and the next gate, your last lap, the best one and the best three in a row. In a 16:9 picture they are over its edges.
 - **Gate numbers** shows each gate's place in the track above it. The printed sheets have no numbers: the order you fly them in is what counts.
 - A missed gate is told, and is to be flown before the race goes on: go back, or start a new lap at the first gate.
-- A lap is timed from 1.2 m before the first gate's AprilTag. A time with ~ is not exact.
+- A lap is timed from 1.2 m before the first gate's AprilTag.
 - Every gate of a track needs an AprilTag of its own: print them in one go, or make them look different.
 
 Several pilots can fly the same track: each needs this mod, and a lens calibrated for their own drone.
@@ -59,7 +59,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 - It cannot be on together with another mod that draws over the video (OverLap, PC Display).
 - [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. The search of the whole picture is limited to 40 % of one processor core; two of three searches are at half the picture's size, where AprilTags far away are not found. Known ones are followed in a small part of every picture; one that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like. Following and drawing run in real time (SCHED_FIFO at its least priority: before the goggles' ordinary programs, behind real-time ones of a higher priority), or at nice -10 where that is refused, and rest for 1 ms after every picture; the search of the whole picture does not.
 - The log says what Calibrate lens asks for and the lens it finds, when Show gates starts, stops or changes state, whether the drone flew through a gate or past it when its AprilTag went out of view near it, where DJI's menus and the gates are among the display's layers whenever that changes, and once a minute how long its steps took, how many AprilTags it read, how idle the processor is (from `/proc/stat`), and how long following and drawing waited for a core (from `/proc/thread-self/schedstat`).
-  With the setting **Debug log** on, it says so every 10 s, and also how many pictures a second have a gate, how long they take and what the work on them went into, and at the end which real-time threads of the goggles worked most meanwhile (from `/proc`). The setting counts from the next time Show gates is switched on.
+  With the setting **Debug log** on, it says so every 10 s, and also how many pictures a second have a gate, how long they take, what the work on them went into, and of a gate not told as flown through where the drone was in the half second before, and at the end which real-time threads of the goggles worked most meanwhile (from `/proc`). The setting counts from the next time Show gates is switched on.
 - It **writes** only its log and these files:
 
   | File | What it is |
@@ -129,7 +129,7 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (2702 of 2704, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (2762 of 2764, counted with gcov).
 
 | Source | What it does |
 |---|---|
