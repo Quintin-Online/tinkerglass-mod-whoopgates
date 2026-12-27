@@ -1,0 +1,155 @@
+// racing.c and desk.c: the race while the gates are shown, with its switches and its saved track.
+import assert from "node:assert/strict";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import device from "../../../../../contract/device.json" with { type: "json" };
+import { hostC } from "../../../../../host/testing.ts";
+import { tmpDir } from "../../../../../host/leftovers.ts";
+import contract from "../../../contract.json" with { type: "json" };
+import { Flight } from "../../support/flight.ts";
+import { putSchema } from "../../support/unit.ts";
+
+const { after, before, test } = hostC;
+const TMP = tmpDir("whoopgates-racing-");
+let f: Flight, A = 0, B = 0, C = 0;
+before(() => { f = new Flight(); [A, B, C] = ["square small red above", "circle small blue above", "hexagon small purple above"].map((g) => f.marker(g)); });
+after(() => rmSync(TMP, { recursive: true, force: true }));
+type Cmd = [string, ...(string | number[])[]];
+const DATA = "/data-dir", LOST = 1e6;
+
+/** Goggles with these switches and this track saved. */
+function goggles(on: { learn?: number; timer?: number; numbers?: number } = {}, track?: number[]) {
+  const root = mkdtempSync(join(TMP, "goggles-")), config = join(root, device.paths.config), data = join(root, DATA), conf = join(config, "whoopgates.conf");
+  for (const d of [config, data, join(root, device.paths.log)]) mkdirSync(d, { recursive: true });
+  const set = (values: Record<string, number>) => Object.entries(values).map(([k, v]) => k + "=" + v + "\n").join("");
+  writeFileSync(conf, set(on));
+  const file = join(data, contract.store.track);
+  if (track) writeFileSync(file, track.join(" ") + "\n");
+  const env = { TG_ROOT: root, ...putSchema(root) };
+  return { root, data, conf, ask: (...cmds: Cmd[]) => f.ask(env, ["racing", [], data], ...cmds, ["racing_close"]).slice(1, -1),
+           saved: () => existsSync(file) ? readFileSync(file, "utf8") : "", settings: () => readFileSync(conf, "utf8") };
+}
+const switched = (learn: number, timer: number, numbers: number): Cmd => ["racing_switched", [learn, timer, numbers]];
+const fly = (ms: number, ...markers: number[]): Cmd => ["racing_fly", [ms, ...markers]], shows = (ms: number): Cmd => ["racing_shows", [ms]], see = (ms: number): Cmd => ["racing_see", [ms]];
+
+test("with everything off nothing of a race is shown", () => {
+  assert.deepEqual(goggles({}, [A, B, C]).ask(switched(0, 0, 0), fly(10000, A, B), shows(15000)), ["seen 0", "", "no numbers / no board"]);
+});
+
+test("Gate numbers shows the saved track's, the next one marked, without a board", () => {
+  const said = goggles({ numbers: 1 }, [A, B, C]).ask(switched(0, 0, 1), shows(1000), fly(10000, A), see(11400), shows(11500));
+  assert.deepEqual([said[1], said[4]], [`${A}* ${B} ${C} / no board`, `${A} ${B}* ${C} / no board`]);
+});
+
+test("Lap timer shows the board: laps over the saved track", () => {
+  const said = goggles({ timer: 1 }, [A, B, C]).ask(switched(0, 1, 0), shows(1000), fly(10000, A, B, C, A), see(20400), shows(20500));
+  assert.equal(said[1], "no numbers / [LAP 1][TIME 00.0][NEXT 1]|");
+  assert.match(said[4], /^no numbers \/ \[LAP 2\]\[TIME 00\.\d\]\[NEXT 2\]\|\[LAST 09\.00 good\]\[BEST 09\.00\]$/);
+});
+
+test("Learn track learns, saves the track, switches itself off, and lap 1 is on its way", () => {
+  const g = goggles({ learn: 1, timer: 1, numbers: 1 });
+  const said = g.ask(switched(1, 1, 1), shows(1000), fly(10000, A, B), shows(15000), fly(16000, C, A), see(20400), shows(20500), switched(0, 1, 1));
+  assert.deepEqual([said[0], said[1]], ["seen 0", "no numbers / [LEARNING 0]|"]);
+  assert.equal(said[3], `${A} / [LEARNING 1]|`, "B is known a little after it was flown through");
+  assert.match(said[6], new RegExp(`^${A} ${B}\\* ${C} / \\[LAP 1\\]\\[TIME 0\\d\\.\\d\\]\\[NEXT 2\\]\\|$`));
+  assert.equal(said[7], "seen 0");
+  assert.equal(g.saved(), `${A} ${B} ${C}\n`);
+  assert.deepEqual(g.settings(), "learn=0\ntimer=1\nnumbers=1\n", "the other switches stay");
+});
+
+test("a track learned is saved also when Show gates is switched off right after", () => {
+  const g = goggles({ learn: 1 });
+  g.ask(switched(1, 0, 0), fly(10000, A, B, A), see(17400));
+  assert.deepEqual([g.saved(), g.settings()], [`${A} ${B}\n`, "learn=0\n"]);
+});
+
+test("a track that cannot be saved is flown all the same, and is not learned again and again", { skip: process.getuid?.() === 0 && "root writes anything" }, () => {
+  const g = goggles({ learn: 1, timer: 1 });
+  chmodSync(g.data, 0o555);
+  try {
+    const said = g.ask(switched(1, 1, 0), fly(10000, A, B, A), see(17400), shows(17500), switched(0, 1, 0), shows(18000));
+    assert.match(said[3], /LAP 1.*NEXT 2/);
+    assert.match(said[5], /LAP 1.*NEXT 2/);
+    assert.match(readFileSync(join(g.root, device.paths.log, device.files.log), "utf8"), /the track cannot be saved: Permission denied/);
+  } finally { chmodSync(g.data, 0o755); }
+});
+
+test("Lap timer without a track switches Learn track on, and says so once", () => {
+  const g = goggles({ timer: 1 });
+  assert.deepEqual(g.ask(switched(1, 1, 0), shows(1000), switched(1, 1, 0)), ["seen 1", "no numbers / [LEARNING 0]|", "seen 1"]);
+  assert.equal(g.settings(), "timer=1\nlearn=1\n");
+});
+
+test("with Learn track on, with a track or without Lap timer there is nothing to say", () => {
+  assert.equal(goggles({ timer: 1, learn: 1 }).ask(switched(1, 1, 0))[0], "seen 0");
+  assert.equal(goggles({ timer: 1 }, [A, B]).ask(switched(0, 1, 0))[0], "seen 0");
+  assert.equal(goggles({ numbers: 1 }).ask(switched(0, 0, 1))[0], "seen 0");
+});
+
+test("Learn track switched off by hand stays off: there is no track then", () => {
+  const g = goggles({ timer: 1 });
+  assert.deepEqual(g.ask(switched(1, 1, 0), ["racing_set", [], g.conf, "timer=1 learn=0"], switched(0, 1, 0), shows(1000), switched(0, 1, 0)).slice(2), ["seen 1", "no numbers / [NO TRACK]|", "seen 1"]);
+});
+
+test("a damaged track is none, and the log says so", () => {
+  const g = goggles({ timer: 1 });
+  writeFileSync(join(g.data, contract.store.track), "rubbish\n");
+  assert.equal(g.ask(switched(1, 1, 0))[0], "seen 1");
+  assert.match(readFileSync(join(g.root, device.paths.log, device.files.log), "utf8"), /the saved track cannot be read/);
+});
+
+test("when the picture goes the lap is dropped, what was just flown through still counts, and the first gate is next", () => {
+  const g = goggles({ timer: 1, numbers: 1 }, [A, B]);
+  const said = g.ask(switched(0, 1, 1), fly(10000, A, B, A), ["racing_lost", [17050]], shows(17100), ["racing_lost", [17200]], shows(17300), see(LOST), shows(LOST));
+  assert.match(said[3], new RegExp(`^${A}\\* ${B} / \\[LAP 2\\]\\[TIME 00\\.0\\]\\[NEXT 1\\]\\|\\[LAST 06\\.00 good\\]\\[BEST 06\\.00\\]$`));
+  assert.match(said[5], /LAP 2.*NEXT 1/);
+  assert.match(said[7], /LAP 2\]\[TIME 00\.0\]\[NEXT 1/, "nothing is told twice");
+});
+
+test("when the picture goes while learning, learning begins anew and the saved track stays", () => {
+  const g = goggles({ learn: 1 }, [C, A]);
+  const said = g.ask(switched(1, 0, 0), ["racing_near", [10000, A]], ["racing_lost", [10650]], shows(10660), fly(12000, A), see(13400), shows(13500));
+  assert.deepEqual([said[3], said.at(-1)], ["no numbers / [LEARNING 0]|", "no numbers / [LEARNING 1]|"]);
+  assert.equal(g.saved(), `${C} ${A}\n`);
+});
+
+test("with Learn track alone the board tells how far it is, and nothing after", () => {
+  const said = goggles({ learn: 1 }).ask(switched(1, 0, 0), shows(1000), fly(10000, A, B, A), see(17400), shows(17500));
+  assert.deepEqual([said[1], said.at(-1)], ["no numbers / [LEARNING 0]|", "no numbers / no board"]);
+});
+
+test("after a track was learned Lap timer off and on asks for none, and another can be learned", () => {
+  const g = goggles({ learn: 1, timer: 1 }), set = (values: string): Cmd => ["racing_set", [], g.conf, values];
+  const said = g.ask(switched(1, 1, 0), fly(10000, A, B, A), see(17400), switched(0, 1, 0), set("timer=0 learn=0"), switched(0, 0, 0), set("timer=1 learn=0"), switched(0, 1, 0),
+                     set("timer=1 learn=1"), switched(1, 1, 0), fly(30000, B, C, B), see(37400), switched(0, 1, 0));
+  assert.deepEqual(said.filter((s) => /seen/.test(s)), Array(6).fill("seen 0"));
+  assert.equal(g.saved(), `${B} ${C}\n`);
+});
+
+test("Learn track on and off again: the old track stays, its lap does not", () => {
+  const g = goggles({ timer: 1 }, [A, B]), set = (values: string): Cmd => ["racing_set", [], g.conf, values];
+  const said = g.ask(switched(0, 1, 0), fly(10000, A), see(11400), set("timer=1 learn=1"), switched(1, 1, 0), set("timer=1 learn=0"), switched(0, 1, 0), shows(20000));
+  assert.equal(said.at(-1), "no numbers / [LAP 1][TIME 00.0][NEXT 1]|");
+  assert.equal(g.saved(), `${A} ${B}\n`);
+});
+
+test("when Learn track cannot be switched off, the track learned stays all the same", { skip: process.getuid?.() === 0 && "root writes anything" }, () => {
+  const g = goggles({ learn: 1, timer: 1 }), config = join(g.conf, "..");
+  chmodSync(config, 0o555);
+  try {
+    const said = g.ask(switched(1, 1, 0), fly(10000, A, B, A), see(17400), switched(0, 1, 0), fly(30000, B, C, B), see(37400), shows(37500));
+    assert.doesNotMatch(said.at(-1)!, /LEARNING/);
+    assert.deepEqual([g.saved(), g.settings()], [`${A} ${B}\n`, "learn=1\ntimer=1\n"]);
+  } finally { chmodSync(config, 0o755); }
+});
+
+test("a flight that begins anew forgets what was seen, not the race", () => {
+  const said = goggles({ timer: 1 }, [A, B]).ask(switched(0, 1, 0), fly(10000, A, B), ["racing_begin"], see(14400), shows(14500));
+  assert.match(said.at(-1)!, /LAP 1.*NEXT 2/);
+});
+
+test("without memory or a thread for it there is no race", () => {
+  const g = goggles();
+  for (const env of [{ FAULT_ALLOC: "1" }, { FAULT_THREAD: "1" }]) assert.equal(f.ask({ TG_ROOT: g.root, ...env }, ["racing", [], g.data])[0], "-1", JSON.stringify(env));
+});

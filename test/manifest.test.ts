@@ -12,9 +12,10 @@ test("the manifest is a valid mod with the ID and name the owner chose", () => {
   assert.deepEqual([m.id, m.name], ["whoopgates", "Whoop Gates"]);
 });
 
-test("the debug log is off by default", () => {
-  const { config } = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
-  assert.deepEqual([config?.debug?.type, config?.debug?.default], ["bool", false]);
+test("the page has what is set up once first, then the switches, those for a race together, and all are off by default", () => {
+  const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))), shown = (m.menu ?? []).filter((e) => e.kind !== "hidden");
+  assert.deepEqual(shown.sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0)).map((e) => e.label), ["Design gates", "Calibrate lens", "Show gates"]);
+  assert.deepEqual(Object.values(m.config ?? {}).map((c) => [c.label, c.default, "live" in c && c.live]), [["Learn track", false, true], ["Lap timer", false, true], ["Gate numbers", false, true], ["Debug log", false, true]]);
 });
 
 test("every mod that Send over Wi-Fi tells the user to switch on is required", () => {

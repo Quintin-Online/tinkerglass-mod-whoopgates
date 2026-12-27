@@ -31,6 +31,27 @@
     "network": ">=0.3.0 <1.0.0"
   },
   "config": {
+    "learn": {
+      "type": "bool",
+      "label": "Learn track",
+      "default": false,
+      "live": true,
+      "help": "Fly the track once, with Show gates on. When you fly through the first gate again the track is saved and this switches itself off."
+    },
+    "timer": {
+      "type": "bool",
+      "label": "Lap timer",
+      "default": false,
+      "live": true,
+      "help": "Times your laps over the track that Learn track has saved."
+    },
+    "numbers": {
+      "type": "bool",
+      "label": "Gate numbers",
+      "default": false,
+      "live": true,
+      "help": "Shows each gate's place in the track above it."
+    },
     "debug": {
       "type": "bool",
       "label": "Debug log",
@@ -40,14 +61,15 @@
     }
   },
   "capabilities": [
-    "saves the calibrated lens in its data folder; the gates are not saved, their AprilTags say what they look like",
+    "saves the calibrated lens and the race track in its data folder; what the gates look like is not saved, their AprilTags say it",
+    "switches its setting Learn track on when Lap timer has no track yet, and off when the track is learned",
     "writes the sheets to print to the folder DCIM/WhoopGates on the microSD card, only when you choose Send over Wi-Fi or Save to microSD, or Save to goggles on the mod's page in the web app",
     "reads the picture on the display from memory (/dev/mem, opened for reading only) while Calibrate lens is open or Show gates is on; it never writes there",
     "draws on the overlay layer (GFX1) while Show gates is on: stops DJI's AR service then (the property dji.arhome_service) and starts it again after, also after a crash; if it was killed, its next run or a restart of the goggles does; DJI's menus and signs are on top, but switched on again after it was off, the gates are on top of them until the goggles restart",
     "searches the picture for AprilTags while Show gates is on: 15 % of one processor core with analog and 26 % with a DJI O4 Wide in flight, limited to 40 %, besides following the known ones and drawing",
     "keeps two small files in its run folder while Show gates is on: that it runs, and its status, which stays when it ends because of a problem",
     "starts a program for the mod's page in the web app when you press Save to goggles there; it takes the gates over the app's connection, saves the sheets and ends",
-    "asks the console to open again when you go back from the Gates or Calibrate lens screen",
+    "asks the console to open again when you go back from the Design gates or Calibrate lens screen",
     "runs as its own programs; adds no code to the stock UI and changes no stock file"
   ],
   "build": {
@@ -140,28 +162,27 @@
   },
   "menu": [
     {
+      "label": "Design gates",
+      "subtitle": "How many gates, and what each looks like",
+      "run": "setup",
+      "priority": 290
+    },
+    {
+      "label": "Calibrate lens",
+      "subtitle": "For your drone's camera, with the last page you printed",
+      "run": "calibrate",
+      "priority": 291
+    },
+    {
       "label": "Show gates",
       "subtitle": "Draws the gates at their AprilTags",
       "run": "fly",
       "args": [
         "toggle"
       ],
-      "priority": 290,
+      "priority": 292,
       "kind": "toggle",
       "state": "whoopgates/fly.state"
-    },
-    {
-      "label": "Gates",
-      "subtitle": "How many gates, and what each looks like",
-      "page_label": "Gates",
-      "run": "setup",
-      "priority": 291
-    },
-    {
-      "label": "Calibrate lens",
-      "subtitle": "For your drone's camera, with the last page you printed",
-      "run": "calibrate",
-      "priority": 292
     },
     {
       "label": "Save sheets",
@@ -178,8 +199,5 @@
     "glyph": "display",
     "idle": "Off",
     "hint": "Switch it on to see your gates"
-  },
-  "page": {
-    "status": true
   }
 }

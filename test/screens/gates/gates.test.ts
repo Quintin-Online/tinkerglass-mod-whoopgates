@@ -13,12 +13,12 @@ const TWO = GATES.keys;
 const screen = (first: string, keys = "") => ask(bin, {}, ["screen", first + keys])[0].split("|");
 
 test("the list shows how many gates there are and what each looks like", () => {
-  assert.deepEqual(screen(TWO), ["Gates", "*Number of gates: 2", "Gate 1 (Square · Small · Green · Left)",
+  assert.deepEqual(screen(TWO), ["Design gates", "*Number of gates: 2", "Gate 1 (Square · Small · Green · Left)",
     "Gate 2 (Circle · Medium · Orange · Right)", "Print gates", "changed"]);
 });
 
 test("it begins with one gate", () => {
-  assert.deepEqual(screen(""), ["Gates", "*Number of gates: 1", "Gate 1 (Square · Small · Red · Left)", "Print gates", "nothing"]);
+  assert.deepEqual(screen(""), ["Design gates", "*Number of gates: 1", "Gate 1 (Square · Small · Red · Left)", "Print gates", "nothing"]);
 });
 
 test("right adds a gate and left takes the last one away", () => {
@@ -31,7 +31,7 @@ test("right adds a gate and left takes the last one away", () => {
 test("new gates look different: the next colour, then the next shape, and as many as there can be never too much alike", () => {
   const { colours, shapes, max } = contract.gate, first = (w: string) => w[0].toUpperCase() + w.slice(1), gates = (n: number) => screen("r".repeat(n - 1));
   assert.deepEqual(gates(colours.length + 1).slice(2, -2), [...colours.map((c, i) => `Gate ${i + 1} (Square · Small · ${first(c)} · Left)`), `Gate ${colours.length + 1} (${first(shapes[1])} · Small · Red · Left)`]);
-  assert.equal(gates(max)[0], "Gates");
+  assert.equal(gates(max)[0], "Design gates");
 });
 
 test("a gate taken away by mistake comes back as it was", () => {
@@ -67,7 +67,7 @@ test("OK takes the next choice too", () => {
 });
 
 test("BACK goes from a gate's page to its row in the list, and from the list back to the console", () => {
-  assert.deepEqual(screen(TWO, "ddorb"), ["Gates", "Number of gates: 2", "Gate 1 (Square · Small · Green · Left)",
+  assert.deepEqual(screen(TWO, "ddorb"), ["Design gates", "Number of gates: 2", "Gate 1 (Square · Small · Green · Left)",
     "*Gate 2 (Arch · Medium · Orange · Right)", "Print gates", "changed"]);
   assert.equal(screen(TWO, "b").at(-1), "back");
 });
@@ -80,12 +80,12 @@ test("holding BACK leaves from anywhere", () => {
 test("more gates that look the same than there are markers for are said to be, on every page, until one is changed", () => {
   // every new gate made red, as the first is
   const more = Array.from({ length: contract.gate.alike }, (_, i) => "r" + "d".repeat(i + 2) + "odd" + "l".repeat(i + 1) + "b" + "u".repeat(i + 2)).join(""), says = " (Too many alike)";
-  assert.equal(screen(more.slice(0, more.lastIndexOf("r")))[0], "Gates");
-  assert.equal(screen(more)[0], "Gates" + says);
+  assert.equal(screen(more.slice(0, more.lastIndexOf("r")))[0], "Design gates");
+  assert.equal(screen(more)[0], "Design gates" + says);
   assert.equal(screen(more, "do")[0], "Gate 1" + says);
   assert.equal(screen(more, "dor")[0], "Gate 1");
 });
 
 test("Print gates opens its screen and leaves the gates as they are", () => {
-  assert.deepEqual(screen(TWO, "dddo"), ["Gates", ...screen(TWO, "ddd").slice(1, -1), "generate"]);
+  assert.deepEqual(screen(TWO, "dddo"), ["Design gates", ...screen(TWO, "ddd").slice(1, -1), "generate"]);
 });

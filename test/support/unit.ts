@@ -59,6 +59,15 @@ export function putSetting(root: string, key: string, value: string): void {
   writeFileSync(join(root, device.paths.config, "whoopgates.conf"), `${key}=${value}\n`);
 }
 
+/** The mod's settings there are, as the goggles have them from mod.json; env: where. */
+export function putSchema(root: string): { TG_CURRENT_DIR: string } {
+  const { id, config } = JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")), dir = "/current";
+  mkdirSync(join(root, dir), { recursive: true });
+  writeFileSync(join(root, dir, device.files.settings), Object.entries<{ default: boolean; label: string; live?: boolean }>(config).map(([key, f]) =>
+    `bool\t${id}\t${key}\t${Number(f.default)}\t${f.label}\n` + (f.live ? `live\t${id}\t${key}\n` : "")).join(""));
+  return { TG_CURRENT_DIR: dir };
+}
+
 /** What the kernel says of a thread on the goggles below root: how long it waited for a core, ns, and how many turns on one it had (clock.c). */
 export function putWaited(root: string, waited: number, turns = 3): void {
   mkdirSync(join(root, "proc/thread-self"), { recursive: true });

@@ -6,6 +6,11 @@ void wg_race_learn(wg_race *r) {
     r->so_far.n = 0;
 }
 
+void wg_race_give_up(wg_race *r) {
+    r->learning = 0;
+    wg_laps_stop(&r->laps);
+}
+
 /* The track is known: the race over it begins. */
 static void take_track(wg_race *r) {
     r->route = r->so_far;

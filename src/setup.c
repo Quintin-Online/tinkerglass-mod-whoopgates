@@ -1,5 +1,5 @@
 /*
- * setup.c — the program behind the console's Gates: shows the Gates screen. Nothing is kept: the printed
+ * setup.c — the program behind the console's Design gates: shows that screen. Nothing is kept: the printed
  * markers say what each gate looks like.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
@@ -32,7 +32,7 @@ static int run(tg_ui *ui) {
 int main(void) {
     tg_ui *ui = tg_ui_open_popup(WG_APP);
     if (!ui) {
-        tgc_log('E', WG_APP, "cannot show the Gates screen");
+        tgc_log('E', WG_APP, "cannot show the Design gates screen");
         return 1;
     }
     tg_ui_key_sounds(ui);

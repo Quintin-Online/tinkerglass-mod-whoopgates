@@ -1,5 +1,5 @@
 /*
- * gates.h — the Gates screen without its drawing: the rows it shows and what each key does to the
+ * gates.h — the Design gates screen without its drawing: the rows it shows and what each key does to the
  * gates. setup.c shows it.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later

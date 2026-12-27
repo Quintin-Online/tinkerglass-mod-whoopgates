@@ -15,17 +15,28 @@ The O4 Wide shows the gates sooner and more often: see [Flight results](#flight-
 3. Put the AprilTags up flat and upright, facing the drone, anywhere in the room.
 4. **Show gates**: switch it on and fly. Without a calibrated lens it shows no gates and says so over the video.
 
-BACK goes back one screen, and from Gates and Calibrate lens to tinkerglass. Holding BACK closes everything.
+BACK goes back one screen, and from Design gates and Calibrate lens to tinkerglass. Holding BACK closes everything.
 
 ![Calibrate lens over a simulated camera picture: move closer, then turn the nose left; the next frame is amber, finished ones have a green tick](docs/screenshots/calibrate.jpg)
+
+### Racing
+
+Switch **Lap timer** on, with Show gates on. Without a saved track **Learn track** goes on with it: fly the track once, and when you fly through the first gate again the track is saved, Learn track goes off and lap 1 begins.
+The track stays saved until you switch Learn track on again, for example after moving the gates.
+
+- Beside the picture you see the lap, its time and the next gate, your last lap, the best one and the best three in a row. In a 16:9 picture they are over its edges.
+- **Gate numbers** shows each gate's place in the track above it. The printed sheets have no numbers: the order you fly them in is what counts.
+- A missed gate is told, and is to be flown before the race goes on: go back, or start a new lap at the first gate.
+- A lap is timed from 1.2 m before the first gate's AprilTag. A time with ~ is not exact.
+- Every gate of a track needs an AprilTag of its own: print them in one go, or make them look different.
 
 Several pilots can fly the same track: each needs this mod, and a lens calibrated for their own drone.
 
 ### Choosing and printing gates
 
-![Gates: the list of gates, the page of a gate with its picture beside the AprilTag, and Print gates](docs/screenshots/gates.jpg)
+![Design gates: the list of gates, the page of a gate with its picture beside the AprilTag, and Print gates](docs/screenshots/gates.jpg)
 
-1. Open **Gates** and set **Number of gates**.
+1. Open **Design gates** and set **Number of gates**.
 2. Open a gate and choose its shape, size, colour and the side of the AprilTag it stands on: left, right, above or below. The picture shows how it will look. Up to three gates can be exactly the same; change the shape, size, colour or side and you can have three more.
 3. Back in the list, open **Print gates** and choose the paper, A4 or Letter.
 4. Get the PDF:
@@ -54,8 +65,10 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
   | File | What it is |
   |---|---|
   | `lens`, in the mod's data folder | the calibrated lens |
+  | `track`, there too | the race track: its gates in the order they are flown |
+  | the mod's settings | Learn track, which goes on and off by itself |
   | `gates-A4.pdf` or `gates-Letter.pdf`, in `DCIM/WhoopGates` on the microSD card | the sheets to print |
-  | `fly.state` and `status`, in the mod's run folder | whether Show gates is on, and what the mod's page shows |
+  | `fly.state` and `status`, in the mod's run folder | whether Show gates is on, and what Home shows |
   | `ready` and `stream.sock`, in the mod's run folder | how the web app reaches the program that saves the sheets, until it has |
   | `launch-whoopgates-…`, in tinkerglass's run folder | the request to open the tinkerglass menu again |
 
@@ -91,12 +104,12 @@ What is not perfect yet is in the [Backlog](#backlog).
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
 | Following and drawing in real time, two of three searches at half the picture's size | host-tested; **validated on hardware** with both drones: see Flight results |
 | AprilTags of the family tag36h10 | host-tested; **validated on hardware** with both drones: see Flight results |
+| Learning a track, laps, their times and the gates' numbers | host-tested, the laps also on two flight recordings; not flown yet |
 | Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; not flown yet. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
 ## Backlog
 
-- A lap timer.
 - A gate now and then takes a wrong tilt and looks too small for up to half a second, or is missing for a moment.
 - On analog, small gates far away shake now and then.
 
@@ -116,13 +129,13 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (2548 of 2550, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (2702 of 2704, counted with gcov).
 
 | Source | What it does |
 |---|---|
-| `src/setup.c`, `src/calibrate.c`, `src/fly.c`, `src/sheets.c` | the programs: the Gates screen, Calibrate lens, Show gates, and saving the sheets for the web app |
+| `src/setup.c`, `src/calibrate.c`, `src/fly.c`, `src/sheets.c` | the programs: the Design gates screen, Calibrate lens, Show gates, and saving the sheets for the web app |
 | `web/` | the mod's page in the web app |
-| `src/screens/` | `gates/`: the Gates and Print gates screens; `lens/`: what Calibrate lens draws; `shared/`: messages, and the way back to the tinkerglass menu |
+| `src/screens/` | `gates/`: the Design gates and Print gates screens; `lens/`: what Calibrate lens draws; `shared/`: messages, and the way back to the tinkerglass menu |
 | `src/course/` | the gates, and the number of the AprilTag that stands for each |
 | `src/lens/` | the lens: its model, the calibration, the saved file |
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand |

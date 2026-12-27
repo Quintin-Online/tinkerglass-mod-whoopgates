@@ -6,7 +6,7 @@ import mod from "../mod.json" with { type: "json" };
 const { shapes, sizes, colours, sides, alike: ALIKE } = contract.gate;
 export interface Gate { shape: string; size: string; colour: string; side: string }
 
-/** The i-th new gate, as the goggles' Gates screen has it (src/course/course.c, wg_course_fill): the next colour, then the next shape, size and side. */
+/** The i-th new gate, as the goggles' Design gates screen has it (src/course/course.c, wg_course_fill): the next colour, then the next shape, size and side. */
 export function fresh(i: number): Gate {
   const next = (words: string[]) => { const word = words[i % words.length]; i = Math.floor(i / words.length); return word; };
   const colour = next(colours), shape = next(shapes), size = next(sizes), side = next(sides);

@@ -15,6 +15,9 @@ typedef struct { int learning, said; int64_t said_ms, done_ms; wg_route route, s
 /* The track is learned anew from here on. */
 void wg_race_learn(wg_race *r);
 
+/* Learning ends without a track; the one there was stays. */
+void wg_race_give_up(wg_race *r);
+
 /* A pass known at ms. 1: with it the track is learned: it is to be saved. */
 int wg_race_pass(wg_race *r, const wg_pass *p, int64_t ms);
 

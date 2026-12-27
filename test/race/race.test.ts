@@ -79,4 +79,10 @@ test("learning begins with no gate, and one flown past is not learned", () => {
   assert.equal(says([], 15, ["race_learn"], pass(A, 10), pass(B, 14, PAST), pass(C, 14.5, 2)), "[LEARNING 1]|");
 });
 
+test("learning given up leaves the track there was, and its times, but not the lap that was flown", () => {
+  const said = ask(TRACK, ...lap(10), pass(A, 22), ["race_learn"], pass(C, 30), ["race_give_up"], board(31), pass(A, 40), board(41));
+  assert.deepEqual([said[7], said.at(-1)], ["[LAP 2][TIME 00.0][NEXT 1]|[LAST 12.00][BEST 12.00]", "[LAP 2][TIME 01.0][NEXT 2]|[LAST 12.00][BEST 12.00]"]);
+  assert.equal(says([], 31, ["race_learn"], pass(C, 30), ["race_give_up"]), "[NO TRACK]|");
+});
+
 test("what says nothing does not end what is told", () => assert.equal(says(TRACK, 15.5, pass(A, 10), pass(B, 14, PAST), pass(C, 15, PAST)), "[LAP 1][TIME 05.5][MISSED 2 bad]|"));

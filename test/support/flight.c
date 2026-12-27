@@ -21,6 +21,7 @@
 #include "fly/run/cost.h"
 #include "fly/run/others.h"
 #include "fly/run/pace.h"
+#include "fly/run/racing.h"
 #include "fly/display/pane.h"
 #include "fly/follow/search.h"
 #include "draw/shape.h"
@@ -879,6 +880,7 @@ static void on_race_new(void) {
     race.route = route;
 }
 static void on_race_learn(void) { wg_race_learn(&race); }
+static void on_race_give_up(void) { wg_race_give_up(&race); }
 static void on_race_land(void) { wg_laps_stop(&race.laps); }
 
 /* marker, verdict, the time at the line, whether it was read there, the time it is known, ms: whether the track is learned, and the track */
@@ -888,18 +890,94 @@ static void on_race_pass(void) {
     say_route();
 }
 
+static wg_racing racing;
+static int learn_firsts;
+static void on_learn_first(void) { __atomic_add_fetch(&learn_firsts, 1, __ATOMIC_SEQ_CST); }
+
+/* the mod's data folder */
+static void on_racing(void) {
+    memset(&race_flight, 0, sizeof race_flight);
+    memset(&racing, 0, sizeof racing);
+    learn_firsts = 0;
+    printf("%d", wg_racing_open(&racing, words[1], on_learn_first));
+}
+/* learn, timer, numbers: waits until the race sees them so, at most 5 s, in pictures without a marker from ms on. How often it was told that a track is to be learned first */
+static void on_racing_switched(void) {
+    const int64_t end = tgc_mono_ms() + 5000;
+    do {
+        wg_racing_see(&racing, &race_flight, (int64_t)num[3]);
+        if (racing.on[WG_LEARN] == (int)num[0] && racing.on[WG_TIMER] == (int)num[1] && racing.on[WG_NUMBERS] == (int)num[2]) break;
+        tgc_sleep_ms(5);
+    } while (tgc_mono_ms() < end);
+    printf("%s %d", tgc_mono_ms() < end ? "seen" : "not seen", __atomic_load_n(&learn_firsts, __ATOMIC_SEQ_CST));
+}
+/* A gate is flown at from ms on, for 0.6 s, from 2.6 m to 1.4 m: its marker is still in view */
+static void on_racing_near(void) {
+    const int gate = (int)num[1] - 1;
+    if (!race_flight.n) race_flight.met[race_flight.n++] = gate;
+    for (int t = 0; t <= 600; t += 20) {
+        race_flight.track[gate] = (wg_track){ .known = 1, .ms = (int64_t)num[0] + t, .pose = { .at = { 0, 460, 2600 - 2 * t } } };
+        wg_racing_see(&racing, &race_flight, (int64_t)num[0] + t);
+    }
+}
+/* the markers of a flight through their gates, from ms on one every 3 s */
+static void on_racing_fly(void) {
+    int64_t ms = (int64_t)num[0];
+    for (int i = 1; num[i]; i++, ms += 3000) {
+        const int gate = (int)num[i] - 1;
+        wg_gate looks;
+        double middle[2], half;
+        wg_gate_of(gate + 1, &looks);
+        wg_shape_opening(&looks, middle, &half);
+        int k = 0;
+        while (k < race_flight.n && race_flight.met[k] != gate) k++;
+        if (k == race_flight.n) race_flight.met[race_flight.n++] = gate;
+        for (int t = 0; t <= 1000; t += 20) {
+            race_flight.track[gate] = (wg_track){ .known = 1, .ms = ms + t, .pose = { .at = { -middle[0], -middle[1], 700 + (1000 - t) * 2 } } };
+            wg_racing_see(&racing, &race_flight, ms + t);
+        }
+        if (num[i + 1]) wg_racing_see(&racing, &race_flight, ms + 1400);
+    }
+}
+/* a settings file; what is in it from now on, by blanks */
+static void on_racing_set(void) {
+    FILE *out = fopen(words[1], "w");
+    for (char *one; (one = strsep(&words[2], " "));) fprintf(out, "%s\n", one);
+    fclose(out);
+}
+static void on_racing_see(void) { wg_racing_see(&racing, &race_flight, (int64_t)num[0]); }
+static void on_racing_lost(void) { wg_racing_lost(&racing, &race_flight, (int64_t)num[0]); }
+static void on_racing_begin(void) { memset(&race_flight, 0, sizeof race_flight); wg_racing_begin(&racing); }
+static void on_racing_close(void) { wg_racing_close(&racing); }
+static void say_board(const wg_board *b);
+/* ms: the gates' numbers shown, the next one's place, and the board */
+static void on_racing_shows(void) {
+    int next;
+    const wg_route *r = wg_racing_numbers(&racing, &next);
+    if (!r) printf("no numbers");
+    for (int i = 0; r && i < r->n; i++) printf("%s%d%s", i ? " " : "", r->number[i], i == next ? "*" : "");
+    wg_board b;
+    printf(" / ");
+    if (wg_racing_board(&racing, (int64_t)num[0], &b)) say_board(&b);
+    else printf("no board");
+}
+
 static void say_told(const wg_told *r) {
     static const char *const tones[] = { "", " good", " bad" };
     if (r->label[0]) printf("[%s%s%s%s]", r->label, r->value[0] ? " " : "", r->value, tones[r->tone]);
 }
-/* ms: what is told then, of this lap | of those before */
+/* of this lap | of those before */
+static void say_board(const wg_board *b) {
+    for (int i = 0; i < WG_ITEMS; i++) {
+        if (i == WG_LAST) printf("|");
+        say_told(&b->item[i]);
+    }
+}
+/* ms: what is told then */
 static void on_board(void) {
     wg_board b;
     wg_board_make(&race, (int64_t)num[0], &b);
-    for (int i = 0; i < WG_ITEMS; i++) {
-        if (i == WG_LAST) printf("|");
-        say_told(&b.item[i]);
-    }
+    say_board(&b);
 }
 
 /* w, h; for the first three items and the others each one's label, value and tone, by commas: what is on the canvas in its left half, then in its right one */
@@ -1259,7 +1337,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

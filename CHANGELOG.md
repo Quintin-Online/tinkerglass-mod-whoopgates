@@ -1,6 +1,8 @@
 # 0.2.5
 
+- A lap timer: Learn track saves a track that is flown once, Lap timer shows the laps over it, Gate numbers each gate's place in it.
 - The log says when the drone flew through a gate, or past it.
+- Gates in the menu is now called Design gates, Show gates comes after Calibrate lens, and the mod's page has no status any more: Home has it.
 - The printed sheets of the gates no longer have a number. Sheets printed with 0.2.4 can still be used.
 
 # 0.2.4
