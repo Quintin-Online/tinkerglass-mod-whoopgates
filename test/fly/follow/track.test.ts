@@ -133,11 +133,52 @@ test("noise is smoothed", () => {
   const xs = [30, 31, 32, 33, 34, 35, 36, 37, 38, 39].map((n) => (after_(seen.slice(0, n), (n - 1) * 30)[0] as number[])[3]);
   assert.ok(Math.max(...xs.map(Math.abs)) < 8, xs.join(" "));
 });
-test("a drone that rolls over keeps its gate with it", () => {
-  const turn = (i: number) => { const a = (i * 360 / 42) % 360; return (a > 180 ? a - 360 : a) * Math.PI / 180; };      // the finder's names: up to half a turn
-  const seen = Array.from({ length: 80 }, (_, i) => ({ ms: i * 30, pose: [0, 0, turn(i), 0, 0, 2000] as Pose }));
-  for (let n = 5; n <= 80; n++) {
-    const got = (after_(seen.slice(0, n), (n - 1) * 30)[0] as number[])[2], off = Math.atan2(Math.sin(got - turn(n - 1)), Math.cos(got - turn(n - 1)));
-    assert.ok(Math.abs(off) < 0.1, `picture ${n}: ${off * 180 / Math.PI} degrees off`);
+
+test("a drone that rolls over keeps its gate with it, either way round and wherever the pictures fall", () => {
+  for (const pictures of [40, 41, 42, 43.5, -41, -42]) {                                                                 // for a whole turn
+    const turn = (i: number) => { const a = (i * 360 / pictures) % 360; return (Math.abs(a) > 180 ? a - Math.sign(a) * 360 : a) * Math.PI / 180; };      // the finder's names: up to half a turn
+    const seen = Array.from({ length: 80 }, (_, i) => ({ ms: i * 30, pose: [0, 0, turn(i), 0, 0, 2000] as Pose }));
+    for (let n = 5; n <= 80; n++) {
+      const got = (after_(seen.slice(0, n), (n - 1) * 30)[0] as number[])[2], off = Math.atan2(Math.sin(got - turn(n - 1)), Math.cos(got - turn(n - 1)));
+      assert.ok(Math.abs(off) < 0.1, `${pictures} a turn, picture ${n}: ${off * 180 / Math.PI} degrees off`);
+    }
   }
+});
+
+/** The tilt taken from a second picture, whose two answers are these, after one of 0.6 rad: the second picture is taken as it is. */
+function second(answers: [number, number], errors: [number, number]) {
+  const pose = (tilt: number): Pose => [0, tilt, 0, 0, 0, 4000];
+  const [got] = after_([{ ms: 0, pose: pose(0.6), other: pose(-0.6), errors: [0.1, 0.9] }, { ms: 30, pose: pose(answers[0]), other: pose(answers[1]), errors }], 30);
+  return Math.round((got as number[])[1] * 10) / 10;
+}
+test("the tilt it had is kept only while it fits less than ten times worse", () => {
+  assert.equal(second([-0.6, 0.6], [0.02, 0.19]), 0.6);
+  assert.equal(second([-0.6, 0.6], [0.02, 0.21]), -0.6);
+});
+
+test("and less than a pixel worse", () => {
+  assert.equal(second([-0.6, 0.6], [1, 1.98]), 0.6);
+  assert.equal(second([-0.6, 0.6], [1, 2.02]), -0.6);
+});
+
+test("when the better answer is the tilt it had, the other one is not taken", () => {
+  assert.equal(second([0.6, -0.6], [0.2, 0.22]), 0.6);
+  assert.equal(second([0.5, -0.6], [0.2, 0.22]), 0.5);
+});
+
+test("seen twice, it goes on at the speed between the two, however far apart they are", () => {
+  for (const gap of [10, 17, 100]) {
+    const [got] = after_([{ ms: 0, pose: [0, 0, 0, 0, 0, 3000] }, { ms: gap, pose: [0, 0, 0, 0, 0, 3000 - 2 * gap] }], gap + 50);
+    near([(got as number[])[5]], [3000 - 2 * gap - 2 * 50], 6, `${gap} ms`);
+  }
+});
+
+test("a nod goes on like a turn", () => {
+  const nods = turning(0.001, 20).map(({ ms, pose }) => ({ ms, pose: [pose[1], 0, 0, 0, -pose[3], pose[5]] as Pose })), got = after_(nods, 570 + LONG)[0] as number[];
+  assert.ok(got[0] > 0.57 && got[0] < 0.57 + 0.3, `${got[0]}`);
+});
+
+test("after 0.3 s without it the next sight counts alone, before that it is weighed against what was expected", () => {
+  const at = (ms: number) => (after_([{ ms: -30, pose: [0, 0, 0, 0, 0, 2000] }, { ms: 0, pose: [0, 0, 0, 0, 0, 2000] }, { ms, pose: [0, 0, 0, 100, 0, 2000] }], ms)[0] as number[])[3];
+  near([at(300), at(301)], [60, 100], 1e-6);
 });

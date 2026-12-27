@@ -67,6 +67,14 @@ test("something that looks like the marker is let go once the search has read th
   near(got.at(-1)!.split(" ").map(Number), [1, W / 2 + FOCAL * rad(25), H / 2], SIDE / 5, "read");
 });
 
+test("read again where it was held, it goes on as one that was followed all the time", () => {
+  const empty = join(TMP, "lost.raw");
+  writeFileSync(empty, Buffer.alloc(W * H, 120));
+  const got = looks(picture(0, true), picture(0, true), picture(0, false), ...Array.from({ length: 5 }, () => empty));
+  assert.equal(got[2].split(" ")[0], "1", "read");
+  assert.notEqual(got.at(-1), "none", "0.17 s later: one seen only once would be gone");
+});
+
 test("where the marker is no more nothing is held", () => {
   const empty = join(TMP, "empty.raw"), stripes = join(TMP, "stripes.raw");
   writeFileSync(empty, Buffer.alloc(W * H, 120));

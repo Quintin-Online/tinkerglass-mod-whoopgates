@@ -6,11 +6,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <time.h>
 
 #include "../camera/noise.h"
 #include "../camera/view.h"
 #include "fly/display/layer/ar.h"
 #include "fly/follow/flight.h"
+#include "fly/follow/follow.h"
 #include "draw/letter.h"
 #include "draw/neon.h"
 #include "draw/box.h"
@@ -613,7 +615,7 @@ static void searched(wg_search *s, int w) {
         else if (now.w == w) got[now.half] = now;
     }
     if (!got[0].w || !got[1].w) printf("none");
-    else for (int i = 0; i < 2; i++) printf("%s%d %d %d %d %s", i ? ", " : "", got[i].w, got[i].h, got[i].n, got[i].n ? got[i].mark[0].number : 0, got[i].took_ms > 0 && got[i].copy_ms > 0 && got[i].copy_ms < got[i].all_ms ? "timed" : "untimed");
+    else for (int i = 0; i < 2; i++) printf("%s%d %d %d %d %s", i ? ", " : "", got[i].w, got[i].h, got[i].n, got[i].n ? got[i].mark[0].number : 0, got[i].took_ms > 0 && got[i].copy_ms > 0 && got[i].copy_ms < got[i].all_ms ? got[i].torn ? "torn" : "timed" : "untimed");
 }
 
 /* how wide the pictures are that the panel under TG_ROOT shows in turn; a file: the regcfg of the second */
@@ -624,6 +626,37 @@ static void on_searched(void) {
         if (i) { rename(words[1], tgc_path(path, sizeof path, TG_DISPLAY_REGCFG)); printf("; "); }
         searched(s, (int)num[i]);
     }
+}
+
+/* so many ms: the share of the time that the search took of a processor core, in percent, and whether it found the picture */
+static void on_search_share(void) {
+    struct timespec from, to;
+    wg_search *s = wg_search_begin();
+    wg_sighting now;
+    int seen = 0;
+    if (!s) { printf("none"); return; }
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &from);
+    const int64_t began = tgc_mono_ms();
+    while (tgc_mono_ms() - began < (int64_t)num[0]) { tgc_sleep_ms(20); seen += wg_search_take(s, &now); }
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &to);
+    printf("%.0f %d", ((double)(to.tv_sec - from.tv_sec) * 1e3 + (double)(to.tv_nsec - from.tv_nsec) / 1e6) * 100 / (double)(tgc_mono_ms() - began), seen > 0);
+}
+
+/* times, ms: the flight's markers are followed on the panel under TG_ROOT at each. Then markers looked for and read, the places and pixels of the longest, and whether that took any time */
+static void on_followed(void) {
+    wg_panel *p = wg_panel_open();
+    wg_finder *finder = wg_finder_open(1);
+    wg_cost c = { .debug = 1 };
+    wg_video v;
+    uint8_t *room = malloc(1920 * 1080);
+    if (!p || !finder || !room || wg_panel_look(p, &v) < 0) printf("none");
+    else {
+        for (int i = 0; num[i]; i++) wg_follow(&flight, p, &v, finder, room, (int64_t)num[i], &c);
+        printf("%d %d %d %d %s", c.wanted, c.read, c.longest.places, c.longest.pixels, c.longest.ms > 0 && c.longest.ms < 10000 && c.longest.busy > 0 && c.longest.busy < 10000 ? "timed" : "untimed");
+    }
+    if (finder) wg_finder_close(finder);
+    if (p) wg_panel_close(p);
+    free(room);
 }
 
 /* two times, ms; a file: whether there is a picture, then with the file gone after the one time, and after the other */
@@ -1356,7 +1389,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "search_share", on_search_share }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

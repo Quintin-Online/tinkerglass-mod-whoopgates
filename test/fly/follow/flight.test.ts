@@ -156,6 +156,26 @@ test("what was found some time ago does not move a gate that is followed", () =>
   assert.deepEqual(now, want);
 });
 
+test("the last of the gates' numbers has a gate too", () => assert.equal(draw(0, [see(0, 0, [0, 0, 3000], G.max)]).n, 1));
+
+test("no more markers are looked for than there is room for", () => {
+  const ten = Array.from({ length: 10 }, (_, i) => see(0, 0, [i * 100 - 500, 0, 3000], 1 + i));
+  assert.equal(f.ask(course(), ...ten, ["windows", [0]]).at(-1)!.split(" ")[0], "8");
+  assert.equal(f.ask(course(), ...ten.slice(0, 7), ["windows", [0]]).at(-1)!.split(" ")[0], "7");
+});
+
+test("a marker further aside than the lens sees is not looked for, nor its gate drawn, where the lens's formula would put it", () => {
+  // the formula of this lens turns back 60 degrees aside: further out it leads into the picture again
+  const bent = [860, 860, 720, 540, -0.3, 0], [widest] = f.numbers("widest", bent), begin: Cmd = ["flight", [...bent, W, H]];
+  assert.ok(widest > rad(55) && widest < rad(65), String(widest));
+  // flown past at 2 m a second, 60 cm aside: seen up to 40 degrees, and going on from there
+  const seen = Array.from({ length: 10 }, (_, i) => see(i * 33, 0, [600, 0, 715 + 2 * 33 * (9 - i)])), later = (ms: number, what: Cmd) => f.ask(begin, ...seen, what).at(-1)!.split(" ")[0];
+  assert.equal(later(297, ["windows", [297]]), "1");
+  const [x] = f.numbers("pixel", [...bent, 600, 0, 100]);
+  assert.ok(x > 0 && x < W, `the formula puts it at ${x}`);
+  assert.equal(later(647, ["windows", [647]]), "0");
+});
+
 test("gates that look the same are drawn each at its own marker", () => {
   assert.equal(draw(0, [see(0, 0, [-500, 0, 3000]), see(0, 0, [500, 0, 3000], MARK + 1)]).n, 2);
 });
