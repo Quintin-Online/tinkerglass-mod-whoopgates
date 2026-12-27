@@ -114,6 +114,32 @@ test("a place the display refuses is asked for again, and said once", async () =
   assert.equal(p.log().match(/ E whoopgates.*cannot be at place 2: -7/g)?.length, 1);
 });
 
+test("a gate whose AprilTag goes out of view near it is told in the log", async () => {
+  const file = join(TMP, "close"), flight = new Flight(), number = flight.marker("circle medium green right");
+  flight.ask(["marker_picture", [number, FOV, 0, 0, 0, 1000], file]);
+  const p = fly({ memory: readFileSync(file) });
+  await until("the gate", () => green(p.pane));
+  putVideo(p.g.root, {}, Buffer.alloc(1440 * 1080, 110));
+  await until("what the log says", () => p.log().includes(`AprilTag ${number} out of view near its gate: not known`));
+});
+
+test("a picture of another size begins anew: what was seen before is not told of", async () => {
+  const flight = new Flight(), [above, below] = ["circle small green above", "circle small green below"].map((g) => flight.marker(g));
+  /** Markers side by side, each in its half of the picture. */
+  const both = (name: string, left: boolean) => {
+    const [a, b] = [[above, -25], [below, 25]].map(([number, across], i) => { const file = join(TMP, name + i); flight.ask(["marker_picture", [number, FOV, 0, across, 0, 1200], file]); return readFileSync(file); });
+    return Buffer.from(b.map((v, i) => left && i % 1440 < 720 ? a[i] : v));
+  };
+  const p = fly({ memory: both("two", true) });
+  await until("both gates", () => { const n = green(p.pane); return n && n[0] > 200 && n[1] > 200; });
+  putVideo(p.g.root, { panel: [1600, 1200] }, both("one", false));
+  await until("the picture on the other panel", () => p.log().includes("on a panel of 1600 x 1200"));
+  await until("its gate", () => /the overlay shows: 1600 x 1200/.test(p.log()));
+  putVideo(p.g.root, { panel: [1600, 1200] }, Buffer.alloc(1440 * 1080, 110));
+  await until("the second marker told", () => p.log().includes(`AprilTag ${below} out of view`));
+  assert.doesNotMatch(p.log(), new RegExp(`AprilTag (?!${below} )\\d+ out of view`));
+});
+
 /** What the log says of the searches at each size: how many there were, and how many found a tag. */
 function searches(log: string) {
   const [found, of, foundHalf, ofHalf] = / searches at full size: .*, tags in (\d+) of (\d+), rows .*; at half: .*, tags in (\d+) of (\d+)\n/.exec(log)!.slice(1).map(Number);

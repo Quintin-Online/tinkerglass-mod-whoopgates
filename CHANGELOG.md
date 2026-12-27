@@ -1,3 +1,7 @@
+# 0.2.5
+
+- The log says when the drone flew through a gate, or past it.
+
 # 0.2.4
 
 - The printed AprilTags are of the family tag36h10, before of tag36h11. Print the sheets and the calibration page again: those of earlier versions are not read.

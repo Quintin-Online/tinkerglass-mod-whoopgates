@@ -96,8 +96,8 @@ static double edge(int along, int back) {
     return most;
 }
 
-/* Moves the line off the sheet, to its left or right, above or below it. */
-static void put(wg_shape *s, const char *side) {
+/* The way from the marker's middle to that of a line that stands off the sheet, to its left or right, above or below it. */
+static void off_sheet(const wg_shape *s, const char *side, double by[2]) {
     const int above = !strcmp(side, "above"), along = above || !strcmp(side, "below") ? Y : X;
     const int back = above || !strcmp(side, "left");            /* towards smaller numbers */
     const double clear = edge(along, back) + TG_GATE_CLEAR_MM + TG_GATE_TUBE_MM;
@@ -106,12 +106,26 @@ static void put(wg_shape *s, const char *side) {
         least = fmin(least, s->at[i][along]);
         most = fmax(most, s->at[i][along]);
     }
-    const double by = back ? -clear - most : clear - least;
-    for (int i = 0; i < s->n; i++) s->at[i][along] += by;
+    by[!along] = 0;
+    by[along] = back ? -clear - most : clear - least;
+}
+
+/* The line round 0, 0, and the way from there to its place. How far the opening's edge is from its middle. */
+static double plan(const wg_gate *g, wg_shape *s, double by[2]) {
+    static const double opening[] = TG_GATE_OPENINGS_MM;
+    const double half = opening[g->pick[WG_SIZE]] / 2;
+    outline(s, wg_lists[WG_SHAPE].words[g->pick[WG_SHAPE]], half + TG_GATE_TUBE_MM);
+    off_sheet(s, wg_lists[WG_SIDE].words[g->pick[WG_SIDE]], by);
+    return half;
 }
 
 void wg_shape_make(const wg_gate *g, wg_shape *s) {
-    static const double opening[] = TG_GATE_OPENINGS_MM;
-    outline(s, wg_lists[WG_SHAPE].words[g->pick[WG_SHAPE]], opening[g->pick[WG_SIZE]] / 2 + TG_GATE_TUBE_MM);
-    put(s, wg_lists[WG_SIDE].words[g->pick[WG_SIDE]]);
+    double by[2];
+    plan(g, s, by);
+    for (int i = 0; i < s->n; i++) for (int k = 0; k < 2; k++) s->at[i][k] += by[k];
+}
+
+void wg_shape_opening(const wg_gate *g, double middle[2], double *half) {
+    wg_shape s;
+    *half = plan(g, &s, middle);
 }

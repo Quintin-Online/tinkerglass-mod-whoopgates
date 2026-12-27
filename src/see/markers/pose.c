@@ -56,6 +56,12 @@ void wg_pose_point(const wg_pose *p, const double on_sheet[3], double point[3]) 
     for (int i = 0; i < 3; i++) point[i] += p->at[i];
 }
 
+void wg_pose_camera(const wg_pose *p, double on_sheet[3]) {
+    double back[3], away[3];
+    for (int i = 0; i < 3; i++) { back[i] = -p->turn[i]; away[i] = -p->at[i]; }
+    wg_turn(back, away, on_sheet);
+}
+
 void wg_pose_errors(const wg_lens *l, const wg_pose *p, const double (*on_sheet)[2], const double (*pixels)[2], int n, double *errors) {
     for (int i = 0; i < n; i++) {
         double point[3], pixel[2];

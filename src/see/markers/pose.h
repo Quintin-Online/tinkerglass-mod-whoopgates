@@ -20,6 +20,9 @@ void wg_turn(const double turn[3], const double in[3], double out[3]);
 /* a point of the sheet, in the camera's axes */
 void wg_pose_point(const wg_pose *p, const double on_sheet[3], double point[3]);
 
+/* where the camera is, on the sheet's axes */
+void wg_pose_camera(const wg_pose *p, double on_sheet[3]);
+
 /* how far each of n points is from where it is seen: x and y, pixels */
 void wg_pose_errors(const wg_lens *l, const wg_pose *p, const double (*on_sheet)[2], const double (*pixels)[2], int n, double *errors);
 

@@ -26,6 +26,9 @@
 #include "lens/fit.h"
 #include "lens/keep.h"
 #include "print/tag.h"
+#include "race/pass.h"
+#include "race/path.h"
+#include "race/trail.h"
 #include "screens/lens/drone.h"
 #include "screens/lens/guide.h"
 #include "screens/gates/preview.h"
@@ -219,6 +222,62 @@ static void on_shape(void) {
     wg_shape_make(&(wg_gate){ { (int)num[0], (int)num[1], (int)num[2], (int)num[3] } }, &s);
     printf("%d", s.closed);
     for (int i = 0; i < s.n; i++) printf(" %.3f %.3f", s.at[i][0], s.at[i][1]);
+}
+
+/* pose: the camera's place on the sheet's axes */
+static void on_camera(void) {
+    wg_pose p = wg_pose_of(num);
+    double at[3];
+    wg_pose_camera(&p, at);
+    say(at, 3);
+}
+
+/* shape, size, colour, side: the opening's middle, and how far its edge is from there */
+static void on_opening(void) {
+    double v[3];
+    wg_shape_opening(&(wg_gate){ { (int)num[0], (int)num[1], (int)num[2], (int)num[3] } }, v, v + 2);
+    say(v, 3);
+}
+
+static wg_trail trail;
+static void on_trail_begin(void) { trail.n = 0; }
+
+/* ms, x, y, z */
+static void on_sight(void) { wg_trail_add(&trail, &(wg_sight){ (int64_t)num[0], { num[1], num[2], num[3] } }); }
+
+/* how many before the last */
+static void on_back(void) {
+    const wg_sight *s = wg_trail_back(&trail, (int)num[0]);
+    if (s) printf("%lld %.0f %.0f %.0f", (long long)s->ms, s->at[0], s->at[1], s->at[2]);
+    else printf("none");
+}
+
+static void on_path(void) {
+    double at[2];
+    if (wg_path_end(&trail, at) < 0) printf("none");
+    else say(at, 2);
+}
+
+static wg_flight race_flight;
+static wg_passes passes;
+static void on_race_begin(void) {
+    memset(&race_flight, 0, sizeof race_flight);
+    wg_pass_begin(&passes);
+}
+
+/* ms; then of each marker in the picture: number, the drone's x, y, z from it. The passes known by then */
+static void on_race(void) {
+    const int64_t ms = (int64_t)num[0];
+    for (const double *m = num + 1; m[0] > 0; m += 4) {
+        const int gate = (int)m[0] - 1;
+        int k = 0;
+        while (k < race_flight.n && race_flight.met[k] != gate) k++;
+        if (k == race_flight.n) race_flight.met[race_flight.n++] = gate;
+        race_flight.track[gate] = (wg_track){ .known = 1, .ms = ms, .pose = { .at = { -m[1], -m[2], -m[3] } } };
+    }
+    wg_pass_see(&passes, &race_flight, ms);
+    wg_pass p;
+    for (int n = 0; wg_pass_next(&passes, &race_flight, ms, &p); n++) printf("%s%s %d", n ? ", " : "", wg_pass_said[p.verdict], p.number);
 }
 
 static void on_forget(void) {
@@ -977,6 +1036,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "corners", on_corners },
     { "number", on_number },
     { "shape", on_shape },
+    { "camera", on_camera }, { "opening", on_opening }, { "trail_begin", on_trail_begin }, { "sight", on_sight }, { "back", on_back }, { "path", on_path }, { "race_begin", on_race_begin }, { "race", on_race },
     { "forget", on_forget },
     { "see", on_see },
     { "at", on_at },

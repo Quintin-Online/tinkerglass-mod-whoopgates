@@ -47,7 +47,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 - While the picture has another shape than the lens was calibrated for, a video from the Album for example, Show gates waits without gates. DJI's AR service stays stopped meanwhile.
 - It cannot be on together with another mod that draws over the video (OverLap, PC Display).
 - [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. The search of the whole picture is limited to 40 % of one processor core; two of three searches are at half the picture's size, where AprilTags far away are not found. Known ones are followed in a small part of every picture; one that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like. Following and drawing run in real time (SCHED_FIFO at its least priority: before the goggles' ordinary programs, behind real-time ones of a higher priority), or at nice -10 where that is refused, and rest for 1 ms after every picture; the search of the whole picture does not.
-- The log says what Calibrate lens asks for and the lens it finds, when Show gates starts, stops or changes state, where DJI's menus and the gates are among the display's layers whenever that changes, and once a minute how long its steps took, how many AprilTags it read, how idle the processor is (from `/proc/stat`), and how long following and drawing waited for a core (from `/proc/thread-self/schedstat`).
+- The log says what Calibrate lens asks for and the lens it finds, when Show gates starts, stops or changes state, whether the drone flew through a gate or past it when its AprilTag went out of view near it, where DJI's menus and the gates are among the display's layers whenever that changes, and once a minute how long its steps took, how many AprilTags it read, how idle the processor is (from `/proc/stat`), and how long following and drawing waited for a core (from `/proc/thread-self/schedstat`).
   With the setting **Debug log** on, it says so every 10 s, and also how many pictures a second have a gate, how long they take and what the work on them went into, and at the end which real-time threads of the goggles worked most meanwhile (from `/proc`). The setting counts from the next time Show gates is switched on.
 - It **writes** only its log and these files:
 
@@ -90,8 +90,8 @@ What is not perfect yet is in the [Backlog](#backlog).
 | The Calibrate lens screen | host-tested; **validated on hardware** with both drones |
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
 | Following and drawing in real time, two of three searches at half the picture's size | host-tested; **validated on hardware** with both drones: see Flight results |
-| AprilTags of the family tag36h10, gates above their AprilTag | host-tested; **validated on hardware** with both drones: see Flight results |
-| Gates below their AprilTag, pink gates | host-tested; not flown yet |
+| AprilTags of the family tag36h10 | host-tested; **validated on hardware** with both drones: see Flight results |
+| Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; not flown yet. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
 ## Backlog
@@ -99,8 +99,6 @@ What is not perfect yet is in the [Backlog](#backlog).
 - A lap timer.
 - A gate now and then takes a wrong tilt and looks too small for up to half a second, or is missing for a moment.
 - On analog, small gates far away shake now and then.
-- On analog, a gate stands still for 0.1 to 0.2 s when its AprilTag leaves the picture just before the drone flies through.
-- An AprilTag under the crosshair is read less often.
 
 ## Developing
 
@@ -118,7 +116,7 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (2158 of 2160, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (2238 of 2240, counted with gcov).
 
 | Source | What it does |
 |---|---|
@@ -130,6 +128,7 @@ The host tests reach 99.9 % of the lines in `src/` (2158 of 2160, counted with g
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand |
 | `src/draw/` | the gates' shapes and their glow |
 | `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay and the gates on it; `run/`: its pace, its priority, its clocks, its cost and its switch |
+| `src/race/` | whether the drone flew through a gate, from where it was before its AprilTag went out of view |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |
 | `third_party/napa` | NAPA, with only the tag family the gates use |

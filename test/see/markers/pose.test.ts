@@ -42,6 +42,12 @@ test("corners that no sheet can have give no pose", () => {
   ] as [string, number[], number[]?][]) assert.equal(corners(pixels, lens), "none", why);
 });
 
+test("the camera's place on the sheet's axes: in front of it, and round it when the sheet is turned", () => {
+  near(f.numbers("camera", [0, 0, 0, 100, -50, 2000]), [-100, 50, -2000], 1e-6);
+  near(f.numbers("camera", [0, rad(90), 0, 0, 0, 2000]), [2000, 0, 0], 1e-3, "seen from its side");
+  near(f.numbers("camera", [0, 0, rad(90), 300, 0, 1000]), [0, 300, -1000], 1e-3, "rolled");
+});
+
 test("with memory for one of the two answers that is both, without any, or for the first guess, there is none", () => {
   const seen = angles([-5, 5], [5, 5], [5, -5], [-5, -5]), got = corners(seen, PLAIN, { FAULT_ALLOC: "2" }).split(" ");
   assert.equal(got.length, 14);

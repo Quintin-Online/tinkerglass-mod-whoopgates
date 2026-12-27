@@ -25,6 +25,7 @@
 #include "fly/run/pace.h"
 #include "fly/run/switch.h"
 #include "lens/keep.h"
+#include "race/pass.h"
 #include "screens/shared/notice.h"
 #include "see/picture/panel.h"
 #include "tg_status.h"
@@ -83,6 +84,7 @@ typedef struct {
     double lens_size[2];
     int no_lens;                /* none to show the gates with */
     wg_flight flight;
+    wg_passes passes;
     wg_panel *panel;
     wg_finder *finder;
     wg_search *search;
@@ -111,6 +113,7 @@ static int fit(work *w, const folders *f, const wg_video *v) {
     wg_lens lens;
     if (wg_lens_scale(&w->lens, w->lens_size[0], w->lens_size[1], v->w, v->h, &lens) < 0) return -1;
     wg_flight_begin(&w->flight, &lens, v->w, v->h);
+    wg_pass_begin(&w->passes);
     free(w->room);
     w->room = malloc((size_t)v->w * (size_t)v->h);
     if (!w->room) return fails(f, "Not enough memory", "See the log");
@@ -165,6 +168,12 @@ static void take_search(work *w, const wg_video *v, int64_t now) {
     if (s.w == v->w && s.h == v->h) wg_flight_hint(&w->flight, s.mark, s.n, now);
 }
 
+static void watch_passes(work *w, int64_t now) {
+    wg_pass p;
+    wg_pass_see(&w->passes, &w->flight, now);
+    while (wg_pass_next(&w->passes, &w->flight, now, &p)) tgc_log('I', WG_APP, "AprilTag %d out of view near its gate: %s", p.number, wg_pass_said[p.verdict]);
+}
+
 static void draw_over(const folders *f, work *w, const wg_video *v, int64_t now) {
     const wg_round began = wg_cost_begin(&w->cost);
     w->cost.pictures++;
@@ -172,6 +181,7 @@ static void draw_over(const folders *f, work *w, const wg_video *v, int64_t now)
     take_search(w, v, now);
     wg_follow(&w->flight, w->panel, v, w->finder, w->room, now, &w->cost);
     wg_overlay_draw(&w->overlay, &w->flight, v, &w->cost);
+    watch_passes(w, now);
     wg_cost_end(&w->cost, &began, w->overlay.shown);
 }
 
