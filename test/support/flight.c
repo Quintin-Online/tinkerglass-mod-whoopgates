@@ -1,18 +1,22 @@
 // Host driver for the flight tests: one command per line on stdin, numbers separated by blanks, one answer
 // line per command. SPDX-License-Identifier: AGPL-3.0-or-later
 #define _GNU_SOURCE
+#include <fcntl.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "../camera/noise.h"
 #include "../camera/view.h"
 #include "fly/display/layer/ar.h"
 #include "fly/follow/flight.h"
 #include "fly/follow/follow.h"
+#include "fly/follow/window.h"
 #include "draw/letter.h"
 #include "draw/neon.h"
 #include "draw/box.h"
@@ -628,6 +632,36 @@ static void on_searched(void) {
     }
 }
 
+/* The panel's memory is written anew all the time, by turns dark and bright, a row after the other. */
+static volatile int repainting;
+static void *on_repaint(void *memory) {
+    for (int bright = 0; repainting; bright = !bright) for (int y = 0; y < 1080; y++) memset((uint8_t *)memory + y * 1536, bright ? 200 : 40, 1440);
+    return NULL;
+}
+
+/* where the picture is in the panel's memory, and that: whether a search at full size tells of a torn picture while it is painted, within 10 s, and after that; or what opening it said */
+static void on_torn_look(void) {
+    const int fd = open(words[1], O_RDWR);
+    wg_look l;
+    const int opened = wg_look_open(&l);
+    if (opened) { printf("%d", opened); close(fd); return; }
+    void *memory = mmap(NULL, 1536 * 1080, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (off_t)num[0]);
+    wg_sighting now = { 0 };
+    pthread_t thread;
+    int torn = 0, still = 0;
+    if (memory == MAP_FAILED) { printf("none"); return; }
+    repainting = 1;
+    pthread_create(&thread, NULL, on_repaint, memory);
+    for (const int64_t until = tgc_mono_ms() + 10000; !torn && tgc_mono_ms() < until;) torn = wg_look_take(&l, &now) == 0 && !now.half && now.torn;
+    repainting = 0;
+    pthread_join(thread, NULL);
+    for (int i = 0; i < 6; i++) still |= wg_look_take(&l, &now) == 0 && now.torn;
+    printf("%d %d", torn, still);
+    wg_look_close(&l);
+    munmap(memory, 1536 * 1080);
+    close(fd);
+}
+
 /* so many ms: the share of the time that the search took of a processor core, in percent, and whether it found the picture */
 static void on_search_share(void) {
     struct timespec from, to;
@@ -794,7 +828,7 @@ static void on_hold_cost(void) {
 /* ms */
 static void on_windows(void) {
     wg_window b[8];
-    int n = wg_flight_windows(&flight, (int64_t)num[0], b, 8);
+    int n = wg_windows(&flight, (int64_t)num[0], b, 8);
     printf("%d", n);
     for (int i = 0; i < n; i++) printf(" %d %d %d %d %d", b[i].box.x0, b[i].box.y0, b[i].box.x1, b[i].box.y1, b[i].number);
 }
@@ -809,16 +843,13 @@ static void on_part(void) {
     wg_window look[WG_MARKS];
     int first = 0, number = 0;
     if (px && room && in && finder && fread(px, (size_t)w, (size_t)h, in) == (size_t)h) {
-        const int n = wg_flight_windows(&flight, ms, look, WG_MARKS);
+        wg_cost c = { 0 };
+        const int n = wg_windows(&flight, ms, look, WG_MARKS);
         for (int i = 0; i < n; i++) {
             const wg_box b = look[i].box;
             const wg_part part = { room, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0 };
-            wg_mark m[WG_MARKS];
             for (int y = 0; y < part.h; y++) memcpy(room + y * part.w, px + (b.y0 + y) * w + b.x0, (size_t)part.w);
-            const int found = wg_find(finder, room, part.w, part.h, part.w, m, WG_MARKS);
-            for (int j = 0; j < found; j++) for (int k = 0; k < 4; k++) { m[j].corner[k][0] += b.x0; m[j].corner[k][1] += b.y0; }
-            const int read = wg_flight_part(&flight, &look[i], &part, m, found, ms);
-            first |= read;
+            first |= wg_follow_part(&flight, &look[i], &part, finder, ms, &c);
             number = look[0].number;
         }
     }
@@ -1389,7 +1420,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "search_share", on_search_share }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

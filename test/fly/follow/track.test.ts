@@ -145,6 +145,17 @@ test("a drone that rolls over keeps its gate with it, either way round and where
   }
 });
 
+test("a drone that flips over keeps its gate with it", () => {
+  for (const axis of [0, 1]) for (const pictures of [80, 83, -81]) {
+    const turn = (i: number) => { const a = (i * 360 / pictures) % 360; return (Math.abs(a) > 180 ? a - Math.sign(a) * 360 : a) * Math.PI / 180; };
+    const seen = Array.from({ length: 120 }, (_, i) => { const pose: Pose = [0, 0, 0, 0, 0, 2000]; pose[axis] = turn(i); return { ms: i * 16, pose }; });
+    for (let n = 30; n <= 120; n++) {
+      const got = (after_(seen.slice(0, n), (n - 1) * 16)[0] as number[])[axis], off = Math.atan2(Math.sin(got - turn(n - 1)), Math.cos(got - turn(n - 1)));
+      assert.ok(Math.abs(off) < 0.35, `axis ${axis}, ${pictures} a turn, picture ${n}: ${off * 180 / Math.PI} degrees off`);
+    }
+  }
+});
+
 /** The tilt taken from a second picture, whose two answers are these, after one of 0.6 rad: the second picture is taken as it is. */
 function second(answers: [number, number], errors: [number, number]) {
   const pose = (tilt: number): Pose => [0, tilt, 0, 0, 0, 4000];
@@ -171,6 +182,11 @@ test("seen twice, it goes on at the speed between the two, however far apart the
     const [got] = after_([{ ms: 0, pose: [0, 0, 0, 0, 0, 3000] }, { ms: gap, pose: [0, 0, 0, 0, 0, 3000 - 2 * gap] }], gap + 50);
     near([(got as number[])[5]], [3000 - 2 * gap - 2 * 50], 6, `${gap} ms`);
   }
+});
+
+test("a roll goes on longer than a nod: it is read well", () => {
+  const rolls = Array.from({ length: 20 }, (_, i) => ({ ms: i * 30, pose: [0, 0, i * 0.03, 0, 0, 2000] as Pose })), got = after_(rolls, 570 + LONG)[0] as number[];
+  near([got[2]], [0.57 + 0.001 * 300 * (1 - Math.exp(-LONG / 300))], 0.03);
 });
 
 test("a nod goes on like a turn", () => {

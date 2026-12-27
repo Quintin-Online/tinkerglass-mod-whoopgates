@@ -151,7 +151,9 @@ test("a gate whose marker is lost stays, and the marker is looked for where the 
   assert.equal(f.ask(course(), ...lost, found, see(400, 0, [900, 0, 2000]), ["windows", [400]]).at(-1)!.split(" ")[0], "1");
 });
 
-test("what was found some time ago does not move a gate that is followed", () => {
+test("what was found some time ago does not move a gate that is followed, nor is it looked for there", () => {
+  const followed = [see(80, 0, [0, 0, 2000]), see(100, 0, [0, 0, 2000])], found = (ms: number): Cmd => ["marker", [ms, 0, 0, 0, 900, 0, 2000, MARK, 1]], windows = (ms: number) => f.ask(course(), ...followed, found(ms), ["windows", [ms]]).at(-1)!.split(" ")[0];
+  assert.deepEqual([windows(200), windows(201)], ["1", "2"], "not read for more than 0.1 s it may be somewhere else");
   const now = draw(100, [see(100, 0, [0, 0, 2000]), ["marker", [100, 0, 0, 0, 900, 0, 2000, MARK, 1]]]), want = draw(100, [see(100, 0, [0, 0, 2000])]);
   assert.deepEqual(now, want);
 });

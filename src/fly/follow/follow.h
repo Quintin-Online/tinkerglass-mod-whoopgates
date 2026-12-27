@@ -13,7 +13,10 @@
 #include "see/markers/find.h"
 #include "see/picture/panel.h"
 
-/* room: for a whole picture; ms: when v is on the panel */
+/* One marker, in the pixels of its window; ms: when they were on the panel. 1 when it was read. */
+int wg_follow_part(wg_flight *f, const wg_window *w, const wg_part *p, wg_finder *finder, int64_t ms, wg_cost *cost);
+
+/* All of them. room: for a whole picture; ms: when v is on the panel */
 void wg_follow(wg_flight *f, wg_panel *panel, const wg_video *v, wg_finder *finder, uint8_t *room, int64_t ms, wg_cost *cost);
 
 #endif

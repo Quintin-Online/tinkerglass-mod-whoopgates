@@ -41,4 +41,9 @@ test("how much of the picture was looked at, and for how long, is what the windo
   assert.deepEqual(followed(env, [seen(MARK)], 1020).slice(2), ["1", String((x1 - x0) * (y1 - y0)), "timed"]);
 });
 
+test("a picture that cannot be read is no look at a marker", () => {
+  const env = { ...goggles(true), FAULT_MMAP: "1" };
+  assert.deepEqual(followed(env, [seen(MARK)], 1020, 1040).slice(0, 2), ["0", "0"]);
+});
+
 test("without a known marker nothing is looked at", () => assert.deepEqual(followed(goggles(true), [], 1020).slice(0, 4), ["0", "0", "0", "0"]));

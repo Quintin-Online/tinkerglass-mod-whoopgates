@@ -10,7 +10,7 @@ import { Flight, type Lens, near, rad } from "../../support/flight.ts";
 
 const { after, before, test } = hostC;
 const TMP = tmpDir("whoopgates-hold-");
-const W = 1440, H = 1080, MARK = 4, MM = 1500, EVERY = 33, FOV = Number(CAMERAS[0].args[1]), FOCAL = Math.hypot(W, H) / rad(FOV), LENS: Lens = [FOCAL, FOCAL, W / 2, H / 2, 0, 0];
+const W = 1440, H = 1080, MARK = 4, MM = 1500, BEGAN = 1e6, EVERY = 33, FOV = Number(CAMERAS[0].args[1]), FOCAL = Math.hypot(W, H) / rad(FOV), LENS: Lens = [FOCAL, FOCAL, W / 2, H / 2, 0, 0];
 const SIDE = FOCAL * contract.gate.marker_mm / MM;      // in the picture
 let f: Flight;
 before(() => { f = new Flight(); });
@@ -31,8 +31,8 @@ function picture(aside: number, blurred: boolean, mm = MM): string {
   return file;
 }
 type Look = ["part", number[], string];
-const START: [string, number[]][] = [["flight", [...LENS, W, H]], ["marker", [0, 0, 0, 0, 0, 0, MM, MARK]]];
-const look = (i: number, file: string): Look => ["part", [i * EVERY], file];
+const START: [string, number[]][] = [["flight", [...LENS, W, H]], ["marker", [BEGAN, 0, 0, 0, 0, 0, MM, MARK]]];
+const look = (i: number, file: string): Look => ["part", [BEGAN + i * EVERY], file];
 /** What each look says after the marker was read twice, straight ahead and at rest. */
 const looks = (...files: string[]) => f.ask(...START, ...[picture(0, false), picture(0, false), ...files].map((file, i) => look(i + 1, file))).slice(4);
 
@@ -61,7 +61,7 @@ test("lost for a moment and further away than expected, the marker is found agai
 test("something that looks like the marker is let go once the search has read the marker elsewhere", () => {
   const like = readFileSync(picture(0, true)), real = readFileSync(picture(25, false)), both = join(TMP, "both.raw"), at = [MM * Math.sin(rad(25)), 0, MM * Math.cos(rad(25))];
   writeFileSync(both, like.map((v, i) => i % W < W / 2 + 2 * SIDE ? v : real[i]));
-  const clear = picture(0, false), found: [string, number[]] = ["marker", [8 * EVERY, 0, rad(25), 0, ...at, MARK, 1]];
+  const clear = picture(0, false), found: [string, number[]] = ["marker", [BEGAN + 8 * EVERY, 0, rad(25), 0, ...at, MARK, 1]];
   const got = f.ask(...START, ...[clear, clear, both, both, both, both, both].map((file, i) => look(i + 1, file)), found, ...[8, 9, 10, 11, 12].map((i) => look(i, both)));
   near(got[8].split(" ").map(Number), [0, W / 2, H / 2], SIDE / 10, "held");
   near(got.at(-1)!.split(" ").map(Number), [1, W / 2 + FOCAL * rad(25), H / 2], SIDE / 5, "read");

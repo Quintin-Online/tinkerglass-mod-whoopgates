@@ -1,5 +1,5 @@
 /*
- * flight.h — the markers in the picture: from those found in it to where each is, was, and is to be looked for.
+ * flight.h — the markers in the picture: from those found in it to where each is and was.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -13,7 +13,7 @@
 #include "see/markers/find.h"
 #include "see/markers/hold.h"
 
-typedef struct { int number; wg_box box; double x, y; } wg_window;        /* x, y: where the marker's middle is expected */
+typedef struct { int number; wg_box box; double x, y; } wg_window;        /* where a marker is looked for (window.h); x, y: where its middle is expected */
 typedef struct {
     wg_lens lens;
     double widest;              /* wg_lens_widest */
@@ -36,9 +36,6 @@ int wg_flight_part(wg_flight *f, const wg_window *w, const wg_part *p, const wg_
 
 /* Markers found in a picture some time ago: where to look too for those not read now. */
 void wg_flight_hint(wg_flight *f, const wg_mark *marks, int n, int64_t now);
-
-/* Where to look for the known markers at ms. How many of the at most max. */
-int wg_flight_windows(const wg_flight *f, int64_t ms, wg_window *out, int max);
 
 /* The picture's part of a canvas of w x h; dx, dy: from a pixel of the picture to its place there. */
 wg_box wg_flight_box(const wg_flight *f, int w, int h, int dx, int dy);

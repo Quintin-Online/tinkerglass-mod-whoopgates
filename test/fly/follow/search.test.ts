@@ -39,11 +39,15 @@ test("the search leaves the core to others for most of the time, with a picture 
   assert.ok(idle <= 15 && any === 0, `${idle} % without a picture`);
 });
 
-test("without a thread for it there is no search, and the log says so", () => {
-  const root = goggles(100), log = join(root, device.paths.log, device.files.log);
-  mkdirSync(join(root, device.paths.log), { recursive: true });
-  assert.equal(f.ask({ TG_ROOT: root, FAULT_THREAD: "1" }, ["search_share", [1]])[0], "none");
-  assert.match(readFileSync(log, "utf8"), /cannot search the picture: no memory or no thread/);
+test("without a thread or memory for it there is no search, and the log says so once; without a panel it has said that", () => {
+  const why = (root: string, env: Record<string, string> = {}) => {
+    mkdirSync(join(root, device.paths.log), { recursive: true });
+    assert.equal(f.ask({ TG_ROOT: root, ...env }, ["search_share", [1]])[0], "none");
+    return readFileSync(join(root, device.paths.log, device.files.log), "utf8").trim().split("\n").map((l) => /\] (.*)/.exec(l)![1]);
+  };
+  for (const env of [{ FAULT_THREAD: "1" }, { FAULT_FINDER: "1" }]) assert.deepEqual(why(goggles(100), env), ["cannot search the picture: no memory or no thread"]);
+  const none = why(mkdtempSync(join(TMP, "none-")));
+  assert.ok(none.length === 1 && /cannot open the panel's memory/.test(none[0]), none.join());
 });
 
 test("a picture larger than the one before is searched whole", () => {
