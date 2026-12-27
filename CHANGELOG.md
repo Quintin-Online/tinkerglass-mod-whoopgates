@@ -1,6 +1,7 @@
 # 0.2.5
 
 - The log says when the drone flew through a gate, or past it.
+- The printed sheets of the gates no longer have a number. Sheets printed with 0.2.4 can still be used.
 
 # 0.2.4
 

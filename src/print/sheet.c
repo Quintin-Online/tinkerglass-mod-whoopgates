@@ -37,8 +37,7 @@ static void gate_page(sheets *s, const wg_course *c, int i) {
     for (int p = 0; p < WG_PICKS; p++) word[p] = wg_lists[p].words[c->gate[i].pick[p]];
     for (int k = 0; word[WG_SIDE][k] && k < (int)sizeof loud - 1; k++) loud[k] = (char)toupper((unsigned char)word[WG_SIDE][k]);
     page(s);
-    snprintf(line, sizeof line, "Gate %d", i + 1);
-    wg_pdf_text(&s->pdf, left, 30, 18, line);
+    wg_pdf_text(&s->pdf, left, 30, 18, "Gate");
     snprintf(line, sizeof line, "%s, %s, %s", word[WG_SHAPE], word[WG_SIZE], word[WG_COLOUR]);
     wg_pdf_text(&s->pdf, left, 40, 6, line);
     wg_pdf_text(&s->pdf, left, 48, 5, "Put this up flat and upright, facing the drone.");

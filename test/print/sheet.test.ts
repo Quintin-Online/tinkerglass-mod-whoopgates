@@ -60,7 +60,7 @@ test("a page for each gate, with that gate's marker at its size and in the middl
       assert.ok(upright, `gate ${gate} is turned`);
       assert.ok(near(right - left, G.marker_mm) && near(bottom - top, G.marker_mm), `${right - left} x ${bottom - top}`);
       assert.ok(near(left + right, page.width) && near(top, G.marker_top_mm), `${left} ${right} ${top}`);
-      assert.match(text(page), new RegExp(`^Gate ${gate}$`, "m"));
+      assert.match(text(page), /^Gate$/m, "without a number: the goggles count them as they are flown");
     }
   }
 });
