@@ -45,10 +45,13 @@ static int fly(wg_race *r, const wg_pass *p) {
     return said;
 }
 
+/* It is the finish still, told of twice: not known at first, and then flown through. */
+static int finish_again(const wg_race *r, const wg_pass *p) { return r->heat.total > 0 && !r->laps.running && p->ms - r->laps.started.ms <= WG_AGAIN_MS; }
+
 int wg_race_pass(wg_race *r, const wg_pass *p, int64_t ms) {
     const int learned = r->learning && p->verdict == WG_THROUGH && wg_route_learn(&r->so_far, p->number);
     if (learned) take_track(r);
-    if (r->learning) return 0;
+    if (r->learning || finish_again(r, p)) return 0;
     if (wg_route_find(&r->route, p->number) >= 0) r->gate_ms = ms;
     const int said = fly(r, p);
     if (said != WG_LAP_NOTHING) { r->said = said; r->said_ms = ms; }

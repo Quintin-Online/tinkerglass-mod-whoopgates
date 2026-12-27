@@ -19,9 +19,10 @@ int wg_racing_open(wg_racing *r, const char *folder, int debug, void (*learn_fir
 void wg_racing_begin(wg_racing *r) { wg_pass_begin(&r->passes); }
 
 static void obey_switches(wg_racing *r) {
-    wg_desk_switches(r->desk, r->on);
-    if (r->on[WG_LEARN] && !r->race.learning) wg_race_learn(&r->race);
-    if (!r->on[WG_LEARN] && r->race.learning) wg_race_give_up(&r->race);
+    wg_desk_switches(r->desk, &r->now);
+    wg_race_of(&r->race, r->now.laps);
+    if (r->now.learn && !r->race.learning) wg_race_learn(&r->race);
+    if (!r->now.learn && r->race.learning) wg_race_give_up(&r->race);
 }
 
 #define IN_A_LINE 10            /* sights, so that none is cut off (TG_LIMIT_LOG_LINE) */
@@ -46,7 +47,7 @@ static void take_passes(wg_racing *r, const wg_flight *f, int64_t known, int64_t
         tgc_log('I', WG_APP, "AprilTag %d out of view near its gate: %s", p.number, wg_pass_said[p.verdict]);
         if (r->debug && p.verdict != WG_THROUGH) tell_sights(p.number, &r->passes.told);
         if (!wg_race_pass(&r->race, &p, ms)) continue;
-        r->on[WG_LEARN] = 0;
+        r->now.learn = 0;
         wg_desk_learned(r->desk, &r->race.route);
         tgc_log('I', WG_APP, "the track is learned: %d gates", r->race.route.n);
     }
@@ -62,8 +63,9 @@ void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms) {
 void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms) {
     obey_switches(r);
     take_passes(r, f, ms + ALL_OPEN_MS, ms);
-    if (r->race.learning) wg_race_learn(&r->race);  /* only a lap flown in one go is a complete track */
-    wg_pass_begin(&r->passes);
+    if (!r->race.learning) return;
+    wg_race_learn(&r->race);        /* only a lap flown in one go is a complete track */
+    wg_pass_begin(&r->passes);      /* a gate just flown through is told of again: it is learned anew too */
 }
 
 const wg_route *wg_racing_numbers(const wg_racing *r, int *next) {
@@ -71,11 +73,11 @@ const wg_route *wg_racing_numbers(const wg_racing *r, int *next) {
     const wg_route *route = race->learning ? &race->so_far : &race->route;
     *next = race->learning ? -1 : 0;
     if (race->laps.running && !race->learning) *next = race->laps.next;
-    return r->on[WG_NUMBERS] && route->n ? route : NULL;
+    return r->now.numbers && route->n ? route : NULL;
 }
 
 int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out) {
-    if (!r->on[WG_TIMER] && !r->race.learning) return 0;
+    if (!r->now.race && !r->race.learning) return 0;
     wg_board_make(&r->race, ms, out);
     return 1;
 }

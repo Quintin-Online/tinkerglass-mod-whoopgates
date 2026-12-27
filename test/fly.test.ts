@@ -150,7 +150,7 @@ function drawn(pane: string, [x0, y0, x1, y1]: number[]) {
 }
 const LEFT_BAR = [0, 0, 240, 1080], RIGHT_BAR = [1680, 0, 1920, 1080], VIDEO = [240, 0, 1680, 1080];
 /** The switches of a race, and the track that is saved. */
-function racing(on: Record<string, number>, track: number[] = []): Setup {
+function racing(on: Record<string, number | string>, track: number[] = []): Setup {
   return { env: { TG_CURRENT_DIR: "/current" }, before: (run) => {
     const root = dirname(run);
     putSchema(root);
@@ -161,13 +161,13 @@ function racing(on: Record<string, number>, track: number[] = []): Setup {
 }
 const conf = (root: string) => join(root, device.paths.config, "whoopgates.conf");
 
-test("Lap timer shows the times beside the picture, also without a gate, and takes them away again", async () => {
-  const p = fly({ ...racing({ timer: 1 }, [7, 307]), memory: Buffer.alloc(1440 * 1080, 110) });
+test("Race shows the times beside the picture, also without a gate, and takes them away again", async () => {
+  const p = fly({ ...racing({ race: "Practice" }, [7, 307]), memory: Buffer.alloc(1440 * 1080, 110) });
   await until("the times", () => (drawn(p.pane, LEFT_BAR)?.white ?? 0) > 300);
   assert.deepEqual([drawn(p.pane, VIDEO)!.n, drawn(p.pane, RIGHT_BAR)!.n], [0, 0], "none before the first lap, and nothing over the picture");
-  writeFileSync(conf(p.g.root), "timer=0\n");
+  writeFileSync(conf(p.g.root), "race=Off\n");
   await until("them gone", () => drawn(p.pane, LEFT_BAR)!.n === 0);
-  writeFileSync(conf(p.g.root), "timer=1\n");
+  writeFileSync(conf(p.g.root), "race=3 laps\n");
   await until("them back", () => drawn(p.pane, LEFT_BAR)!.n > 0);
   putVideo(p.g.root, { on: false });
   await until("them gone with the picture", () => drawn(p.pane, LEFT_BAR)!.n === 0);
@@ -182,15 +182,15 @@ test("Gate numbers puts a gate's number over the picture, only when it is on", a
   await until("the gate alone", () => drawn(p.pane, VIDEO)!.white === 0 && green(p.pane)![1] > 500);
 });
 
-test("Lap timer without a track says what comes first, once the console is closed", async () => {
-  const p = fly(racing({ timer: 1 }));
+test("Race without a track says what comes first, once the console is closed", async () => {
+  const p = fly(racing({ race: "Practice" }));
   await until("Learn track on", () => readFileSync(conf(p.g.root), "utf8").includes("learn=1"));
   await until("the times' place", () => (drawn(p.pane, LEFT_BAR)?.white ?? 0) > 100);
   await p.g.shows("No track yet");
 });
 
 test("that message does not come when Learn track or Show gates is off by then", async () => {
-  const p = fly(racing({ timer: 0 })), again = { env: { TG_CURRENT_DIR: "/current" }, clock: NO_WAIT };
+  const p = fly(racing({ race: "Off" })), again = { env: { TG_CURRENT_DIR: "/current" }, clock: NO_WAIT };
   await until("the gate", () => green(p.pane));
   assert.equal(await fly(again, ["learn-first"], p.g).g.ended(), 0);
   p.g.stop();
@@ -201,7 +201,7 @@ test("that message does not come when Learn track or Show gates is off by then",
 });
 
 test("nothing stays of the program that brought the message", async () => {
-  const p = fly(racing({ timer: 1 }));
+  const p = fly(racing({ race: "Practice" }));
   await p.g.shows("No track yet");
   const pid = /pid=(\d+)/.exec(p.status())![1];
   const children = () => readdirSync("/proc").filter((d) => { try { return /^\d+$/.test(d) && readFileSync(`/proc/${d}/stat`, "utf8").split(") ")[1].split(" ")[1] === pid; } catch { return false; } });   // proc(5): the 4th field
@@ -592,7 +592,7 @@ test("without memory it ends, and gives everything back", async () => {
     if (!p.g.over()) continue;
     ended++;
     assert.equal(await p.g.ended(), 1, `piece ${n}`);
-    assert.match(p.status(), /tone=red\nvalue=(The picture cannot be read|Not enough memory|The overlay cannot be shown)\n/, `piece ${n}`);
+    assert.match(p.status(), /tone=amber\nvalue=(The picture cannot be read|Not enough memory|The overlay cannot be shown)\n/, `piece ${n}`);
     assert.equal(readFileSync(join(p.g.root, "props/dji.arhome_service"), "utf8"), "1");
   }
   assert.ok(ended >= 6, String(ended));

@@ -9,7 +9,6 @@
 
 #define GONE_MS 350             /* out of view for so long: it was not only blurred */
 #define NEAR_MM 1600            /* from the marker, when it was seen last: further away it was not the gate that took it out of view */
-#define AGAIN_MS 1500           /* so soon after it was flown through, nobody is back at a gate */
 /* From the opening's edge to where the path meets the gate: for the first the path is not known better, the second is clearly past (path.c) */
 #define BESIDE_MM 390
 #define PAST_MM 690
@@ -56,7 +55,7 @@ int wg_pass_next(wg_passes *p, const wg_flight *f, int64_t ms, wg_pass *out) {
         wg_trail *t = &p->trail[k];
         if (!lost_near(t, ms)) continue;
         const int64_t seen = wg_trail_back(t, 0)->ms;
-        const int again = p->through[k] && seen - p->through[k] <= AGAIN_MS;
+        const int again = p->through[k] && seen - p->through[k] <= WG_AGAIN_MS;
         if (!again) tell(f->met[k] + 1, t, out);
         p->told = *t;
         t->n = 0;

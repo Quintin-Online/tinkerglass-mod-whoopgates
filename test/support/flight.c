@@ -318,6 +318,11 @@ static void on_landed(void) { wg_laps_stop(&laps); }
 static void on_route(void) { say_route(); }
 
 static wg_flight race_flight;
+static void race_meets(int gate) {
+    int k = 0;
+    while (k < race_flight.n && race_flight.met[k] != gate) k++;
+    if (k == race_flight.n) race_flight.met[race_flight.n++] = gate;
+}
 static wg_passes passes;
 static wg_pass told_last;
 static void on_race_time(void) { printf("%.0f", told_last.ms); }
@@ -331,9 +336,7 @@ static void on_race(void) {
     const int64_t ms = (int64_t)num[0];
     for (const double *m = num + 1; m[0] > 0; m += 4) {
         const int gate = (int)m[0] - 1;
-        int k = 0;
-        while (k < race_flight.n && race_flight.met[k] != gate) k++;
-        if (k == race_flight.n) race_flight.met[race_flight.n++] = gate;
+        race_meets(gate);
         race_flight.track[gate] = (wg_track){ .known = 1, .ms = ms, .pose = { .at = { -m[1], -m[2], -m[3] } } };
     }
     wg_pass_see(&passes, &race_flight, ms);
@@ -917,22 +920,22 @@ static void on_racing(void) {
     learn_firsts = 0;
     printf("%d", wg_racing_open(&racing, words[1], (int)num[0], on_learn_first));
 }
-/* learn, timer, numbers: waits until the race sees them so, at most 5 s, in pictures without a marker from ms on. How often it was told that a track is to be learned first */
+/* learn, race, its laps, numbers: waits until the race sees them so, at most 5 s, in pictures without a marker from ms on. How often it was told that a track is to be learned first */
 static void on_racing_switched(void) {
     const int64_t end = tgc_mono_ms() + 5000;
     do {
-        wg_racing_see(&racing, &race_flight, (int64_t)num[3]);
-        if (racing.on[WG_LEARN] == (int)num[0] && racing.on[WG_TIMER] == (int)num[1] && racing.on[WG_NUMBERS] == (int)num[2]) break;
+        wg_racing_see(&racing, &race_flight, (int64_t)num[4]);
+        if (racing.now.learn == (int)num[0] && racing.now.race == (int)num[1] && racing.now.laps == (int)num[2] && racing.now.numbers == (int)num[3]) break;
         tgc_sleep_ms(5);
     } while (tgc_mono_ms() < end);
     printf("%s %d", tgc_mono_ms() < end ? "seen" : "not seen", __atomic_load_n(&learn_firsts, __ATOMIC_SEQ_CST));
 }
-/* A gate is flown at from ms on, for 0.6 s, from 2.6 m to 1.4 m, so far beside its middle: its marker is still in view */
+/* A gate is flown at from ms on, 2 m a second, so far beside its middle, from 2.6 m or so many mm to 1.4 m or so many: its marker is still in view */
 static void on_racing_near(void) {
-    const int gate = (int)num[1] - 1;
-    if (!race_flight.n) race_flight.met[race_flight.n++] = gate;
-    for (int t = 0; t <= 600; t += 20) {
-        race_flight.track[gate] = (wg_track){ .known = 1, .ms = (int64_t)num[0] + t, .pose = { .at = { num[2], 460, 2600 - 2 * t } } };
+    const int gate = (int)num[1] - 1, from = num[3] ? (int)num[3] : 2600, to = num[4] ? (int)num[4] : 1400;
+    race_meets(gate);
+    for (int t = 0; from - 2 * t >= to; t += 20) {
+        race_flight.track[gate] = (wg_track){ .known = 1, .ms = (int64_t)num[0] + t, .pose = { .at = { num[2], 460, from - 2 * t } } };
         wg_racing_see(&racing, &race_flight, (int64_t)num[0] + t);
     }
 }
@@ -945,9 +948,7 @@ static void on_racing_fly(void) {
         double middle[2], half;
         wg_gate_of(gate + 1, &looks);
         wg_shape_opening(&looks, middle, &half);
-        int k = 0;
-        while (k < race_flight.n && race_flight.met[k] != gate) k++;
-        if (k == race_flight.n) race_flight.met[race_flight.n++] = gate;
+        race_meets(gate);
         for (int t = 0; t <= 1000; t += 20) {
             race_flight.track[gate] = (wg_track){ .known = 1, .ms = ms + t, .pose = { .at = { -middle[0], -middle[1], 700 + (1000 - t) * 2 } } };
             wg_racing_see(&racing, &race_flight, ms + t);
@@ -955,10 +956,10 @@ static void on_racing_fly(void) {
         if (num[i + 1]) wg_racing_see(&racing, &race_flight, ms + 1400);
     }
 }
-/* a settings file; what is in it from now on, by blanks */
+/* a settings file; what is in it from now on, by semicolons */
 static void on_racing_set(void) {
     FILE *out = fopen(words[1], "w");
-    for (char *one; (one = strsep(&words[2], " "));) fprintf(out, "%s\n", one);
+    for (char *one; (one = strsep(&words[2], ";"));) fprintf(out, "%s\n", one);
     fclose(out);
 }
 static void on_racing_see(void) { wg_racing_see(&racing, &race_flight, (int64_t)num[0]); }

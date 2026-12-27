@@ -66,7 +66,7 @@ static void say(const folders *f, const char *tone, const char *value, const cha
 
 static int fails(const folders *f, const char *why, const char *do_this) {
     tgc_log('E', WG_APP, "gates are not shown: %s", why);
-    say(f, "red", why, do_this, 1);
+    say(f, "amber", why, do_this, 1);        /* not red: that looks like a crash */
     return 1;
 }
 
@@ -82,7 +82,7 @@ static void tell_lens(const folders *f) {
     if (found <= 0) wg_notice_show(lens_first(found), "The gates cannot be shown without it. Open Calibrate lens in the console, then switch Show gates on again.");
 }
 
-/* Over the picture too: Lap timer is on and there is no track yet. From a program of its own, as a message takes the buttons and the signals; on the desk's thread, which is an ordinary one. */
+/* Over the picture too: Race or Gate numbers is on and there is no track yet. From a program of its own, as a message takes the buttons and the signals; on the desk's thread, which is an ordinary one. */
 #define LEARN_FIRST "learn-first"
 extern char **environ;
 static void tell_learn_first(void) {
@@ -94,7 +94,7 @@ static void tell_learn_first(void) {
 /* That program: once the console is closed, if it is still so. */
 static int learn_first(const folders *f) {
     if (wg_notice_wait(&stop) == 0 && wg_switch_running(f->state) && wg_setting("learn"))
-        wg_notice_show("No track yet", "Fly the track once. When you fly through the first gate again, the track is saved and your laps are timed.");
+        wg_notice_show("No track yet", "Fly the track once. When you fly through the first gate again, the track is saved.");
     return 0;
 }
 

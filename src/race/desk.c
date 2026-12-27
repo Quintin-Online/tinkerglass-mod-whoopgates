@@ -15,7 +15,8 @@
 
 #define LOOK_MS 500             /* a switch is heard after so long at most */
 
-static const char *const keys[WG_SWITCHES] = { [WG_LEARN] = "learn", [WG_TIMER] = "timer", [WG_NUMBERS] = "numbers" };
+enum { LEARN, RACE, NUMBERS, KEYS };
+static const char *const keys[KEYS] = { [LEARN] = "learn", [RACE] = "race", [NUMBERS] = "numbers" };
 
 /* lock: all below it. learned: Learn track is told as off, until its setting is; to_save: route is */
 struct wg_desk {
@@ -24,35 +25,45 @@ struct wg_desk {
     pthread_t thread;
     pthread_cond_t woken;
     pthread_mutex_t lock;
-    int on[WG_SWITCHES], has_track, learned, to_save, ended;
+    wg_switches now;
+    int has_track, learned, to_save, ended;
     wg_route route;
 };
 
 static void save(const wg_desk *d, const wg_route *r) {
     if (wg_route_save(d->folder, r) < 0) tgc_log('E', WG_APP, "the track cannot be saved: %s", strerror(errno));
-    if (wg_setting_save(keys[WG_LEARN], 0) < 0) tgc_log('E', WG_APP, "Learn track cannot be switched off: %s", strerror(errno));
+    if (wg_setting_save(keys[LEARN], 0) < 0) tgc_log('E', WG_APP, "Learn track cannot be switched off: %s", strerror(errno));
 }
 
-/* Whether the timer goes on with these switches and has no track to go over. */
-static int needs_track(const wg_desk *d, const int on[WG_SWITCHES]) { return on[WG_TIMER] && !d->on[WG_TIMER] && !on[WG_LEARN] && !d->has_track; }
+/* Race says Off, Practice or, as in "3 laps", how many. */
+static wg_switches read_switches(void) {
+    wg_value is[KEYS];
+    wg_settings(KEYS, keys, is);
+    return (wg_switches){ .learn = wg_is_on(is[LEARN]), .race = is[RACE][0] && strcmp(is[RACE], "Off"), .laps = atoi(is[RACE]), .numbers = wg_is_on(is[NUMBERS]) };
+}
+
+/* Whether something goes on with these switches that needs a track, and there is none. */
+static int needs_track(const wg_desk *d, const wg_switches *now) {
+    const int goes_on = (now->race && !d->now.race) || (now->numbers && !d->now.numbers);
+    return goes_on && !now->learn && !d->has_track;
+}
 
 static void switch_learn_on(const wg_desk *d) {
-    if (wg_setting_save(keys[WG_LEARN], 1) < 0) tgc_log('E', WG_APP, "Learn track cannot be switched on: %s", strerror(errno));
+    if (wg_setting_save(keys[LEARN], 1) < 0) tgc_log('E', WG_APP, "Learn track cannot be switched on: %s", strerror(errno));
     d->learn_first();
 }
 
 /* What is told of the switches is saved before. */
 static void look(wg_desk *d) {
-    int on[WG_SWITCHES];
-    wg_settings(WG_SWITCHES, keys, on);
+    wg_switches now = read_switches();
     pthread_mutex_lock(&d->lock);
-    const int first = needs_track(d, on);
+    const int first = needs_track(d, &now);
     pthread_mutex_unlock(&d->lock);
-    if (first) { switch_learn_on(d); on[WG_LEARN] = 1; }
+    if (first) { switch_learn_on(d); now.learn = 1; }
     pthread_mutex_lock(&d->lock);
-    if (!on[WG_LEARN]) d->learned = 0;
-    if (d->learned) on[WG_LEARN] = 0;
-    memcpy(d->on, on, sizeof on);
+    if (!now.learn) d->learned = 0;
+    if (d->learned) now.learn = 0;
+    d->now = now;
     pthread_mutex_unlock(&d->lock);
 }
 
@@ -101,9 +112,9 @@ wg_desk *wg_desk_open(const char *folder, wg_route *saved, void (*learn_first)(v
     return NULL;
 }
 
-void wg_desk_switches(wg_desk *d, int on[WG_SWITCHES]) {
+void wg_desk_switches(wg_desk *d, wg_switches *now) {
     if (pthread_mutex_trylock(&d->lock)) return;
-    memcpy(on, d->on, sizeof d->on);
+    *now = d->now;
     pthread_mutex_unlock(&d->lock);
 }
 
@@ -111,7 +122,7 @@ void wg_desk_learned(wg_desk *d, const wg_route *r) {
     pthread_mutex_lock(&d->lock);
     d->route = *r;
     d->to_save = d->learned = d->has_track = 1;
-    d->on[WG_LEARN] = 0;
+    d->now.learn = 0;
     pthread_cond_signal(&d->woken);
     pthread_mutex_unlock(&d->lock);
 }

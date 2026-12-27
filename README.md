@@ -21,11 +21,13 @@ BACK goes back one screen, and from Design gates and Calibrate lens to tinkergla
 
 ### Racing
 
-Switch **Lap timer** on, with Show gates on. Without a saved track **Learn track** goes on with it: fly the track once, and when you fly through the first gate again the track is saved, Learn track goes off and lap 1 begins.
+Set **Race** to 3, 5 or 10 laps, or to Practice, with Show gates on. Without a saved track **Learn track** goes on with it, and with **Gate numbers** too: fly the track once, and when you fly through the first gate again the track is saved, Learn track goes off and lap 1 begins.
 The track stays saved until you switch Learn track on again, for example after moving the gates.
 
+- A race starts when you fly through the first gate, and ends there after its last lap: the clock stops at the whole time. Through the first gate again the next race starts. Practice has no end.
+- Without a gate for 30 seconds, after a crash for example, the race is over.
 - Beside the picture you see the lap, its time and the next gate, your last lap, the best one and the best three in a row. In a 16:9 picture they are over its edges.
-- **Gate numbers** shows each gate's place in the track above it. The printed sheets have no numbers: the order you fly them in is what counts.
+- **Gate numbers** shows each gate's place in the track above it, also with Race off. The printed sheets have no numbers: the order you fly them in is what counts.
 - A missed gate is told, and is to be flown before the race goes on: go back, or start a new lap at the first gate.
 - A lap is timed from 1.2 m before the first gate's AprilTag.
 - Every gate of a track needs an AprilTag of its own: print them in one go, or make them look different.

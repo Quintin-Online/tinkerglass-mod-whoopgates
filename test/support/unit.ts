@@ -63,8 +63,8 @@ export function putSetting(root: string, key: string, value: string): void {
 export function putSchema(root: string): { TG_CURRENT_DIR: string } {
   const { id, config } = JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")), dir = "/current";
   mkdirSync(join(root, dir), { recursive: true });
-  writeFileSync(join(root, dir, device.files.settings), Object.entries<{ default: boolean; label: string; live?: boolean }>(config).map(([key, f]) =>
-    `bool\t${id}\t${key}\t${Number(f.default)}\t${f.label}\n` + (f.live ? `live\t${id}\t${key}\n` : "")).join(""));
+  writeFileSync(join(root, dir, device.files.settings), Object.entries<{ type: string; default: boolean | string; options?: string[]; label: string; live?: boolean }>(config).map(([key, f]) =>
+    [f.type, id, key, typeof f.default === "boolean" ? Number(f.default) : f.default, f.label, ...(f.options ? [f.options.join("|")] : [])].join("\t") + "\n" + (f.live ? `live\t${id}\t${key}\n` : "")).join(""));
   return { TG_CURRENT_DIR: dir };
 }
 

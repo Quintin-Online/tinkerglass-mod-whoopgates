@@ -31,26 +31,27 @@
     "network": ">=0.3.0 <1.0.0"
   },
   "config": {
-    "learn": {
-      "type": "bool",
-      "label": "Learn track",
-      "default": false,
+    "race": {
+      "type": "enum",
+      "label": "Race",
+      "default": "Off",
+      "options": ["Off", "Practice", "3 laps", "5 laps", "10 laps"],
       "live": true,
-      "help": "Fly the track once, with Show gates on. When you fly through the first gate again the track is saved and this switches itself off."
-    },
-    "timer": {
-      "type": "bool",
-      "label": "Lap timer",
-      "default": false,
-      "live": true,
-      "help": "Times your laps over the track that Learn track has saved."
+      "help": "Times your laps over the saved track. A race starts at the first gate and ends there after its last lap; Practice has no end. Without a saved track, Learn track goes on first."
     },
     "numbers": {
       "type": "bool",
       "label": "Gate numbers",
       "default": false,
       "live": true,
-      "help": "Shows each gate's place in the track above it."
+      "help": "Shows each gate's place in the track above it, also with Race off. Without a saved track, Learn track goes on first."
+    },
+    "learn": {
+      "type": "bool",
+      "label": "Learn track",
+      "default": false,
+      "live": true,
+      "help": "Fly the track once, with Show gates on. When you fly through the first gate again the track is saved and this switches itself off."
     },
     "debug": {
       "type": "bool",
@@ -62,7 +63,7 @@
   },
   "capabilities": [
     "saves the calibrated lens and the race track in its data folder; what the gates look like is not saved, their AprilTags say it",
-    "switches its setting Learn track on when Lap timer has no track yet, and off when the track is learned",
+    "switches its setting Learn track on when Race or Gate numbers has no track yet, and off when the track is learned",
     "writes the sheets to print to the folder DCIM/WhoopGates on the microSD card, only when you choose Send over Wi-Fi or Save to microSD, or Save to goggles on the mod's page in the web app",
     "reads the picture on the display from memory (/dev/mem, opened for reading only) while Calibrate lens is open or Show gates is on; it never writes there",
     "draws on the overlay layer (GFX1) while Show gates is on: stops DJI's AR service then (the property dji.arhome_service) and starts it again after, also after a crash; if it was killed, its next run or a restart of the goggles does; DJI's menus and signs are on top, but switched on again after it was off, the gates are on top of them until the goggles restart",
@@ -162,27 +163,27 @@
   },
   "menu": [
     {
-      "label": "Design gates",
-      "subtitle": "How many gates, and what each looks like",
-      "run": "setup",
-      "priority": 290
-    },
-    {
-      "label": "Calibrate lens",
-      "subtitle": "For your drone's camera, with the last page you printed",
-      "run": "calibrate",
-      "priority": 291
-    },
-    {
       "label": "Show gates",
       "subtitle": "Draws the gates at their AprilTags",
       "run": "fly",
       "args": [
         "toggle"
       ],
-      "priority": 292,
+      "priority": 290,
       "kind": "toggle",
       "state": "whoopgates/fly.state"
+    },
+    {
+      "label": "Design gates",
+      "subtitle": "How many gates, and what each looks like",
+      "run": "setup",
+      "priority": 291
+    },
+    {
+      "label": "Calibrate lens",
+      "subtitle": "For your drone's camera, with the last page you printed",
+      "run": "calibrate",
+      "priority": 292
     },
     {
       "label": "Save sheets",
@@ -194,6 +195,9 @@
   ],
   "web": {
     "panel": "web/Panel.svelte"
+  },
+  "page": {
+    "status": true
   },
   "home": {
     "glyph": "display",

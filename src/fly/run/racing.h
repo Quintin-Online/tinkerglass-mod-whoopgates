@@ -11,8 +11,8 @@
 #include "race/pass.h"
 #include "race/race.h"
 
-/* debug: the setting Debug log */
-typedef struct { wg_race race; wg_passes passes; wg_desk *desk; int on[WG_SWITCHES], debug; } wg_racing;
+/* now: the switches; debug: the setting Debug log */
+typedef struct { wg_race race; wg_passes passes; wg_desk *desk; wg_switches now; int debug; } wg_racing;
 
 /* As wg_desk_open. 0, or -1 */
 int wg_racing_open(wg_racing *r, const char *folder, int debug, void (*learn_first)(void));

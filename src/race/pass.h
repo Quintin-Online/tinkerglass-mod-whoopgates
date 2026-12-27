@@ -12,6 +12,7 @@
 /* WG_THROUGH: at the gate, also a little over or beside it: the path is not known better; WG_PAST: clearly not; WG_UNSURE: near the gate, no more is known */
 enum { WG_THROUGH, WG_PAST, WG_UNSURE };
 extern const char *const wg_pass_said[];                /* a verdict in words */
+#define WG_AGAIN_MS 1500        /* so soon after a gate was flown through, nobody is back at it */
 /* number: the marker's; ms: when the drone was at the clock's line (line.h) */
 typedef struct { int number, verdict; double ms; } wg_pass;
 
