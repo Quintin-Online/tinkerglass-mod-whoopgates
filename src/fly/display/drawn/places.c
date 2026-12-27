@@ -70,11 +70,16 @@ static void draw_next(const frame *f, const wg_told *next) {
     if (next->value[0]) put(f, gate, x, NEXT_LINE, fit(gate, GATE_HIGH, END - x), bad ? value_rgb[WG_BAD] : BAR_RGB);
 }
 
+static int lap_box(const wg_told *time, const wg_told *next) {
+    if (next->label[0]) return FULL_BOX;
+    return time->label[0] ? TIME_BOX : LAP_BOX;
+}
+
 static void draw_lap(const wg_board *b, const wg_canvas *c) {
     const wg_told *lap = &b->item[WG_LAP], *time = &b->item[WG_TIME], *next = &b->item[WG_NEXT];
     if (!lap->label[0]) return;
     const int more = time->label[0] || next->label[0];
-    const frame f = open_box(c, ASIDE, next->label[0] ? FULL_BOX : more ? TIME_BOX : LAP_BOX);
+    const frame f = open_box(c, ASIDE, lap_box(time, next));
     char text[32];
     snprintf(text, sizeof text, "%s %s", lap->label, lap->value);
     put(&f, text, INDENT, LAP_LINE, LAP_HIGH, more ? LABEL_RGB : WG_WHITE);

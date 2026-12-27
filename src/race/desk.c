@@ -39,7 +39,7 @@ static void save(const wg_desk *d, const wg_route *r) {
 static wg_switches read_switches(void) {
     wg_value is[KEYS];
     wg_settings(KEYS, keys, is);
-    return (wg_switches){ .learn = wg_is_on(is[LEARN]), .race = is[RACE][0] && strcmp(is[RACE], "Off"), .laps = atoi(is[RACE]), .numbers = wg_is_on(is[NUMBERS]) };
+    return (wg_switches){ .learn = wg_is_on(is[LEARN]), .race = is[RACE][0] && strcmp(is[RACE], "Off") != 0, .laps = atoi(is[RACE]), .numbers = wg_is_on(is[NUMBERS]) };
 }
 
 /* Whether something goes on with these switches that needs a track, and there is none. */
