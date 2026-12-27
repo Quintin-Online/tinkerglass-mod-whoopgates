@@ -80,6 +80,10 @@ static void draw_row(uint32_t *row, int x0, int x1, float along, float off, cons
     }
 }
 
+void wg_canvas_tell(const wg_canvas *c, int y, int x0, int x1) {
+    memset(c->tiles + (size_t)(y / WG_TILE) * (size_t)WG_TILES(c->w) + x0 / WG_TILE, 1, (size_t)((x1 - 1) / WG_TILE - x0 / WG_TILE) + 1);
+}
+
 /* One straight piece. before, after: how far it is drawn past its ends, where another piece leaves a gap. */
 static void piece(const wg_canvas *c, wg_box within, const wg_bead *a, const wg_bead *b, double before, double after, const light *l) {
     const double length = hypot(b->x - a->x, b->y - a->y), wide = fmax(a->r, b->r) * SEEN;
@@ -97,7 +101,7 @@ static void piece(const wg_canvas *c, wg_box within, const wg_bead *a, const wg_
         const int x0 = (int)ceil(from), x1 = (int)to;
         if (x0 > x1) continue;
         draw_row(c->px + (size_t)y * (size_t)c->w, x0, x1, (float)((x0 - a->x) * ux + py * uy), (float)(py * ux - (x0 - a->x) * uy), &s);
-        memset(c->tiles + (size_t)(y / WG_TILE) * (size_t)WG_TILES(c->w) + x0 / WG_TILE, 1, (size_t)(x1 / WG_TILE - x0 / WG_TILE + 1));
+        wg_canvas_tell(c, y, x0, x1 + 1);
     }
 }
 

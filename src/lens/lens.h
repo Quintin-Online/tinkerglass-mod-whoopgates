@@ -14,6 +14,9 @@ typedef struct { double fx, fy, cx, cy, k1, k2; } wg_lens;      /* pixels; k1, k
 
 void wg_lens_pixel(const wg_lens *l, const double point[3], double pixel[2]);
 
+/* Pixels a radian in its middle, across and down as one. */
+double wg_lens_focal(const wg_lens *l);
+
 /* The largest angle from the middle, radians, up to which a larger angle is further out. */
 double wg_lens_widest(const wg_lens *l);
 

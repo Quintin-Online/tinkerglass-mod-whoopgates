@@ -11,7 +11,9 @@
 #include "../camera/view.h"
 #include "fly/display/ar.h"
 #include "fly/follow/flight.h"
+#include "draw/letter.h"
 #include "draw/neon.h"
+#include "fly/display/numbers.h"
 #include "fly/display/tubes.h"
 #include "fly/run/clock.h"
 #include "fly/run/cost.h"
@@ -812,6 +814,58 @@ static void on_draw(void) {
     free(tiles);
 }
 
+/* What is on a canvas: how many pixels, those without a tile, the box round them, the most alpha, how many are white and how many black */
+static void say_canvas(const wg_canvas *c) {
+    int n = 0, untold = 0, x0 = c->w, y0 = c->h, x1 = -1, y1 = -1, white = 0, black = 0;
+    uint32_t most = 0;
+    for (int i = 0; i < c->w * c->h; i++) {
+        const uint32_t px = c->px[i];
+        const int x = i % c->w, y = i / c->w;
+        if (!(px >> 24)) continue;
+        n++;
+        untold += !c->tiles[y / WG_TILE * WG_TILES(c->w) + x / WG_TILE];
+        x0 = x < x0 ? x : x0; x1 = x > x1 ? x : x1;
+        y0 = y < y0 ? y : y0; y1 = y > y1 ? y : y1;
+        most = px >> 24 > most ? px >> 24 : most;
+        white += (px & 0xffffff) == 0xffffff;
+        black += (px & 0xffffff) == 0;
+    }
+    printf("%d %d %d %d %d %d %u %d %d", n, untold, x0, y0, x1, y1, most, white, black);
+}
+
+/* w, h, x, bottom, high, alpha, the part to draw in; the character; a colour that was there before, if any: what is on the canvas, or its pixels as 1 and 0, row by row */
+static void on_letter(void) {
+    const int w = (int)num[0], h = (int)num[1];
+    uint32_t *px = calloc((size_t)w * (size_t)h, 4);
+    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
+    const wg_canvas c = { px, tiles, w, h };
+    const uint32_t before = words[2] ? (uint32_t)strtoul(words[2], NULL, 16) : 0;
+    for (int i = 0; i < w * h; i++) px[i] = before;
+    wg_letter_draw(&c, (wg_box){ (int)num[6], (int)num[7], (int)num[8], (int)num[9] }, words[1][0], &(wg_letter){ num[2], num[3], num[5], (int)num[4] });
+    if (before) printf("%08x %08x", px[0], px[(int)num[11] * w + (int)num[10]]);
+    else if (num[10] > 0) for (int i = 0; i < w * h; i++) putchar(px[i] >> 24 > 127 && (px[i] & 255) > 127 ? '1' : '0');
+    else say_canvas(&c);
+    free(px);
+    free(tiles);
+}
+
+static void on_letter_width(void) { printf("%d", wg_glyph_width((int)num[0])); }
+
+/* ms, dx, dy, w, h, next; the track's markers: the numbers of the flight's gates on a canvas */
+static void on_numbers(void) {
+    const double v[6] = { num[0], num[1], num[2], num[3], num[4], num[5] };
+    const int w = (int)v[3], h = (int)v[4];
+    uint32_t *px = calloc((size_t)w * (size_t)h, 4);
+    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
+    const wg_canvas c = { px, tiles, w, h };
+    numbers(words[1]);
+    take_route();
+    wg_numbers_draw(&flight, (int64_t)v[0], &route, (int)v[5], &c, (int)v[1], (int)v[2]);
+    say_canvas(&c);
+    free(px);
+    free(tiles);
+}
+
 /* w, h; tiles, and tiles again: the parts of them */
 static void on_runs(void) {
     const int w = (int)num[0], h = (int)num[1], n = WG_TILES(w) * WG_TILES(h);
@@ -1120,7 +1174,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "runs", on_runs }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

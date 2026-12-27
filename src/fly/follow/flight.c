@@ -21,6 +21,10 @@ void wg_flight_begin(wg_flight *f, const wg_lens *lens, int w, int h) {
     f->h = h;
 }
 
+wg_box wg_flight_box(const wg_flight *f, int w, int h, int dx, int dy) {
+    return (wg_box){ (int)fmax(dx, 0), (int)fmax(dy, 0), (int)fmin(dx + f->w, w), (int)fmin(dy + f->h, h) };
+}
+
 int wg_flight_spot(const wg_flight *f, const wg_pose *p, double x, double y, double pixel[2], double *away) {
     double point[3];
     wg_pose_point(p, (double[3]){ x, y, 0 }, point);

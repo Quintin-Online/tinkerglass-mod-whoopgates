@@ -12,7 +12,7 @@
 typedef struct { int n, closed, hidden, seen[WG_SHAPE_POINTS]; wg_bead bead[WG_SHAPE_POINTS]; } line;
 
 static void line_of(const wg_flight *f, const wg_gate *g, const wg_pose *p, int dx, int dy, line *out) {
-    const double focal = (f->lens.fx + f->lens.fy) / 2;
+    const double focal = wg_lens_focal(&f->lens);
     wg_shape s;
     wg_shape_make(g, &s);
     out->n = s.n;
@@ -39,7 +39,7 @@ static void draw_runs(const wg_canvas *c, wg_box within, const line *l, uint32_t
 }
 
 static void draw_gate(const wg_flight *f, const wg_gate *g, const wg_pose *p, const wg_canvas *c, int dx, int dy) {
-    const wg_box picture = { (int)fmax(dx, 0), (int)fmax(dy, 0), (int)fmin(dx + f->w, c->w), (int)fmin(dy + f->h, c->h) };
+    const wg_box picture = wg_flight_box(f, c->w, c->h, dx, dy);
     line l;
     line_of(f, g, p, dx, dy, &l);
     if (l.hidden < 0) wg_neon_tube(c, picture, l.bead, l.n, l.closed, wg_gate_rgb(g));

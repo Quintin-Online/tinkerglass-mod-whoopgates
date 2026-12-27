@@ -40,6 +40,9 @@ void wg_flight_hint(wg_flight *f, const wg_mark *marks, int n, int64_t now);
 /* Where to look for the known markers at ms. How many of the at most max. */
 int wg_flight_windows(const wg_flight *f, int64_t ms, wg_window *out, int max);
 
+/* The picture's part of a canvas of w x h; dx, dy: from a pixel of the picture to its place there. */
+wg_box wg_flight_box(const wg_flight *f, int w, int h, int dx, int dy);
+
 /* A point of a marker's sheet in the picture, and how far it is from the lens. 0, or -1 when the lens does not see it. */
 int wg_flight_spot(const wg_flight *f, const wg_pose *p, double x, double y, double pixel[2], double *away);
 

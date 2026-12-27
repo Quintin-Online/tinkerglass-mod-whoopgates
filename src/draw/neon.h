@@ -24,6 +24,9 @@ void wg_neon_tube(const wg_canvas *c, wg_box within, const wg_bead *bead, int n,
 /* The next tiles of a w x h canvas, beside each other in a row, that a or b has: their pixels. i: where to look from, then where they end. 0: there are none. */
 int wg_tiles_run(const uint8_t *a, const uint8_t *b, int w, int h, int *i, wg_box *out);
 
+/* Something is drawn in row y, from x0 up to x1, the first one outside. */
+void wg_canvas_tell(const wg_canvas *c, int y, int x0, int x1);
+
 void wg_canvas_wipe(const wg_canvas *c);
 
 #endif

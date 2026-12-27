@@ -116,7 +116,7 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (2367 of 2369, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (2458 of 2460, counted with gcov).
 
 | Source | What it does |
 |---|---|
@@ -126,8 +126,8 @@ The host tests reach 99.9 % of the lines in `src/` (2367 of 2369, counted with g
 | `src/course/` | the gates, and the number of the AprilTag that stands for each |
 | `src/lens/` | the lens: its model, the calibration, the saved file |
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand |
-| `src/draw/` | the gates' shapes and their glow |
-| `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay and the gates on it; `run/`: its pace, its priority, its clocks, its cost and its switch |
+| `src/draw/` | the gates' shapes and their glow, and characters |
+| `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, the gates and their numbers on it; `run/`: its pace, its priority, its clocks, its cost and its switch |
 | `src/race/` | whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; the race track and its file, the laps over it and their times |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |

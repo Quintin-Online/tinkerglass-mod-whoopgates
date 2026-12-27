@@ -15,6 +15,8 @@ void wg_lens_pixel(const wg_lens *l, const double p[3], double pixel[2]) {
     pixel[1] = l->cy + l->fy * p[1] * far;
 }
 
+double wg_lens_focal(const wg_lens *l) { return (l->fx + l->fy) / 2; }
+
 double wg_lens_widest(const wg_lens *l) {
     double a = 0;
     while (a < ANGLE_MAX && bend_slope(l, a + 0.02) > SLOPE_MIN) a += 0.02;
