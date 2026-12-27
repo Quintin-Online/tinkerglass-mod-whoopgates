@@ -9,11 +9,11 @@ const W = 1440, H = 1080, G = contract.gate, HOLD = contract.fly.hold_ms;
 let f: Flight, red: number, blue: number;
 before(() => { f = new Flight(); red = f.marker("square small red above"); blue = f.marker("circle large blue left"); });
 type Seen = [number: number, x: number, y: number, z: number];
-interface Look { next?: number; ms?: number; at?: [number, number]; canvas?: [number, number]; hint?: boolean }
+interface Look { next?: number; finish?: boolean; numbers?: boolean; ms?: number; at?: [number, number]; canvas?: [number, number]; hint?: boolean }
 /** The numbers of a track over a picture with these markers. */
-function look(track: number[], seen: Seen[], { next = 0, ms = 0, at = [0, 0], canvas = [W, H] }: Look = {}) {
+function look(track: number[], seen: Seen[], { next = 0, finish = false, numbers = true, ms = 0, at = [0, 0], canvas = [W, H] }: Look = {}) {
   const [n, untold, x0, y0, x1, y1, most] = f.ask(["flight", [...LENS, W, H]], ...seen.map(([number, ...place]) => ["marker", [0, 0, 0, 0, ...place, number]] as [string, number[]]),
-    ["numbers", [ms, ...at, ...canvas, next], track.join(" ")]).at(-1)!.split(" ").map(Number);
+    ["numbers", [ms, ...at, ...canvas, next, +finish, +!numbers], track.join(" ")]).at(-1)!.split(" ").map(Number);
   return { n, untold, x0, y0, x1, y1, most };
 }
 /** The top of a gate's tube in the middle, and the middle, in the picture. */
@@ -77,6 +77,27 @@ test("a gate's number is its place in the track, from 1 on", () => {
 test("the digits of a number stand in their order", () => {
   const one = look([red], FAR), ten = look([...others(9), red], FAR, { next: 9 }), [wide] = f.numbers("letter_width", [HIGH, 1], "0");
   assert.ok(Math.abs(one.x0 - wide / 2 - ten.x0) <= 1, `the 1 at ${one.x0}, before the 0 at ${ten.x0}`);
+});
+
+const FLAGS = "\x01";
+test("the finish has the flags in the place of its number, the other gates keep theirs", () => {
+  const flags = look([red], FAR, { finish: true }), number = look([red], FAR);
+  assert.equal(flags.n, letter(FLAGS));
+  assert.ok(Math.abs(flags.x0 + flags.x1 - number.x0 - number.x1) <= 10 && Math.abs(flags.y1 - number.y1) <= 2, JSON.stringify([flags, number]));
+  assert.equal(look([blue, red], FAR, { finish: true }).n, look([blue, red], FAR).n, "red is the second gate");
+});
+
+test("without the numbers the flags are there alone", () => {
+  assert.equal(look([red], FAR, { finish: true, numbers: false }).n, letter(FLAGS));
+  assert.equal(look([blue, red], FAR, { finish: true, numbers: false }).n, 0);
+  assert.equal(look([red], FAR, { numbers: false }).n, 0);
+});
+
+test("the flags are bright, also when it is not known whether the gate before was flown", () => assert.equal(look([red, blue], [[red, ...HERE]], { finish: true, next: 1 }).most, 255));
+
+test("right before the finish the flags are whole and stay above the gate", () => {
+  const got = look([red], [[red, 0, 700, 900]], { finish: true });
+  assert.ok(got.n > 0 && got.x1 - got.x0 > 1.2 * (got.y1 - got.y0), JSON.stringify(got));
 });
 
 test("it goes with the picture's place on the panel", () => {

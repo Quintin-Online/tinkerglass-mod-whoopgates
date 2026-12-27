@@ -25,6 +25,7 @@ Set **Race** to 3, 5 or 10 laps, or to Practice, with Show gates on. Without a s
 The track stays saved until you switch Learn track on again, for example after moving the gates.
 
 - A race starts when you fly through the first gate, and ends there after its last lap: the clock stops at the whole time. Through the first gate again the next race starts. Practice has no end.
+- When the first gate is the finish, two chequered flags stand above it instead of its number, also with Gate numbers off.
 - Without a gate for 30 seconds, after a crash for example, the race is over.
 - Beside the picture you see the lap, its time and the next gate, your last lap, the best one and the best three in a row. In a 16:9 picture they are over its edges.
 - **Gate numbers** shows each gate's place in the track above it, also with Race off. The printed sheets have no numbers: the order you fly them in is what counts.
@@ -131,7 +132,7 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (2762 of 2764, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (2858 of 2860, counted with gcov).
 
 | Source | What it does |
 |---|---|
@@ -141,7 +142,7 @@ The host tests reach 99.9 % of the lines in `src/` (2762 of 2764, counted with g
 | `src/course/` | the gates, and the number of the AprilTag that stands for each |
 | `src/lens/` | the lens: its model, the calibration, the saved file |
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand |
-| `src/draw/` | the gates' shapes and their glow, characters and words |
+| `src/draw/` | the gates' shapes and their glow, characters and words, the finish's flags |
 | `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, the gates and their numbers on it, and where the times stand; `run/`: its pace, its priority, its clocks, its cost and its switch |
 | `src/race/` | whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; the race track and its file, the laps over it and their times, and what is told of them |
 | `src/print/` | the sheets, as a PDF on the microSD card |

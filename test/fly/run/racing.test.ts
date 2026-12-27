@@ -118,6 +118,22 @@ test("when the picture goes, what was just flown through still counts and the la
   assert.match(said[8], /LAP 2\]\[TIME 0\.00\]\[NEXT 1/);
 });
 
+test("on the last lap, once the first gate is next, it has the flags, with or without Gate numbers", () => {
+  const upTo = (n: number, on: Parameters<typeof goggles>[0], race: number) => { const at = 10000 + 3000 * n; return goggles(on, [A, B]).ask(switched(0, race, on.numbers ?? 0), fly(10000, ...[A, B, A, B, A, B, A].slice(0, n)), see(at - 1600), shows(at)).at(-1)!.split(" / ")[0]; };
+  const three = { race: "3 laps", numbers: 1 };
+  assert.equal(upTo(6, three, 3), `${A}* ${B}, flags`);
+  assert.equal(upTo(6, { race: "3 laps" }, 3), "no numbers, flags");
+  assert.equal(upTo(5, three, 3), `${A} ${B}*`, "the last lap, its other gates first");
+  assert.equal(upTo(4, three, 3), `${A}* ${B}`, "not the last lap");
+  assert.equal(upTo(7, three, 3), `${A}* ${B}`, "the race is over");
+  assert.equal(upTo(6, { race: "Practice", numbers: 1 }, 1), `${A}* ${B}`);
+});
+
+test("the flags are there too when it is not known whether the last gate was flown", () => {
+  const near: Cmd = ["racing_near", [25000, B, 610]];
+  assert.match(goggles({ race: "3 laps" }, [A, B]).ask(switched(0, 3, 0), fly(10000, A, B, A, B, A), see(23500), near, see(26000), shows(26100)).at(-1)!, /^no numbers, flags/);
+});
+
 test("a picture lost for a moment on the way to a gate does not count the gate twice", () => {
   const near = (ms: number, from: number, to: number): Cmd => ["racing_near", [ms, A, 0, from, to]];
   const said = goggles({ race: "3 laps" }, [A, B]).ask(switched(0, 3, 0), fly(10000, A, B, A, B, A, B), see(27500), near(28000, 2700, 1300), ["racing_lost", [28720]], shows(28730), near(28750, 1200, 700), see(29400), shows(29500));

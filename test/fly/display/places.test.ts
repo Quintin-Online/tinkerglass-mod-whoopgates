@@ -41,6 +41,7 @@ test("a box is as high as what is in it, and without anything there is none", ()
   const high = (left: string, right: string) => { const got = look(left, right); return [got.left, got.right].map(({ n, box }) => n && box[3] - box[1] + 1); };
   assert.deepEqual(high("LEARNING,2,0", ""), [44, 0]);
   assert.deepEqual(high("NO TRACK,,0", ""), [44, 0]);
+  assert.deepEqual(high("FINISH,,0,TIME,36.50,0", ""), [126, 0]);
   assert.deepEqual(high(LEFT, ""), [176, 0]);
   assert.deepEqual(high(LEFT, "LAST,15.70,0,BEST,15.70,1"), [176, 126]);
   assert.deepEqual(high("", ""), [0, 0]);

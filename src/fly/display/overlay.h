@@ -10,14 +10,13 @@
 #include "fly/follow/flight.h"
 #include "fly/run/cost.h"
 #include "race/board.h"
-#include "race/route.h"
 #include "see/picture/panel.h"
 
 /* shown: gates on the panel now; lit: there is something on it; place: wg_overlay_place's. All zero: closed */
 typedef struct { wg_pane *pane; wg_canvas canvas; int shown, lit, place; } wg_overlay;
 
-/* What is shown of a race. numbers: the track whose gates have theirs, next: the place of the next one; board: what is told. NULL: not */
-typedef struct { const wg_route *numbers; int next; const wg_board *board; } wg_shown_race;
+/* What is shown of a race. signs: what stands above the gates; board: what is told. NULL: not */
+typedef struct { const wg_signs *signs; const wg_board *board; } wg_shown_race;
 
 /* Where it is among the display's layers (wg_panel_place), now and when it is opened: to be told before that. */
 void wg_overlay_place(wg_overlay *o, int place);

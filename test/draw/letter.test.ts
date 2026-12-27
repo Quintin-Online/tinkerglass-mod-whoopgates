@@ -56,9 +56,9 @@ test("each digit is itself: its holes, and no two alike", () => {
   for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok([...a].filter((c, k) => c !== b[k]).length > 300);
 });
 
-const LETTERS = "ABCDEGIKLMNOPRSTX";
+const LETTERS = "ABCDEFGHIKLMNOPRSTX";
 test("each letter is itself: its holes, and no two characters alike", () => {
-  assert.deepEqual([...LETTERS].map((d) => holes(pixels(d, 100))), [1, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]);
+  assert.deepEqual([...LETTERS].map((d) => holes(pixels(d, 100))), [1, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]);
   const all = [...LETTERS + "123456789"].map((d) => [d, pixels(d, 100)]);
   for (const [i, [d, a]] of all.entries()) for (const [e, b] of all.slice(i + 1)) assert.ok([...a].filter((c, k) => c !== b[k]).length > 300, d + e);
 });
@@ -159,6 +159,18 @@ test("a slanted one leans to the right, round the same middle, as high and as wi
     assert.ok(middle(slanted, 60) - middle(plain, 60) > 6 && middle(plain, 140) - middle(slanted, 140) > 6, what);
     assert.deepEqual([leaning.y0, leaning.y1, leaning.untold], [up.y0, up.y1, 0]);
     assert.deepEqual(f.numbers("letter_width", [100, SLANTED], what), f.numbers("letter_width", [100, 0], what));
+  }
+});
+
+test("the flags are two, chequered black and white, one the other's mirror image", () => {
+  for (const high of [52, 84]) {
+    const got = look("\x01", { high }), px = pixels("\x01", high), row = (y: number) => px.slice(y * W, (y + 1) * W);
+    assert.ok(got.y1 - got.y0 >= 0.9 * high && got.y1 - got.y0 <= 1.2 * high && got.x1 - got.x0 > 1.2 * high, JSON.stringify(got));
+    assert.ok(got.white > 0.15 * got.n && got.black > 0.3 * got.n && got.untold === 0, JSON.stringify(got));
+    assert.ok(Math.max(...Array.from({ length: H }, (_, y) => row(y).split(/0+/).filter(Boolean).length)) >= 5, "white squares beside each other");
+    let same = 0, white = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (row(y)[x] === "1") { white++; same += +(row(y)[199 - x] === "1" || row(y)[200 - x] === "1" || row(y)[198 - x] === "1"); }
+    assert.ok(same > 0.9 * white, `${same} of ${white}`);
   }
 });
 

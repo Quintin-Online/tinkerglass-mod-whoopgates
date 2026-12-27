@@ -26,8 +26,8 @@ void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms);
 /* There is no picture to follow: learning begins anew. A lap goes on: the picture may be back soon. */
 void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms);
 
-/* The track whose numbers are to be shown, and the place of the next gate. NULL: none are. */
-const wg_route *wg_racing_numbers(const wg_racing *r, int *next);
+/* What is to stand above the gates. 0: nothing is */
+int wg_racing_signs(const wg_racing *r, wg_signs *out);
 
 /* What is to be told at ms. 0: nothing is */
 int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out);

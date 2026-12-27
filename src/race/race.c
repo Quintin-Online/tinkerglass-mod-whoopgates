@@ -19,6 +19,8 @@ void wg_race_give_up(wg_race *r) {
     stop(r);
 }
 
+int wg_race_at_finish(const wg_race *r) { return !r->learning && r->laps.running && wg_heat_last(&r->heat) && wg_laps_all_flown(&r->laps, &r->route); }
+
 void wg_race_of(wg_race *r, int laps) {
     if (r->heat.goal == laps) return;
     stop(r);

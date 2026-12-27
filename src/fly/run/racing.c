@@ -68,12 +68,15 @@ void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms) {
     wg_pass_begin(&r->passes);      /* a gate just flown through is told of again: it is learned anew too */
 }
 
-const wg_route *wg_racing_numbers(const wg_racing *r, int *next) {
+static int next_gate(const wg_race *r) {
+    if (r->learning) return -1;
+    return r->laps.running ? r->laps.next : 0;
+}
+
+int wg_racing_signs(const wg_racing *r, wg_signs *out) {
     const wg_race *race = &r->race;
-    const wg_route *route = race->learning ? &race->so_far : &race->route;
-    *next = race->learning ? -1 : 0;
-    if (race->laps.running && !race->learning) *next = race->laps.next;
-    return r->now.numbers && route->n ? route : NULL;
+    *out = (wg_signs){ race->learning ? &race->so_far : &race->route, r->now.numbers, next_gate(race), wg_race_at_finish(race) };
+    return (out->numbers || out->finish) && out->track->n;
 }
 
 int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out) {

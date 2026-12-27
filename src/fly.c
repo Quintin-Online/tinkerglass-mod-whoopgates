@@ -186,8 +186,8 @@ static void take_search(work *w, const wg_video *v, int64_t now) {
 
 static void draw_all(work *w, const wg_video *v, int64_t now) {
     wg_board board;
-    wg_shown_race race = { .board = wg_racing_board(&w->racing, now, &board) ? &board : NULL };
-    race.numbers = wg_racing_numbers(&w->racing, &race.next);
+    wg_signs signs;
+    const wg_shown_race race = { .signs = wg_racing_signs(&w->racing, &signs) ? &signs : NULL, .board = wg_racing_board(&w->racing, now, &board) ? &board : NULL };
     wg_overlay_draw(&w->overlay, &w->flight, v, &race, &w->cost);
 }
 

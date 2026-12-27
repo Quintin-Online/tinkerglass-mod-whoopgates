@@ -1,6 +1,6 @@
 # 0.2.5
 
-- Racing: Learn track saves a track that is flown once, Race times the laps over it, Gate numbers shows each gate's place in it. A race of 3, 5 or 10 laps ends at the first gate with its whole time; Practice has no end.
+- Racing: Learn track saves a track that is flown once, Race times the laps over it, Gate numbers shows each gate's place in it. A race of 3, 5 or 10 laps ends at the first gate, which then has chequered flags above it, with its whole time; Practice has no end.
 - The laps are shown in two boxes: the lap, its time and the next or a missed gate on the left; the last lap, the best one and the best three in a row on the right. Times have two decimals.
 - The log says when the drone flew through a gate, or past it. With Debug log on, it also says where the drone was in the half second before, for a gate that was not told as flown through.
 - Gates in the menu is now called Design gates, and Show gates comes first. When the gates cannot be shown the status is amber, no longer red.

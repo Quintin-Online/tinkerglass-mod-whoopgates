@@ -28,6 +28,7 @@
 #define NEXT_HIGH 17
 #define GATE_HIGH 22
 #define NEXT_LINE 156
+#define TIME_BOX 126            /* without a next gate */
 #define FULL_BOX 176
 
 #define ROW_LABEL 14
@@ -73,7 +74,7 @@ static void draw_lap(const wg_board *b, const wg_canvas *c) {
     const wg_told *lap = &b->item[WG_LAP], *time = &b->item[WG_TIME], *next = &b->item[WG_NEXT];
     if (!lap->label[0]) return;
     const int more = time->label[0] || next->label[0];
-    const frame f = open_box(c, ASIDE, more ? FULL_BOX : LAP_BOX);
+    const frame f = open_box(c, ASIDE, next->label[0] ? FULL_BOX : more ? TIME_BOX : LAP_BOX);
     char text[32];
     snprintf(text, sizeof text, "%s %s", lap->label, lap->value);
     put(&f, text, INDENT, LAP_LINE, LAP_HIGH, more ? LABEL_RGB : WG_WHITE);

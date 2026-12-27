@@ -1,5 +1,5 @@
 /*
- * numbers.h — the gates' numbers in the race track, each just above its gate.
+ * numbers.h — the gates' numbers in the race track, each just above its gate, and the finish's flags in the place of its one.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -8,9 +8,9 @@
 
 #include "draw/neon.h"
 #include "fly/follow/flight.h"
-#include "race/route.h"
+#include "race/race.h"
 
-/* As wg_tubes_draw, for the gates of the track; next: the place of the one to be flown, whose number is bright. */
-void wg_numbers_draw(const wg_flight *f, int64_t ms, const wg_route *r, int next, const wg_canvas *c, int dx, int dy);
+/* As wg_tubes_draw, for the gates of the track; the next one's is bright. */
+void wg_numbers_draw(const wg_flight *f, int64_t ms, const wg_signs *s, const wg_canvas *c, int dx, int dy);
 
 #endif

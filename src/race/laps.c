@@ -14,12 +14,11 @@ static int start(wg_laps *l, const wg_route *r, const wg_pass *p, int said) {
     return said;
 }
 
-/* Every gate up to the first one again was flown, or may have been. */
-static int all_flown(const wg_laps *l, const wg_route *r) { return l->next == 0 || (l->doubt && l->next == r->n - 1); }
+int wg_laps_all_flown(const wg_laps *l, const wg_route *r) { return l->next == 0 || (l->doubt && l->next == r->n - 1); }
 
 static int first_gate(wg_laps *l, const wg_route *r, const wg_pass *p) {
     if (!l->running) return start(l, r, p, WG_LAP_STARTED);
-    if (!all_flown(l, r)) {
+    if (!wg_laps_all_flown(l, r)) {
         wg_times_break(&l->times);
         return start(l, r, p, WG_LAP_AGAIN);
     }
@@ -66,7 +65,7 @@ int wg_laps_pass(wg_laps *l, const wg_route *r, const wg_pass *p) {
 }
 
 int wg_laps_trust(wg_laps *l, const wg_route *r, const wg_pass *p) {
-    const int ends = l->running && p->verdict == WG_UNSURE && wg_route_find(r, p->number) == 0 && all_flown(l, r);
+    const int ends = l->running && p->verdict == WG_UNSURE && wg_route_find(r, p->number) == 0 && wg_laps_all_flown(l, r);
     return ends ? first_gate(l, r, p) : WG_LAP_NOTHING;
 }
 
