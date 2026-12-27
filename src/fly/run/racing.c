@@ -54,6 +54,7 @@ static void take_passes(wg_racing *r, const wg_flight *f, int64_t known, int64_t
 
 void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms) {
     obey_switches(r);
+    wg_race_wait(&r->race, ms);
     wg_pass_see(&r->passes, f, ms);
     take_passes(r, f, ms, ms);
 }
@@ -61,7 +62,6 @@ void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms) {
 void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms) {
     obey_switches(r);
     take_passes(r, f, ms + ALL_OPEN_MS, ms);
-    wg_laps_stop(&r->race.laps);
     if (r->race.learning) wg_race_learn(&r->race);  /* only a lap flown in one go is a complete track */
     wg_pass_begin(&r->passes);
 }

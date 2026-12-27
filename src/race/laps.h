@@ -19,7 +19,10 @@ enum { WG_LAP_NOTHING, WG_LAP_STARTED, WG_LAP_GATE, WG_LAP_DONE, WG_LAP_MISSED, 
 /* A pass is known. One of a gate that the track does not have says nothing. */
 int wg_laps_pass(wg_laps *l, const wg_route *r, const wg_pass *p);
 
-/* The drone has landed: the lap so far does not count. */
+/* A pass of the first gate at the end of the lap of which it is not known whether it was flown counts at once: no gate will follow to say so. What comes of that; for any other pass nothing */
+int wg_laps_trust(wg_laps *l, const wg_route *r, const wg_pass *p);
+
+/* The lap so far does not count, and the clock stands until the first gate. */
 void wg_laps_stop(wg_laps *l);
 
 #endif

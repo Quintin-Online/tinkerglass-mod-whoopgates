@@ -33,10 +33,18 @@ static void tell_time(wg_told *t, const char *label, double ms, int tone) {
 
 static int lit(int64_t since, int64_t ms) { return ms - since < LIT_MS; }
 
+/* Of a race with an end its own laps count, else all since the track was learned or loaded. */
+static int lap_flown(const wg_race *r) { return (r->heat.goal ? r->heat.laps : r->laps.times.laps) + 1; }
+
+static void tell_finish(const wg_race *r, wg_board *b) {
+    tell(&b->item[WG_LAP], "FINISH", WG_PLAIN);
+    tell_time(&b->item[WG_TIME], "TIME", r->heat.total, WG_PLAIN);
+}
+
 static void tell_lap(const wg_race *r, int64_t ms, wg_board *b) {
     const wg_laps *l = &r->laps;
     const int missed = l->running && r->said == WG_LAP_MISSED && lit(r->said_ms, ms);
-    tell_count(&b->item[WG_LAP], "LAP", l->times.laps + 1, WG_PLAIN);
+    tell_count(&b->item[WG_LAP], "LAP", lap_flown(r), WG_PLAIN);
     tell(&b->item[WG_TIME], "TIME", WG_PLAIN);
     write_time(&b->item[WG_TIME], l->running ? ((double)ms - l->started.ms) / 10 : 0);
     tell_count(&b->item[WG_NEXT], missed ? "MISSED" : "NEXT", l->running ? l->next + 1 : 1, missed ? WG_BAD : WG_PLAIN);
@@ -54,6 +62,7 @@ void wg_board_make(const wg_race *r, int64_t ms, wg_board *out) {
     memset(out, 0, sizeof *out);
     if (r->learning) { tell_count(&out->item[WG_LAP], "LEARNING", r->so_far.n, WG_PLAIN); return; }
     if (!r->route.n) { tell(&out->item[WG_LAP], "NO TRACK", WG_PLAIN); return; }
-    tell_lap(r, ms, out);
+    if (r->heat.total > 0 && !r->laps.running) tell_finish(r, out);
+    else tell_lap(r, ms, out);
     tell_times(r, ms, out);
 }

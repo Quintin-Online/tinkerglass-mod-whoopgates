@@ -15,7 +15,7 @@ let f: Flight, A = 0, B = 0, C = 0;
 before(() => { f = new Flight(); [A, B, C] = ["square small red above", "circle small blue above", "hexagon small purple above"].map((g) => f.marker(g)); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 type Cmd = [string, ...(string | number[])[]];
-const DATA = "/data-dir", LOST = 1e6;
+const DATA = "/data-dir";
 
 /** Goggles with these switches and this track saved. */
 function goggles(on: { learn?: number; timer?: number; numbers?: number; debug?: number } = {}, track?: number[]) {
@@ -99,12 +99,12 @@ test("a damaged track is none, and the log says so", () => {
   assert.match(readFileSync(join(g.root, device.paths.log, device.files.log), "utf8"), /the saved track cannot be read/);
 });
 
-test("when the picture goes the lap is dropped, what was just flown through still counts, and the first gate is next", () => {
+test("when the picture goes, what was just flown through still counts and the lap goes on; without a gate for 30 s it is dropped, and the first gate is next", () => {
   const g = goggles({ timer: 1, numbers: 1 }, [A, B]);
-  const said = g.ask(switched(0, 1, 1), fly(10000, A, B, A), ["racing_lost", [17050]], shows(17100), ["racing_lost", [17200]], shows(17300), see(LOST), shows(LOST));
-  assert.match(said[3], new RegExp(`^${A}\\* ${B} / \\[LAP 2\\]\\[TIME 0\\.00\\]\\[NEXT 1\\]\\|\\[LAST 6\\.00 good\\]\\[BEST 6\\.00 good\\]$`));
-  assert.match(said[5], /LAP 2.*NEXT 1/);
-  assert.match(said[7], /LAP 2\]\[TIME 0\.00\]\[NEXT 1/, "nothing is told twice");
+  const said = g.ask(switched(0, 1, 1), fly(10000, A, B, A), ["racing_lost", [17050]], shows(17100), ["racing_lost", [17200]], see(47050), shows(47050), see(47051), shows(47051));
+  assert.match(said[3], new RegExp(`^${A} ${B}\\* / \\[LAP 2\\]\\[TIME 0\\.\\d\\d\\]\\[NEXT 2\\]\\|\\[LAST 6\\.00 good\\]\\[BEST 6\\.00 good\\]$`));
+  assert.match(said[6], /LAP 2\]\[TIME 3\d\.\d\d\]\[NEXT 2/, "nothing is told twice");
+  assert.match(said[8], /LAP 2\]\[TIME 0\.00\]\[NEXT 1/);
 });
 
 test("when the picture goes while learning, learning begins anew and the saved track stays", () => {

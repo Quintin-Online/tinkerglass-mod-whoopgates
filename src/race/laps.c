@@ -65,6 +65,11 @@ int wg_laps_pass(wg_laps *l, const wg_route *r, const wg_pass *p) {
     }
 }
 
+int wg_laps_trust(wg_laps *l, const wg_route *r, const wg_pass *p) {
+    const int ends = l->running && p->verdict == WG_UNSURE && wg_route_find(r, p->number) == 0 && all_flown(l, r);
+    return ends ? first_gate(l, r, p) : WG_LAP_NOTHING;
+}
+
 void wg_laps_stop(wg_laps *l) {
     l->running = 0;
     wg_times_break(&l->times);

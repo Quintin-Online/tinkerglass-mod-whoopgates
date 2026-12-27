@@ -8,7 +8,7 @@
 
 #include "race/race.h"
 
-/* Learning, and that there is no track, are told in the place of the lap. */
+/* Learning, that there is no track, and the end of a race are told in the place of the lap; TIME is the whole race's then. */
 enum { WG_LAP, WG_TIME, WG_NEXT, WG_LAST, WG_BEST, WG_BEST3, WG_ITEMS };
 
 /* label: empty when there is nothing to tell. tone: how the value is to look; WG_BAD: the label too */

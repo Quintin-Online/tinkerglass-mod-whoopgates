@@ -85,4 +85,63 @@ test("learning given up leaves the track there was, and its times, but not the l
   assert.equal(says([], 31, ["race_learn"], pass(C, 30), ["race_give_up"]), "[NO TRACK]|");
 });
 
+const UNSURE = 2, OF_3: Cmd = ["race_of", [3]], wait = (s: number): Cmd => ["race_wait", [s * 1000]];
+/** Three laps of 12 s from a time on, up to the last gate. */
+const laps3 = (from: number): Cmd[] => [...lap(from), ...lap(from + 12), ...lap(from + 24)];
+const left = (said: string) => said.split("|")[0];
+
+test("a race of three laps ends at the first gate with the third: the clock stops at the whole time", () => {
+  const said = ask(TRACK, OF_3, ...laps3(10), board(45), pass(A, 46.5), board(47), board(500));
+  assert.equal(said[10], "[LAP 3][TIME 11.00][NEXT 1]|[LAST 12.00][BEST 12.00 good]");
+  assert.deepEqual(said.slice(12), Array(2).fill("[FINISH][TIME 36.50]|[LAST 12.50][BEST 12.00 good][BEST 3 36.50]"));
+});
+
+test("a race without an end goes on", () => assert.equal(left(says(TRACK, 47, ["race_of", [0]], ...laps3(10), pass(A, 46))), "[LAP 4][TIME 1.00][NEXT 2]"));
+
+test("after the end the other gates say nothing, and the first one begins another race, at lap 1", () => {
+  const ended = [OF_3, ...laps3(10), pass(A, 46)];
+  assert.equal(left(says(TRACK, 55, ...ended, pass(B, 50), pass(C, 54))), "[FINISH][TIME 36.00]");
+  assert.equal(left(says(TRACK, 59, ...ended, pass(B, 50), pass(C, 54), pass(A, 58))), "[LAP 1][TIME 1.00][NEXT 2]");
+  assert.equal(left(says(TRACK, 95, ...ended, ...laps3(58), pass(A, 94))), "[FINISH][TIME 36.00]", "which ends like the first");
+});
+
+test("a lap thrown away is not one of the race's, but its time is", () => {
+  assert.equal(left(says(TRACK, 60, OF_3, pass(A, 10), pass(B, 14), ...laps3(20), board(55), pass(A, 56))), "[FINISH][TIME 46.00]");
+});
+
+test("the first gate flown past does not end the race", () => assert.equal(left(says(TRACK, 47, OF_3, ...laps3(10), pass(A, 46, PAST))), "[LAP 3][TIME 13.00][MISSED 1 bad]"));
+
+test("when it is not known whether the first gate was flown it ends the race, but only the race: it makes no best time", () => {
+  assert.equal(says(TRACK, 49, OF_3, ...laps3(10), pass(A, 45, UNSURE)), "[FINISH][TIME 35.00]|[LAST 11.00][BEST 12.00 good]");
+  assert.equal(left(says(TRACK, 24, OF_3, ...lap(10), pass(A, 22, UNSURE))), "[LAP 1][TIME 14.00][NEXT 1]", "a lap before the last one waits for the next gate");
+  assert.equal(left(says(TRACK, 47, OF_3, ...laps3(10).slice(0, -1), pass(C, 42, UNSURE), pass(A, 46, UNSURE))), "[FINISH][TIME 36.00]", "the last gate was not known either");
+  assert.equal(left(says(TRACK, 41, OF_3, ...laps3(10).slice(0, -1), pass(A, 40, UNSURE))), "[LAP 3][TIME 7.00][NEXT 3]", "the last gate is still to be flown");
+});
+
+test("without a gate for 30 s the race is over, and the next one begins at lap 1", () => {
+  const two = [OF_3, ...lap(10), ...lap(22)];
+  assert.equal(left(says(TRACK, 60, ...two, wait(60.3))), "[LAP 2][TIME 38.00][NEXT 1]");
+  assert.equal(left(says(TRACK, 61, ...two, wait(60.31))), "[LAP 1][TIME 0.00][NEXT 1]");
+  assert.equal(left(says(TRACK, 71, ...two, wait(60.31), pass(A, 70))), "[LAP 1][TIME 1.00][NEXT 2]");
+  assert.equal(left(says(TRACK, 61, ...two, pass(B, 40, PAST), wait(60.31))), "[LAP 2][TIME 39.00][NEXT 1]", "one flown past shows that it is still flown");
+  assert.equal(left(says(TRACK, 61, ...two, pass(900, 40), wait(60.31))), "[LAP 1][TIME 0.00][NEXT 1]", "one that the track does not have does not");
+});
+
+test("a race given up before its first lap is done brings the last result back, a later one does not", () => {
+  const ended = [OF_3, ...laps3(10), pass(A, 46)];
+  assert.equal(left(says(TRACK, 100, ...ended, pass(A, 58), pass(B, 62), wait(99))), "[FINISH][TIME 36.00]");
+  assert.equal(left(says(TRACK, 110, ...ended, ...lap(58), pass(A, 70), wait(109))), "[LAP 1][TIME 0.00][NEXT 1]");
+});
+
+test("another number of laps ends the race and its result, the same number does not", () => {
+  assert.equal(left(says(TRACK, 23, OF_3, ...lap(10), ["race_of", [5]])), "[LAP 1][TIME 0.00][NEXT 1]");
+  assert.equal(left(says(TRACK, 50, OF_3, ...laps3(10), pass(A, 46), ["race_of", [5]])), "[LAP 1][TIME 0.00][NEXT 1]");
+  assert.equal(left(says(TRACK, 19, OF_3, ...lap(10), OF_3)), "[LAP 1][TIME 9.00][NEXT 1]");
+});
+
+test("the lap that ends the learning begins the race, of as many laps as before", () => {
+  const said = ask(TRACK, OF_3, ...laps3(10), pass(A, 46), ["race_learn"], pass(A, 60), pass(B, 64), pass(A, 68), board(69), pass(B, 72), pass(A, 76), pass(B, 80), pass(A, 84), pass(B, 88), pass(A, 92), board(93));
+  assert.deepEqual([left(said[15]), left(said.at(-1)!)], ["[LAP 1][TIME 1.00][NEXT 2]", "[FINISH][TIME 24.00]"]);
+});
+
 test("what says nothing does not end what is told", () => assert.equal(says(TRACK, 15.5, pass(A, 10), pass(B, 14, PAST), pass(C, 15, PAST)), "[LAP 1][TIME 5.50][MISSED 2 bad]|"));

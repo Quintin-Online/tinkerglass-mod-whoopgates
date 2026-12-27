@@ -23,7 +23,7 @@ void wg_racing_begin(wg_racing *r);
 /* The picture taken at ms was followed. */
 void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms);
 
-/* There is no picture to follow: the running lap is dropped, learning begins anew. */
+/* There is no picture to follow: learning begins anew. A lap goes on: the picture may be back soon. */
 void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms);
 
 /* The track whose numbers are to be shown, and the place of the next gate. NULL: none are. */
