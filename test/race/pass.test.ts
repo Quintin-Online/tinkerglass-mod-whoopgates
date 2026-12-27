@@ -48,6 +48,26 @@ test("each gate has a way of its own, and the same gate again is another pass", 
   assert.deepEqual(race([...both, ...empty(1400), ...at(red, x, y, 9000), ...empty(9400)]), [`1400: flown through ${red}, flown past ${blue}`, `9400: flown through ${red}`]);
 });
 
+test("a gate just flown through is not told of again", () => {
+  const [x, y] = middle("square small above");
+  assert.deepEqual(race([...at(red, x, y), ...empty(1400), { ms: 1500, seen: [[red, x, y, -800]] as Seen[] }, ...empty(1900), { ms: 2490, seen: [[red, x, y, -800]] as Seen[] }, ...empty(2900), { ms: 3100, seen: [[red, x, y, -800]] as Seen[] }, ...empty(3500)]), [`1400: flown through ${red}`, `3500: not known ${red}`]);
+});
+
+test("only its own gate, only for a while, and only in one flight: that it was just flown through", () => {
+  const [x, y, half] = middle("square small above"), once = (ms: number) => ({ ms, seen: [[red, x, y, -800]] as Seen[] });
+  assert.deepEqual(race([...at(red, x, y + half + 700), ...empty(1400), ...at(red, x, y, 2000), ...empty(2400)]), [`1400: flown past ${red}`, `2400: flown through ${red}`]);
+  assert.deepEqual(race([...at(red, x, y), ...empty(1400), once(2550), ...empty(2950)]), [`1400: flown through ${red}`, `2950: not known ${red}`]);
+  const flight = (last: number) => [...at(red, x, y, last), ...empty(last + 400)].map((p) => ["race", [p.ms, ...p.seen.flat()]] as [string, number[]]);
+  assert.equal(f.ask(["race_begin"], ...flight(1000), ["race_begin"], ...flight(2000)).at(-1), `flown through ${red}`);
+});
+
+test("a pass has the time the drone was at the clock's line", () => {
+  const [x, y] = middle("square small above"), sights = Array.from({ length: 40 }, (_, i) => ({ ms: 1000 + (i - 39) * 20, z: -700 + (i - 39) * 40 }));
+  f.ask(["race_begin"], ...sights.map((s) => ["race", [s.ms, red, x, y, s.z]] as [string, number[]]), ["race", [1400]]);
+  const [at] = f.ask(["race_begin"], ...sights.map((s) => ["race", [s.ms, red, x, y, s.z]] as [string, number[]]), ["race", [1400]], ["race_time"]).slice(-1);
+  assert.equal(at, `${Math.round(1000 - (Math.sqrt(1200 ** 2 - x ** 2 - y ** 2) - 700) / 2)} read`);
+});
+
 test("when the flight begins anew the ways so far are forgotten", () => {
   const [x, y] = middle("square small above"), way = at(red, x, y).map((p) => ["race", [p.ms, ...p.seen.flat()]] as [string, number[]]);
   assert.deepEqual(f.ask(["race_begin"], ...way, ["race_begin"], ["race", [1400]]).at(-1), "");

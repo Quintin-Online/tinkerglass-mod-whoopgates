@@ -26,8 +26,12 @@
 #include "lens/fit.h"
 #include "lens/keep.h"
 #include "print/tag.h"
+#include "race/laps.h"
+#include "race/line.h"
 #include "race/pass.h"
 #include "race/path.h"
+#include "race/route.h"
+#include "race/saved.h"
 #include "race/trail.h"
 #include "screens/lens/drone.h"
 #include "screens/lens/guide.h"
@@ -258,8 +262,61 @@ static void on_path(void) {
     else say(at, 2);
 }
 
+/* when the drone was at the clock's line, and whether that was read there */
+static void on_line_when(void) {
+    int read;
+    const double ms = wg_line_when(&trail, &read);
+    printf("%.3f %s", ms, read ? "read" : "worked out");
+}
+
+static wg_route route;
+static void say_route(void) { for (int i = 0; i < route.n; i++) printf(" %d", route.number[i]); }
+
+/* the markers flown through one after the other: whether all are known at the last one, and the track */
+static void on_learn(void) {
+    int known = 0;
+    route.n = 0;
+    for (int i = 0; num[i]; i++) known = wg_route_learn(&route, (int)num[i]);
+    printf("%s", known ? "known" : "not yet");
+    say_route();
+}
+
+static void take_route(void) { for (route.n = 0; num[route.n]; route.n++) route.number[route.n] = (int)num[route.n]; }
+
+/* the track's markers, or none: the one there is; the folder */
+static void on_route_save(void) {
+    if (num[0]) take_route();
+    printf("%d", wg_route_save(words[1], &route));
+}
+static void on_route_load(void) {
+    printf("%d", wg_route_load(words[1], &route));
+    say_route();
+}
+
+static void say_time(const char *what, const wg_time *t) { if (t->ms > 0) printf(" %s %s%.0f", what, t->read ? "" : "~", t->ms); }
+
+static wg_laps laps;
+/* the track's markers: a race over it begins */
+static void on_laps(void) {
+    memset(&laps, 0, sizeof laps);
+    take_route();
+}
+/* marker, verdict, ms, read: what comes of it, the lap's number, the next gate's, and the times */
+static void on_flown(void) {
+    static const char *const said[] = { "nothing", "started", "gate", "done", "missed", "again" };
+    printf("%s", said[wg_laps_pass(&laps, &route, &(wg_pass){ .number = (int)num[0], .verdict = (int)num[1], .ms = num[2], .read = (int)num[3] })]);
+    if (laps.running) printf(" lap %d next %d", laps.times.laps + 1, laps.next + 1);
+    say_time("last", &laps.times.last);
+    say_time("best", &laps.times.best);
+    say_time("best3", &laps.times.best3);
+}
+static void on_landed(void) { wg_laps_stop(&laps); }
+static void on_route(void) { say_route(); }
+
 static wg_flight race_flight;
 static wg_passes passes;
+static wg_pass told_last;
+static void on_race_time(void) { printf("%.0f %s", told_last.ms, told_last.read ? "read" : "worked out"); }
 static void on_race_begin(void) {
     memset(&race_flight, 0, sizeof race_flight);
     wg_pass_begin(&passes);
@@ -277,7 +334,7 @@ static void on_race(void) {
     }
     wg_pass_see(&passes, &race_flight, ms);
     wg_pass p;
-    for (int n = 0; wg_pass_next(&passes, &race_flight, ms, &p); n++) printf("%s%s %d", n ? ", " : "", wg_pass_said[p.verdict], p.number);
+    for (int n = 0; wg_pass_next(&passes, &race_flight, ms, &p); told_last = p, n++) printf("%s%s %d", n ? ", " : "", wg_pass_said[p.verdict], p.number);
 }
 
 static void on_forget(void) {
@@ -656,10 +713,13 @@ static void plain_cells(const wg_part *p, double x, double y, double side, doubl
     for (int i = 0; i < N * N; i++) out[i] /= sqrt(all);
 }
 
+/* looked.c */
+extern long looked;
+int looked_find(wg_held *h, const wg_part *p, double x, double y);
+
 /* w, a part of the picture, the marker's middle and side; the marker clear, then blurred, to be looked for from there on. How far it is held from the best of
- * all places two sides around, an eighth of a side apart, each looked at by itself, in sides; and its cost as so many times that of looking at them */
+ * all places two sides around, an eighth of a side apart, each looked at by itself, in sides; and how much it looked up, as so many times what looking at them is */
 static void on_hold_cost(void) {
-    enum { TIMES = 20 };
     const int w = (int)num[0];
     const wg_box b = { (int)num[1], (int)num[2], (int)num[3], (int)num[4] };
     const int wide = b.x1 - b.x0, high = b.y1 - b.y0;
@@ -667,7 +727,7 @@ static void on_hold_cost(void) {
     uint8_t *px = malloc((size_t)wide * (size_t)high);
     const wg_part part = { px, b.x0, b.y0, wide, high };
     wg_held kept = { 0 }, held = { 0 };
-    double was[WG_HOLD_CELLS * WG_HOLD_CELLS], is[WG_HOLD_CELLS * WG_HOLD_CELLS], corner[4][2], best = 0, at[2] = { 0, 0 }, plain = 0, holding = 0;
+    double was[WG_HOLD_CELLS * WG_HOLD_CELLS], is[WG_HOLD_CELLS * WG_HOLD_CELLS], corner[4][2], best = 0, at[2] = { 0, 0 };
     wg_mark_corners(x, y, side, corner);
     for (int i = 0; i < 2; i++) {
         FILE *in = fopen(words[1 + i], "r");
@@ -677,24 +737,17 @@ static void on_hold_cost(void) {
         wg_hold_keep(&kept, &part, corner);
         plain_cells(&part, x, y, side, was);
     }
-    for (int i = 0; i < TIMES; i++) {
-        const double from = wg_clock_busy();
-        best = 0;
-        for (int k = 0; k < 33 * 33; k++) {
-            const double to[2] = { x + (k % 33 - 16) * side / 8, y + (k / 33 - 16) * side / 8 };
-            double alike = 0;
-            plain_cells(&part, to[0], to[1], side, is);
-            for (int c = 0; c < WG_HOLD_CELLS * WG_HOLD_CELLS; c++) alike += is[c] * was[c];
-            if (alike > best) { best = alike; at[0] = to[0]; at[1] = to[1]; }
-        }
-        const double done = wg_clock_busy();
-        held = kept;
-        const int none = wg_hold_find(&held, &part, x, y);
-        holding += wg_clock_busy() - done;
-        plain += done - from;
-        if (none) printf("none ");
+    for (int k = 0; k < 33 * 33; k++) {
+        const double to[2] = { x + (k % 33 - 16) * side / 8, y + (k / 33 - 16) * side / 8 };
+        double alike = 0;
+        plain_cells(&part, to[0], to[1], side, is);
+        for (int c = 0; c < WG_HOLD_CELLS * WG_HOLD_CELLS; c++) alike += is[c] * was[c];
+        if (alike > best) { best = alike; at[0] = to[0]; at[1] = to[1]; }
     }
-    printf("%.3f %.3f", hypot((held.corner[0][0] + held.corner[2][0]) / 2 - at[0], (held.corner[0][1] + held.corner[2][1]) / 2 - at[1]) / side, holding / plain);
+    held = kept;
+    looked = 0;
+    if (looked_find(&held, &part, x, y) < 0) printf("none ");
+    printf("%.3f %.3f", hypot((held.corner[0][0] + held.corner[2][0]) / 2 - at[0], (held.corner[0][1] + held.corner[2][1]) / 2 - at[1]) / side, (double)looked / (33 * 33 * 2 * WG_HOLD_CELLS));
     free(px);
 }
 
@@ -1036,7 +1089,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "corners", on_corners },
     { "number", on_number },
     { "shape", on_shape },
-    { "camera", on_camera }, { "opening", on_opening }, { "trail_begin", on_trail_begin }, { "sight", on_sight }, { "back", on_back }, { "path", on_path }, { "race_begin", on_race_begin }, { "race", on_race },
+    { "camera", on_camera }, { "opening", on_opening }, { "trail_begin", on_trail_begin }, { "sight", on_sight }, { "back", on_back }, { "path", on_path }, { "line_when", on_line_when }, { "learn", on_learn }, { "route_save", on_route_save }, { "route_load", on_route_load }, { "laps", on_laps }, { "flown", on_flown }, { "landed", on_landed }, { "route", on_route }, { "race_begin", on_race_begin }, { "race", on_race }, { "race_time", on_race_time },
     { "forget", on_forget },
     { "see", on_see },
     { "at", on_at },

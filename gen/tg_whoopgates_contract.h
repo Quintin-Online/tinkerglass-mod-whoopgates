@@ -24,6 +24,7 @@
 #define TG_GATE_CLEAR_MM 60
 
 #define TG_STORE_LENS "lens"
+#define TG_STORE_TRACK "track"
 
 #define TG_FLY_HOLD_MS 700
 #define TG_FLY_AHEAD_MS 20

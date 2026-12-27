@@ -78,12 +78,11 @@ test("where the marker is no more nothing is held", () => {
   }
 });
 
-test("a marker that cannot be read is held where it looks most like itself, in a third of the time that looking at all places one by one takes", () => {
+test("a marker that cannot be read is held where it looks most like itself, with a third of the looks at the picture that all places one by one take", () => {
   const half = Math.ceil(3 * SIDE), around = [W / 2 - half, H / 2 - half, W / 2 + half, H / 2 + half];
   const [off, share] = f.numbers("hold_cost", [W, ...around, W / 2, H / 2, SIDE], picture(0, false), picture(4, true));
   assert.ok(off < 1 / 8, `${off} sides from the best place`);
-  // the checks TG_ASAN compiles in take most of the time then
-  if (!process.env.TG_ASAN) assert.ok(share < 1 / 3, `${share} times as long`);
+  assert.ok(share > 0 && share < 1 / 3, `${share} times as many`);
 });
 
 test("a marker that cannot be read for long is let go", () => {
