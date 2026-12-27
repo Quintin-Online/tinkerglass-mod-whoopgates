@@ -4,8 +4,8 @@
 #include <math.h>
 #include <stdio.h>
 
-#include "draw/letter.h"
 #include "draw/shape.h"
+#include "draw/text.h"
 
 #define OF_GATE 0.42            /* a number's height, in widths of its gate */
 #define HIGH_MIN 52.0           /* pixels: it can be read far away */
@@ -19,12 +19,11 @@
 static double strength(double away, int is_next) { return fmin(fmax((away - NEAR_MM) / FADE_MM, 0), 1) * (is_next ? 1 : OTHERS); }
 
 /* round l's x */
-static void digits(const wg_canvas *c, wg_box within, int number, wg_letter l) {
+static void draw(const wg_canvas *c, wg_box within, int number, wg_letter l) {
     char text[12];
-    const int n = snprintf(text, sizeof text, "%d", number);
-    const int wide = wg_glyph_width(l.high);
-    l.x -= wide * (n - 1) / 2.0;
-    for (int i = 0; i < n; i++, l.x += wide) wg_letter_draw(c, within, text[i], &l);
+    snprintf(text, sizeof text, "%d", number);
+    l.x -= wg_text_width(text, l.high) / 2.0;
+    wg_text_draw(c, within, text, l);
 }
 
 void wg_numbers_draw(const wg_flight *f, int64_t ms, const wg_route *r, int next, const wg_canvas *c, int dx, int dy) {
@@ -38,6 +37,6 @@ void wg_numbers_draw(const wg_flight *f, int64_t ms, const wg_route *r, int next
         wg_shape_opening(&gate, middle, &half);
         if (wg_flight_spot(f, &p, middle[0], middle[1] - half - 2 * TG_GATE_TUBE_MM, at, &away) < 0) continue;
         const int high = STEP * (int)lround(fmin(fmax(OF_GATE * 2 * half * focal / away, HIGH_MIN), HIGH_MAX) / STEP);
-        digits(c, picture, i + 1, (wg_letter){ at[0] + dx, at[1] + dy - GAP, strength(away, i == next), high });
+        draw(c, picture, i + 1, (wg_letter){ at[0] + dx, at[1] + dy - GAP, strength(away, i == next), high, WG_WHITE });
     }
 }

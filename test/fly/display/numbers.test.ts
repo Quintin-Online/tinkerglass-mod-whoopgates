@@ -75,7 +75,7 @@ test("a gate's number is its place in the track, from 1 on", () => {
 });
 
 test("the digits of a number stand in their order", () => {
-  const one = look([red], FAR), ten = look([...others(9), red], FAR, { next: 9 }), [wide] = f.numbers("letter_width", [HIGH]);
+  const one = look([red], FAR), ten = look([...others(9), red], FAR, { next: 9 }), [wide] = f.numbers("letter_width", [HIGH], "0");
   assert.ok(Math.abs(one.x0 - wide / 2 - ten.x0) <= 1, `the 1 at ${one.x0}, before the 0 at ${ten.x0}`);
 });
 

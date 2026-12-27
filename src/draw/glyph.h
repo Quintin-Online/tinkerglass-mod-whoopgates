@@ -18,7 +18,7 @@ typedef struct { char what; int high, w, h, foot; uint8_t from[WG_GLYPH_H], to[W
 /* high: without the edge, pixels. NULL: there is no drawing of it, or it is too large. It stays until many others were asked for. */
 const wg_glyph *wg_glyph_of(char what, int high);
 
-/* The width of every character of that height, pixels. */
-int wg_glyph_width(int high);
+/* A character's width at that height, with the space to the next one, pixels. Every digit has the same: a clock stands still. 0: there is no drawing of it. */
+int wg_glyph_width(char what, int high);
 
 #endif

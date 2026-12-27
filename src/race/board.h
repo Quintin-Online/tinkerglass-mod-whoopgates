@@ -1,0 +1,22 @@
+/*
+ * board.h — what is told of a race while it is flown: words and times.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+#ifndef WHOOPGATES_BOARD_H
+#define WHOOPGATES_BOARD_H
+
+#include "race/race.h"
+
+/* Learning, and that there is no track, are told in the place of the lap. */
+enum { WG_LAP, WG_TIME, WG_NEXT, WG_LAST, WG_BEST, WG_BEST3, WG_ITEMS };
+
+/* label: empty when there is nothing to tell. tone: how the value is to look; WG_BAD: the label too */
+enum { WG_PLAIN, WG_GOOD, WG_BAD };
+typedef struct { char label[12], value[12]; int tone; } wg_told;
+typedef struct { wg_told item[WG_ITEMS]; } wg_board;
+
+/* As it stands at ms. */
+void wg_board_make(const wg_race *r, int64_t ms, wg_board *out);
+
+#endif

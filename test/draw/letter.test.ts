@@ -28,7 +28,7 @@ test("a character has its height, stands on its line and is white with a black e
 
 test("a character stays within its width, round its middle", () => {
   for (const what of DIGITS) {
-    const got = look(what), [wide] = f.numbers("letter_width", [100]);
+    const got = look(what), [wide] = f.numbers("letter_width", [100], "8");
     assert.ok(got.x0 >= 100 - wide / 2 && got.x1 <= 100 + wide / 2, `${what}: ${got.x0} to ${got.x1}, ${wide} wide`);
   }
   assert.ok(Math.abs((look("8").x0 + look("8").x1) / 2 - 100) <= 1);
@@ -56,11 +56,47 @@ test("each digit is itself: its holes, and no two alike", () => {
   for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok([...a].filter((c, k) => c !== b[k]).length > 300);
 });
 
+const LETTERS = "ABCDEGIKLMNOPRSTX";
+test("each letter is itself: its holes, and no two characters alike", () => {
+  assert.deepEqual([...LETTERS].map((d) => holes(pixels(d, 100))), [1, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]);
+  const all = [...LETTERS + "123456789"].map((d) => [d, pixels(d, 100)]);
+  for (const [i, [d, a]] of all.entries()) for (const [e, b] of all.slice(i + 1)) assert.ok([...a].filter((c, k) => c !== b[k]).length > 300, d + e);
+});
+
+test("a character is the right way round: where its drawing is inked, in 5 x 6 points", () => {
+  const inked = (what: string) => { const px = pixels(what, 100); return Array.from({ length: 6 }, (_, r) => Array.from({ length: 5 }, (_, c) => px[Math.round(59 + r * 16.4) * W + Math.round(100 + (c - 2) * 13.67)] === "1" ? "#" : ".").join("")); };
+  assert.deepEqual(inked("L"), ["#....", "#....", "#....", "#....", "#....", "#####"]);
+  for (const [what, row, want] of [["K", 5, "#..##"], ["N", 1, "##..#"], ["G", 3, "#.###"], ["7", 0, "#####"], ["7", 4, "..#.."], ["P", 4, "#...."], ["E", 1, "#...."]] as const) assert.equal(inked(what)[row], want, what);
+});
+
+test("every digit is as wide as any other: a clock stands still", () => {
+  for (const what of DIGITS) assert.deepEqual(f.numbers("letter_width", [40], what), [37]);
+});
+
+test("a tilde begins low and ends high, and a colon's two dots are apart", () => {
+  const rows = (px: string, from: number, to: number) => Array.from({ length: H }, (_, y) => y).filter((y) => px.slice(y * W + from, y * W + to).includes("1"));
+  const left = rows(pixels("~", 100), 66, 74), right = rows(pixels("~", 100), 127, 135), colon = rows(pixels(":", 100), 80, 120);
+  assert.ok(left.length > 0 && left[0] > right[0] && left.at(-1)! > right.at(-1)!, `${left} ${right}`);
+  assert.ok(colon.some((y, i) => i && y - colon[i - 1] > 10), `${colon}`);
+});
+
+test("letters are as high as digits and within their width, dots and colons are narrow", () => {
+  for (const what of LETTERS) {
+    const got = look(what, { high: 40 }), digit = look("8", { high: 40 }), [wide] = f.numbers("letter_width", [40], what);
+    assert.deepEqual([got.y0, got.y1, got.untold], [digit.y0, digit.y1, 0], what);
+    assert.ok(got.x0 >= 100 - wide / 2 - 1 && got.x1 <= 100 + wide / 2, `${what}: ${got.x0} to ${got.x1}, ${wide} wide`);
+  }
+  const width = (what: string) => f.numbers("letter_width", [40], what)[0];
+  for (const what of ".:I") assert.ok(width(what) < width("8") / 2 + 2, what);
+  assert.ok(look(".", { high: 40 }).y0 > 135 && look(":", { high: 40 }).y0 < 130 && look("~", { high: 40 }).n > 100);
+  assert.equal(width("%"), 0);
+});
+
 test("a character there is no drawing of is left out", () => assert.equal(look("%").n, 0));
 
 test("it is drawn whole, in its middle, at its own size and in the shape it was approved in", () => {
   for (const high of [52, 53, 100]) {
-    const { x0, x1 } = look("0", { high }), [wide] = f.numbers("letter_width", [high]), left = 100 - Math.floor(wide / 2);
+    const { x0, x1 } = look("0", { high }), [wide] = f.numbers("letter_width", [high], "8"), left = 100 - Math.floor(wide / 2);
     assert.equal(x0 - left, left + wide - 1 - x1, `${high} high: ${x0} to ${x1}`);
   }
   const [a, b] = f.ask(...[100, 101].map((high): [string, ...(string | number[])[]] => ["letter", [W, H, 100, 150, high, 1, ...ALL], "8"]));
@@ -95,7 +131,7 @@ test("every size there is room for is drawn whole, and one too large is left out
   const last = said.findLastIndex(([n]) => n > 0) + 1;
   assert.ok(last >= 116 && last < 140, `up to ${last}`);
   for (const high of sizes.filter((s) => s >= 20 && s <= last)) {
-    const [, , x0, y0, x1, y1] = said[high - 1], [wide] = f.numbers("letter_width", [high]);
+    const [, , x0, y0, x1, y1] = said[high - 1], [wide] = f.numbers("letter_width", [high], "8");
     assert.ok(Math.abs((x0 + x1 + 1) / 2 - 100) <= 1 && x1 - x0 < wide && y1 - y0 >= high, `${high}: ${said[high - 1]}`);
   }
 });
