@@ -6,7 +6,7 @@
 #ifndef WHOOPGATES_OVERLAY_H
 #define WHOOPGATES_OVERLAY_H
 
-#include "fly/display/pane.h"
+#include "fly/display/layer/pane.h"
 #include "fly/follow/flight.h"
 #include "fly/run/cost.h"
 #include "race/board.h"

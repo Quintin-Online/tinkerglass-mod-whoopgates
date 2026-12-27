@@ -8,7 +8,7 @@
 
 #include "race/board.h"
 #include "race/desk.h"
-#include "race/pass.h"
+#include "race/passes/pass.h"
 #include "race/race.h"
 
 /* now: the switches; debug: the setting Debug log */

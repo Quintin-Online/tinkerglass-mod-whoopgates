@@ -6,9 +6,9 @@
 #ifndef WHOOPGATES_RACE_H
 #define WHOOPGATES_RACE_H
 
-#include "race/heat.h"
-#include "race/laps.h"
-#include "race/route.h"
+#include "race/laps/heat.h"
+#include "race/laps/laps.h"
+#include "race/track/route.h"
 
 /* route: the track, n is 0 without one; learning: another is being learned, so far; said: the last thing that came of a pass (WG_LAP_*), at said_ms; done_ms: when a lap was done last; gate_ms: when a pass of one of its gates was known last. All zero: no track */
 typedef struct { int learning, said; int64_t said_ms, done_ms, gate_ms; wg_route route, so_far; wg_laps laps; wg_heat heat; } wg_race;

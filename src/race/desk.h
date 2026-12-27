@@ -6,7 +6,7 @@
 #ifndef WHOOPGATES_DESK_H
 #define WHOOPGATES_DESK_H
 
-#include "race/route.h"
+#include "race/track/route.h"
 
 /* The settings (mod.json, config). race: it is not Off; laps: how many a race has, 0: no end */
 typedef struct { int learn, race, laps, numbers; } wg_switches;

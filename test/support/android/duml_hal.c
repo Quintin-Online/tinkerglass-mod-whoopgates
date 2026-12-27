@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "fly/display/hal.h"
+#include "fly/display/layer/hal.h"
 
 typedef struct { uint32_t size; uint8_t *at; } memory;
 static struct { wg_hal_back *back; void *user, *shown; } layer;

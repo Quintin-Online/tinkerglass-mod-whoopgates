@@ -10,7 +10,7 @@
 
 #include "app.h"
 #include "config/setting.h"
-#include "race/saved.h"
+#include "race/track/saved.h"
 #include "tgc.h"
 
 #define LOOK_MS 500             /* a switch is heard after so long at most */

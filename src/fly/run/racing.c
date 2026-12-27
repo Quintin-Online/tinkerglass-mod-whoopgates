@@ -5,10 +5,10 @@
 #include <stdio.h>
 
 #include "app.h"
-#include "race/path.h"
+#include "race/passes/path.h"
 #include "tgc.h"
 
-#define ALL_OPEN_MS 1000        /* so long after its last sight every pass is told (race/pass.c) */
+#define ALL_OPEN_MS 1000        /* so long after its last sight every pass is told (race/passes/pass.c) */
 
 int wg_racing_open(wg_racing *r, const char *folder, int debug, void (*learn_first)(void)) {
     r->debug = debug;

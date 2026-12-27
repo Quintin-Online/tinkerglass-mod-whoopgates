@@ -143,8 +143,8 @@ The host tests reach 99.9 % of the lines in `src/` (2858 of 2860, counted with g
 | `src/lens/` | the lens: its model, the calibration, the saved file |
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand |
 | `src/draw/` | the gates' shapes and their glow, characters and words, the finish's flags |
-| `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, the gates and their numbers on it, and where the times stand; `run/`: its pace, its priority, its clocks, its cost and its switch |
-| `src/race/` | whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; the race track and its file, the laps over it and their times, and what is told of them |
+| `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, `layer/` it is on, and what is `drawn/`: the gates, their numbers and the times; `run/`: its pace, its priority, its clocks, its cost and its switch |
+| `src/race/` | the race, its switches and what is told of it; `passes/`: whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; `track/`: the race track and its file; `laps/`: the laps over it and their times |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |
 | `third_party/napa` | NAPA, with only the tag family the gates use |

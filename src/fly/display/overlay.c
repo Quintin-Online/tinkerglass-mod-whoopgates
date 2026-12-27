@@ -3,9 +3,9 @@
 
 #include <stdlib.h>
 
-#include "fly/display/numbers.h"
-#include "fly/display/places.h"
-#include "fly/display/tubes.h"
+#include "fly/display/drawn/numbers.h"
+#include "fly/display/drawn/places.h"
+#include "fly/display/drawn/tubes.h"
 #include "fly/run/clock.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
