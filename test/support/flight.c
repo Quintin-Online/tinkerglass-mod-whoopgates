@@ -33,6 +33,7 @@
 #include "fly/display/layer/pane.h"
 #include "fly/follow/search.h"
 #include "draw/shape.h"
+#include "draw/stamp.h"
 #include "fly/run/switch.h"
 #include "fly/follow/track.h"
 #include "lens/calibrate.h"
@@ -947,6 +948,13 @@ static void on_letter(void) {
     free(tiles);
 }
 
+/* How many pixels are not as before though no tile tells it, then all of them. */
+static void say_pixels(const wg_canvas *c, uint32_t before) {
+    int untold = 0;
+    for (int i = 0; i < c->w * c->h; i++) untold += c->px[i] != before && !c->tiles[i / c->w / WG_TILE * WG_TILES(c->w) + i % c->w / WG_TILE];
+    printf("%d ", untold);
+    for (int i = 0; i < c->w * c->h; i++) printf("%08x", c->px[i]);
+}
 /* w, h, a box, how round, its colour and alpha; what every pixel is before: how many are not told of, and all of them */
 static void on_box(void) {
     const int w = (int)num[0], h = (int)num[1];
@@ -955,12 +963,27 @@ static void on_box(void) {
     const uint32_t before = (uint32_t)strtoul(words[1], NULL, 16);
     for (int i = 0; i < w * h; i++) px[i] = before;
     wg_box_fill(&(wg_canvas){ px, tiles, w, h }, (wg_box){ (int)num[2], (int)num[3], (int)num[4], (int)num[5] }, (int)num[6], (uint32_t)num[7], num[8]);
-    int untold = 0;
-    for (int i = 0; i < w * h; i++) untold += px[i] != before && !tiles[i / w / WG_TILE * WG_TILES(w) + i % w / WG_TILE];
-    printf("%d ", untold);
-    for (int i = 0; i < w * h; i++) printf("%08x", px[i]);
+    say_pixels(&(wg_canvas){ px, tiles, w, h }, before);
     free(px);
     free(tiles);
+}
+
+/* w, h, x, y, then the drawing's w and h, and of a box in it x0, y0, x1, y1, its colour and alpha, whether there is one white pixel and its x, y; what is on the canvas before: as box */
+static void on_stamp(void) {
+    const int w = (int)num[0], h = (int)num[1], wide = (int)num[4], high = (int)num[5];
+    uint32_t *px = calloc((size_t)w * (size_t)h, 4), *own = calloc((size_t)wide * (size_t)high, 4);
+    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1), *own_tiles = calloc((size_t)WG_TILES(wide) * (size_t)WG_TILES(high), 1);
+    const uint32_t before = (uint32_t)strtoul(words[1], NULL, 16);
+    for (int i = 0; i < w * h; i++) px[i] = before;
+    if (num[12]) px[(int)num[14] * w + (int)num[13]] = 0xffffffff;
+    const wg_canvas drawing = { own, own_tiles, wide, high };
+    wg_box_fill(&drawing, (wg_box){ (int)num[6], (int)num[7], (int)num[8], (int)num[9] }, 0, (uint32_t)num[10], num[11]);
+    wg_stamp(&(wg_canvas){ px, tiles, w, h }, &drawing, (int)num[2], (int)num[3]);
+    say_pixels(&(wg_canvas){ px, tiles, w, h }, before);
+    free(px);
+    free(tiles);
+    free(own);
+    free(own_tiles);
 }
 
 /* height, style; the character */
@@ -1091,7 +1114,11 @@ static void on_board(void) {
     say_board(&b);
 }
 
-/* w, h; for the first three items and the others each one's label, value and tone, by commas: what is on the canvas in its left half, then in its right one */
+static wg_places places;
+/* A red pixel in the middle of each box as it is kept. */
+static void on_places_mark(void) { places.lap.px[WG_LOOK_HIGH / 2][WG_LOOK_WIDE / 2] = places.times.px[WG_LOOK_HIGH / 2][WG_LOOK_WIDE / 2] = 0xffff0000; }
+
+/* w, h; for the first three items and the others each one's label, value and tone, by commas; what is on the canvas before: what is on it then in its left half, then in its right one, with a number for how that looks. The boxes stay for the next one. */
 static void on_places(void) {
     const int w = (int)num[0], h = (int)num[1];
     wg_board b = { 0 };
@@ -1107,11 +1134,14 @@ static void on_places(void) {
     uint32_t *px = calloc((size_t)w * (size_t)h, 4);
     uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
     const wg_canvas c = { px, tiles, w, h };
-    wg_places_draw(&b, &c);
+    if (words[3]) for (int i = 0; i < w * h; i++) px[i] = (uint32_t)strtoul(words[3], NULL, 16);
+    wg_places_draw(&places, &b, &c);
     for (int side = 0; side < 2; side++) {
         int n = 0, red = 0, green = 0, white = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
+        uint32_t look = 0;
         for (int i = 0; i < w * h; i++) {
             const int x = i % w, y = i / w, r = px[i] >> 16 & 255, g = px[i] >> 8 & 255;
+            if (x * 2 / w == side) look = look * 31 + px[i];
             if (!(px[i] >> 24) || x * 2 / w != side) continue;
             n++;
             red += r > g + 80;
@@ -1120,7 +1150,7 @@ static void on_places(void) {
             x0 = x < x0 ? x : x0; x1 = x > x1 ? x : x1;
             y0 = y < y0 ? y : y0; y1 = y > y1 ? y : y1;
         }
-        printf("%s%d %d %d %d %d %d %d %d", side ? " " : "", n, red, green, white, x0, y0, x1, y1);
+        printf("%s%d %d %d %d %d %d %d %d %u", side ? " " : "", n, red, green, white, x0, y0, x1, y1, look);
     }
     free(px);
     free(tiles);
@@ -1449,7 +1479,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

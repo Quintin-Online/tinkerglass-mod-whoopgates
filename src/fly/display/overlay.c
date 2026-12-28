@@ -48,7 +48,7 @@ void wg_overlay_draw(wg_overlay *o, const wg_flight *f, const wg_video *v, const
     const int64_t seen = tgc_mono_ms() + TG_FLY_AHEAD_MS + (int64_t)(cost->usual[WG_DRAW] + cost->usual[WG_SHOW]);
     const int gates = wg_tubes_draw(f, seen, &o->canvas, v->dx, v->dy);
     if (race->signs) wg_numbers_draw(f, seen, race->signs, &o->canvas, v->dx, v->dy);
-    if (race->board) wg_places_draw(race->board, &o->canvas);
+    if (race->board) wg_places_draw(&o->places, race->board, &o->canvas);
     wg_cost_part(cost, WG_TUBES, at);
     wg_cost_add(cost, WG_DRAW, wg_clock_now() - from);
     show(o, gates, gates || race->board, cost);

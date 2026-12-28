@@ -6,6 +6,7 @@
 #ifndef WHOOPGATES_OVERLAY_H
 #define WHOOPGATES_OVERLAY_H
 
+#include "fly/display/drawn/places.h"
 #include "fly/display/layer/pane.h"
 #include "fly/follow/flight.h"
 #include "fly/run/cost.h"
@@ -13,7 +14,7 @@
 #include "see/picture/panel.h"
 
 /* shown: gates on the panel now; lit: there is something on it; place: wg_overlay_place's. All zero: closed */
-typedef struct { wg_pane *pane; wg_canvas canvas; int shown, lit, place; } wg_overlay;
+typedef struct { wg_pane *pane; wg_canvas canvas; wg_places places; int shown, lit, place; } wg_overlay;
 
 /* What is shown of a race. signs: what stands above the gates; board: what is told. NULL: not */
 typedef struct { const wg_signs *signs; const wg_board *board; } wg_shown_race;
