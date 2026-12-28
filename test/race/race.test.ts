@@ -187,3 +187,27 @@ test("another number of laps and another track begin at race 1 again; while a tr
   assert.deepEqual(raced(says(TRACK, 145, ...two, ["race_learn"], pass(A, 130), pass(B, 134), pass(A, 140))), []);
   assert.equal(raced(says(TRACK, 141, ...two, ["race_learn"], pass(B, 130), ["race_give_up"], pass(A, 140))).length, 2, "learning given up");
 });
+
+const news = (said: string) => said.split("|").filter((part) => part.startsWith("[NEW"));
+/** Laps of so many seconds one after another, from 10 s on, the last one known 0.3 s after its end; then what is told of news so long after that. */
+function newsAfter(after: number, ...laps: number[]) {
+  let at = 10;
+  const flown = laps.flatMap((s) => { const from = at; at += s; return [pass(A, from), pass(B, from + 2), pass(C, from + 4)]; });
+  return news(says(TRACK, at + 0.3 + after, ...flown, pass(A, at)));
+}
+const BEST = ["[NEW BEST LAP good]"];
+
+test("a lap shorter than the best one before is told for three seconds", () => {
+  assert.deepEqual([0, 2.99, 3].map((s) => newsAfter(s, 12, 10)), [BEST, BEST, []]);
+  assert.deepEqual(newsAfter(0, 12, 10, 9), BEST, "each time anew");
+});
+
+test("the first lap, one that is not shorter, and one not known well enough are no news", () => {
+  for (const laps of [[12], [12, 12], [12, 13], [12, 10, 11]]) assert.deepEqual(newsAfter(0, ...laps), [], `${laps}`);
+  assert.deepEqual(news(says(TRACK, 33, ...lap(10), pass(A, 22), pass(B, 25), pass(C, 28), pass(A, 32, 2), pass(B, 32.5))), [], "whether the first gate was flown is not known");
+});
+
+test("a race's last lap can be the best one too", () => {
+  const of3 = ["race_of", [3]] as Cmd;
+  assert.match(says(TRACK, 44.5, of3, ...lap(10), ...lap(22), ...lap(34), pass(A, 44)), /^\[FINISH\].*\|\[NEW BEST LAP good\]$/);
+});

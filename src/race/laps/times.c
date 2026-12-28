@@ -13,6 +13,7 @@ static void compare(wg_times *t, double lap) {
 }
 
 void wg_times_add(wg_times *t, double lap, int sure) {
+    t->beaten = sure && lap < t->best;
     t->last = lap;
     t->laps++;
     if (sure) compare(t, lap);

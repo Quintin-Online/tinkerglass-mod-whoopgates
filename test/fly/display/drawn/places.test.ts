@@ -153,3 +153,25 @@ test("on a narrower panel the boxes keep to the edges", () => {
   const { left, right } = look(LEFT, RIGHT, 1600);
   assert.deepEqual([left.box, right.box], [[10, 30, 229, 205], [1370, 30, 1589, 205]]);
 });
+
+/** Below the times, or nothing. */
+const told = (what: string, times = RIGHT, bar = BAR) => read(f.ask(["places", [W, H, bar], LEFT, times, "0", "", what])[0]).right;
+
+test("news have a box of their own below the times, in green, and leave no trace", () => {
+  const plain = look(LEFT, RIGHT).right, is = told("NEW BEST LAP");
+  assert.deepEqual(is.box, [W - 230, 30, W - 11, 271]);
+  assert.ok(is.green > plain.green + 300, `${is.green} ${plain.green}`);
+  assert.notEqual(told("NEW RECORD").look, is.look);
+  assert.deepEqual(told("NEW BEST LAP", RIGHT, 0), is, "over a 16:9 picture too");
+  const after = f.ask(...["", "NEW BEST LAP", ""].map((what) => ["places", [W, H, BAR], LEFT, RIGHT, "0", "", what] as [string, number[], string, string, string, string, string])).map((s) => read(s).right);
+  assert.deepEqual(after, [plain, is, plain]);
+});
+
+test("news stand in the middle of their box, within it", () => {
+  for (const what of ["NEW BEST LAP", "NEW RECORD"]) {
+    const line = f.ask(["places", [W, H, BAR, W - 230, W - 10, 222, 268], LEFT, RIGHT, "0", "", what])[0], from = line.search(/V/), to = line.lastIndexOf("V");
+    assert.ok(from >= 9 && to <= 211 && Math.abs(from - (219 - to)) <= 4, `${what} ${line}`);
+    const lit = ([y0, y1]: number[]) => f.ask(["places", [W, H, BAR, W - 230, W - 10, y0, y1], LEFT, RIGHT, "0", "", what])[0].includes("V");
+    assert.deepEqual([[220, 230], [240, 248], [258, 272]].map(lit), [false, true, false], `${what}: from its top to its foot`);
+  }
+});

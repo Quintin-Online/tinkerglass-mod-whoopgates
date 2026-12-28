@@ -7,7 +7,7 @@ import sys
 from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 
-CHARACTERS = "0123456789ABCDEFGHIKLMNOPRSTX.: "
+CHARACTERS = "0123456789ABCDEFGHIKLMNOPRSTUWXY.: "
 FINE = 2.0      # font units: a curve's points are not further from it
 
 

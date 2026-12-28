@@ -56,9 +56,9 @@ test("each digit is itself: its holes, and no two alike", () => {
   for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok([...a].filter((c, k) => c !== b[k]).length > 300);
 });
 
-const LETTERS = "ABCDEFGHIKLMNOPRSTX";
+const LETTERS = "ABCDEFGHIKLMNOPRSTUWXY";
 test("each letter is itself: its holes, and no two characters alike", () => {
-  assert.deepEqual([...LETTERS].map((d) => holes(pixels(d, 100))), [1, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]);
+  assert.deepEqual([...LETTERS].map((d) => holes(pixels(d, 100))), [1, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
   const all = [...LETTERS + "123456789"].map((d) => [d, pixels(d, 100)]);
   for (const [i, [d, a]] of all.entries()) for (const [e, b] of all.slice(i + 1)) assert.ok([...a].filter((c, k) => c !== b[k]).length > 300, d + e);
 });

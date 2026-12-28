@@ -6,6 +6,7 @@
 #include <string.h>
 
 #define LIT_MS 2000             /* a last lap that is the best and a missed gate are told so long */
+#define NEWS_MS 3000
 #define LONGEST 599999.0        /* hundredths of a second: 99:59.99 */
 
 static void tell(wg_told *t, const char *label, int tone) {
@@ -31,7 +32,11 @@ static void tell_time(wg_told *t, const char *label, double ms, int tone) {
     write_time(t, round(ms / 10));
 }
 
-static int lit(int64_t since, int64_t ms) { return ms - since < LIT_MS; }
+static int recent(int64_t since, int64_t ms, int64_t so_long) { return ms - since < so_long; }
+
+static void tell_news(const wg_race *r, int64_t ms, wg_board *b) {
+    if (r->laps.times.beaten && recent(r->done_ms, ms, NEWS_MS)) tell(&b->news, "NEW BEST LAP", WG_GOOD);
+}
 
 /* Of a race with an end its own laps count, else all since the track was learned or loaded. */
 static int lap_flown(const wg_race *r) { return (r->heat.goal ? r->heat.laps : r->laps.times.laps) + 1; }
@@ -43,7 +48,7 @@ static void tell_finish(const wg_race *r, wg_board *b) {
 
 static void tell_lap(const wg_race *r, int64_t ms, wg_board *b) {
     const wg_laps *l = &r->laps;
-    const int missed = l->running && r->said == WG_LAP_MISSED && lit(r->said_ms, ms);
+    const int missed = l->running && r->said == WG_LAP_MISSED && recent(r->said_ms, ms, LIT_MS);
     tell_count(&b->item[WG_LAP], "LAP", lap_flown(r), WG_PLAIN);
     tell(&b->item[WG_TIME], "TIME", WG_PLAIN);
     write_time(&b->item[WG_TIME], l->running ? ((double)ms - l->started.ms) / 10 : 0);
@@ -52,7 +57,7 @@ static void tell_lap(const wg_race *r, int64_t ms, wg_board *b) {
 
 static void tell_times(const wg_race *r, int64_t ms, wg_board *b) {
     const wg_times *t = &r->laps.times;
-    const int best = lit(r->done_ms, ms) && t->last == t->best;
+    const int best = recent(r->done_ms, ms, LIT_MS) && t->last == t->best;
     tell_time(&b->item[WG_LAST], "LAST", t->last, best ? WG_GOOD : WG_PLAIN);
     tell_time(&b->item[WG_BEST], "BEST", t->best, WG_GOOD);
     tell_time(&b->item[WG_BEST3], "BEST 3", t->best3, WG_PLAIN);
@@ -78,4 +83,5 @@ void wg_board_make(const wg_race *r, int64_t ms, wg_board *out) {
     else tell_lap(r, ms, out);
     tell_times(r, ms, out);
     tell_races(r, out);
+    tell_news(r, ms, out);
 }

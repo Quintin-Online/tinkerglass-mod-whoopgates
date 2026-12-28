@@ -38,6 +38,8 @@
 #define TOTAL_LINE 78           /* of a race flown before */
 #define BEST_LINE 118
 
+#define NEWS_LETTERS 24
+
 #define GAP 12                  /* between a label and its value */
 #define END (WIDE - ROW_INDENT) /* where a text ends at the latest */
 
@@ -108,6 +110,14 @@ void wg_look_times(const wg_board *b, const wg_canvas *c) {
 void wg_look_time(const wg_board *b, const wg_canvas *c, int x, int y) {
     const wg_told *time = &b->item[WG_TIME];
     if (time->label[0]) put(&(frame){ x, y, c }, time->value, INDENT, TIME_LINE, fit(time->value, TIME_HIGH, END - INDENT), WG_WHITE);
+}
+
+void wg_look_news(const wg_board *b, const wg_canvas *c) {
+    const wg_told *news = &b->news;
+    if (!news->label[0]) return;
+    const frame f = open_box(c, 0, WG_LOOK_NEWS_HIGH);
+    const int high = fit(news->label, NEWS_LETTERS, WIDE - 2 * ROW_INDENT);
+    put(&f, news->label, (WIDE - wg_text_width(news->label, high, STYLE)) / 2, (WG_LOOK_NEWS_HIGH + high) / 2, high, value_rgb[news->tone]);
 }
 
 static void draw_race(const wg_raced *r, const wg_canvas *c, int y) {

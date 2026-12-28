@@ -35,12 +35,12 @@ test("when something else is told they are drawn anew", () => {
 });
 
 test("each picture is as if all of it were drawn from nothing, whatever was told before", () => {
-  const pictures = "=t=rt=btr=t9t=r4=t6=tr4t-=t=-x=tx-=tb=o=trbt=9-4=x9=4r=nt=w=nt4=";
+  const pictures = "=t=rt=btr=t9t=r4=t6=tr4t-=t=-x=tx-=tb=o=trbt=9-4=x9=4r=nt=w=nt4=e=t=e=9e=te4e=-=e=";
   assert.equal(film("overlay_film", pictures), "1".repeat(pictures.length));
 });
 
 test("so it is with a gate's glow up to the picture's sides, also where a box and the picture share a tile", () => {
-  const pictures = "=t=rt==btr=t=9t=r=4=t=6=tr=b=t4t=r=6=9==4==n=w=t=b==4=w=9=";
+  const pictures = "=t=rt==btr=t=9t=r=4=t=6=tr=b=t4t=r=6=9==4==n=w=t=b==4=w=9=e=t=4=e=e=6=w=e=";
   for (const wide of [1920, 1909]) assert.equal(film("glow_film", pictures, wide), "1".repeat(pictures.length), `${wide}`);
 });
 

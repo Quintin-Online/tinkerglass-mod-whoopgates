@@ -9,17 +9,18 @@
 #define TOP 30
 #define FIRST_MARK (WG_DRAWN + 1)       /* they take turns: what is kept has another mark than what was before (wg_canvas_keep) */
 #define OTHER_MARK (WG_DRAWN + 2)
-#define RACES_TOP (TOP + WG_LOOK_HIGH + WG_LOOK_APART)
-_Static_assert(RACES_TOP / WG_TILE >= WG_TILES(TOP + WG_LOOK_HIGH), "the lap's box, drawn for each picture, shares no tile with the races, which stay");
+#define SECOND_TOP (TOP + WG_LOOK_HIGH + WG_LOOK_APART)         /* below the lap the races, below the times the news */
+_Static_assert(SECOND_TOP / WG_TILE >= WG_TILES(TOP + WG_LOOK_HIGH), "the lap's box, drawn for each picture, shares no tile with the races, which stay");
 
 /* The boxes as they are kept. */
-typedef struct { wg_canvas lap, times, races; } canvases;
+typedef struct { wg_canvas lap, times, races, news; } canvases;
 
 static canvases canvases_of(wg_places *p) {
     return (canvases){
         .lap = { p->lap.px[0], p->lap.tiles[0], WG_LOOK_WIDE, WG_LOOK_HIGH },
         .times = { p->times.px[0], p->times.tiles[0], WG_LOOK_WIDE, WG_LOOK_HIGH },
         .races = { p->races.px[0], p->races.tiles[0], WG_LOOK_WIDE, WG_LOOK_RACES_HIGH },
+        .news = { p->news.px[0], p->news.tiles[0], WG_LOOK_WIDE, WG_LOOK_NEWS_HIGH },
     };
 }
 
@@ -40,15 +41,17 @@ static void renew_lap(wg_places *p, const wg_board *b, const canvases *to) {
     wg_look_lap(b, &to->lap);
 }
 
-/* The same for the times and the races. 1: they are drawn anew. */
+/* The same for the times, the races and the news. 1: they are drawn anew. */
 static int renew_long(wg_places *p, const wg_board *b, int all, const canvases *to) {
-    const int times = other(&p->told.item[WG_LAST], &b->item[WG_LAST], (WG_ITEMS - WG_LAST) * sizeof *b->item), races = other(p->told.raced, b->raced, sizeof b->raced);
-    if (!times && !races && all == p->all) return 0;
+    const int times = other(&p->told.item[WG_LAST], &b->item[WG_LAST], (WG_ITEMS - WG_LAST) * sizeof *b->item), races = other(p->told.raced, b->raced, sizeof b->raced), news = other(&p->told.news, &b->news, sizeof b->news);
+    if (!times && !races && !news && all == p->all) return 0;
     p->all = all;
     wg_canvas_wipe(&to->times);
     wg_canvas_wipe(&to->races);
+    wg_canvas_wipe(&to->news);
     wg_look_times(b, &to->times);
     wg_look_races(b, all, &to->races);
+    wg_look_news(b, &to->news);
     return 1;
 }
 
@@ -69,7 +72,8 @@ static void put(const wg_canvas *c, const wg_canvas *box, int x, int y, uint8_t 
 /* All but the lap: what stays the same for long. */
 static void put_long(const wg_canvas *c, const canvases *kept, uint8_t mark) {
     put(c, &kept->times, right_of(c), TOP, mark);
-    put(c, &kept->races, ASIDE, RACES_TOP, mark);
+    put(c, &kept->races, ASIDE, SECOND_TOP, mark);
+    put(c, &kept->news, right_of(c), SECOND_TOP, mark);
 }
 
 static void stay(wg_places *p, const wg_canvas *c, const canvases *kept) {

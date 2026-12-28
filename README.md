@@ -29,6 +29,7 @@ The track stays saved until you switch Learn track on again, for example after m
 - When the first gate is the finish, two chequered flags stand above it instead of its number, also with Gate numbers off.
 - Without a gate for 30 seconds, after a crash for example, the race is over.
 - Beside the picture you see the lap, its time and the next gate, your last lap, the best one and the best three in a row. In a 16:9 picture they are over its edges.
+- A new best lap is told below them for three seconds.
 - When the next race starts, the races flown to the end stay below the lap, each with its whole time and best lap: the last three beside a 4:3 picture, the last one over a 16:9 picture. They start at race 1 again with another track or number of laps, or after Game or Show gates was off.
 - **Gate numbers** shows each gate's place in the track above it, also with Game off. The printed sheets have no numbers: the order you fly them in is what counts.
 - A missed gate is told, and is to be flown before the race goes on: go back, or start a new lap at the first gate.
@@ -139,7 +140,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3361 of 3363, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3376 of 3378, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|

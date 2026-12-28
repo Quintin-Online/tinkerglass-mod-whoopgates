@@ -71,7 +71,7 @@
 #include "tgc.h"
 
 static double num[64];           /* the last numbers read */
-#define WORDS 5
+#define WORDS 6
 static char *words[WORDS];
 
 /* the numbers of a command after its words */
@@ -1210,6 +1210,8 @@ static void say_board(const wg_board *b) {
         say_told(&b->raced[i].total);
         say_told(&b->raced[i].best);
     }
+    if (b->news.label[0]) printf("|");
+    say_told(&b->news);
 }
 /* ms: what is told then */
 static void on_board(void) {
@@ -1259,13 +1261,14 @@ static void on_kept(void) {
     say_tiles(&c);
 }
 
-/* What is told in a film: each letter is a picture. =: as before; t: the time runs on; b: another best lap; r: one race more was flown, after three none; n: another gate is next; 4, 6, 9: the bars beside the picture are 240 wide, 232, or there are none; w: the left one 240, the right one 144 */
-typedef struct { int ms, best, races, next, beside, right; } scene;
+/* What is told in a film: each letter is a picture. =: as before; t: the time runs on; b: another best lap; r: one race more was flown, after three none; e: there are news, or no more; n: another gate is next; 4, 6, 9: the bars beside the picture are 240 wide, 232, or there are none; w: the left one 240, the right one 144 */
+typedef struct { int ms, best, races, next, news, beside, right; } scene;
 static void scene_next(scene *s, char how) {
     s->ms += how == 't';
     s->best += how == 'b';
     if (how == 'r') s->races = (s->races + 1) % (WG_RACED + 1);
     s->next += how == 'n';
+    s->news ^= how == 'e';
     if (how == '4' || how == '6' || how == '9') s->right = s->beside = how == '4' ? 240 : how == '6' ? 232 : 0;
     if (how == 'w') { s->beside = 240; s->right = 144; }
 }
@@ -1279,6 +1282,7 @@ static void scene_board(const scene *s, wg_board *b) {
     scene_tell(&b->item[WG_TIME], "TIME", "4.%02u", (unsigned)s->ms);
     scene_tell(&b->item[WG_NEXT], "NEXT", "%u", (unsigned)s->next);
     scene_tell(&b->item[WG_LAST], "BEST", "6.%02u", (unsigned)s->best);
+    if (s->news) { strcpy(b->news.label, "NEW BEST LAP"); b->news.tone = WG_GOOD; }
     for (int i = 0; i < s->races; i++) {
         scene_tell(&b->raced[i].race, "RACE", "%u", (unsigned)i + 1);
         scene_tell(&b->raced[i].total, "TOTAL", "2%u.18", (unsigned)i);
@@ -1383,7 +1387,7 @@ static void take_word(char **from, char *to) {
     if (is) snprintf(to, 12, "%s", is);
 }
 
-/* w, h, the bar beside the picture, a part of the canvas, x0, x1, y0, y1, or none; for the first three items and the others each one's label, value and tone, by commas; what is on the canvas before; for each race label and value of its number, its whole time and its best lap, by commas: what is on it then in its left half, then in its right one, with a number for how that looks; of a part instead for each x what is written there, V: a value, l: a label. The boxes stay for the next one. */
+/* w, h, the bar beside the picture, a part of the canvas, x0, x1, y0, y1, or none; for the first three items and the others each one's label, value and tone, by commas; what is on the canvas before; for each race label and value of its number, its whole time and its best lap, by commas; the news: what is on it then in its left half, then in its right one, with a number for how that looks; of a part instead for each x what is written there, V: a value, l: a label. The boxes stay for the next one. */
 static void on_places(void) {
     const int w = (int)num[0], h = (int)num[1];
     wg_board b = { 0 };
@@ -1401,6 +1405,8 @@ static void on_places(void) {
         take_word(&words[4], is[k]->label);
         take_word(&words[4], is[k]->value);
     }
+    snprintf(b.news.label, sizeof b.news.label, "%s", words[5] ? words[5] : "");
+    if (b.news.label[0]) b.news.tone = WG_GOOD;
     uint32_t *px = calloc((size_t)w * (size_t)h, 4);
     uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
     const wg_canvas c = { px, tiles, w, h };
