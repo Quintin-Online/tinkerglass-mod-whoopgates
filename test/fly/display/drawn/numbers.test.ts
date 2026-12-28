@@ -103,6 +103,13 @@ test("the finish has the flags in the place of its number, the other gates keep 
   assert.equal(look([blue, red], FAR, { finish: true }).n, look([blue, red], FAR).n, "red is the second gate");
 });
 
+test("the flags are as high as the number would be, far away and near", () => {
+  for (const z of [9000, 3000, 2200, 1800, 1500, 1200, 900]) {
+    const high = (finish: boolean) => { const got = look([red], [[red, 0, 600, z]], { finish }); return got.y1 - got.y0; };
+    assert.ok(high(true) > 50 && Math.abs(high(true) - high(false)) <= 2, `${z}: flags ${high(true)}, number ${high(false)}`);
+  }
+});
+
 test("without the numbers the flags are there alone", () => {
   assert.equal(look([red], FAR, { finish: true, numbers: false }).n, letter(FLAGS));
   assert.equal(look([blue, red], FAR, { finish: true, numbers: false }).n, 0);

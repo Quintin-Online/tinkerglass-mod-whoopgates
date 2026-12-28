@@ -12,7 +12,7 @@
 enum { WG_EDGED = 1, WG_SLANTED = 2 };
 
 #define WG_GLYPH_H 128
-#define WG_GLYPH_W 128
+#define WG_GLYPH_W 164          /* the flags are the widest: 160 where a number is highest (fly/display/drawn/numbers.c) */
 
 /* A character is one of font.h, or WG_FLAGS (flags.h).
  * A pixel's alpha and grey: white, its edge dark. style: as asked for; from, to: each row's pixels that are not empty; w, h: those in use, foot: of these below the line it stands on */

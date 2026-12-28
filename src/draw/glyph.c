@@ -54,15 +54,20 @@ static void near(drawing *d, const wg_glyph *g, point a, point b, float reach) {
     }
 }
 
-/* The pixels to the right of a line have it on their left: each counts it, by the way it goes. */
+/* The pixels to the right of a line have it on their left. The first one counts it, by the way it goes; pass_on tells the others. */
 static void go_round(drawing *d, const wg_glyph *g, point a, point b) {
     const int down = b.y > a.y, way = down ? 1 : -1;
     const point top = down ? a : b, end = down ? b : a;
     const int y0 = (int)fmaxf(ceilf(top.y - 0.5f), 0), y1 = (int)fminf(ceilf(end.y - 0.5f), (float)g->h);
     for (int y = y0; y < y1; y++) {
         const float at = top.x + (end.x - top.x) * ((float)y + 0.5f - top.y) / (end.y - top.y);
-        for (int x = (int)fmaxf(ceilf(at - 0.5f), 0); x < g->w; x++) d->round[y][x] = (int8_t)(d->round[y][x] + way);
+        const int x = (int)fmaxf(ceilf(at - 0.5f), 0);
+        if (x < g->w) d->round[y][x] = (int8_t)(d->round[y][x] + way);
     }
+}
+
+static void pass_on(drawing *d, const wg_glyph *g) {
+    for (int y = 0; y < g->h; y++) for (int x = 1; x < g->w; x++) d->round[y][x] = (int8_t)(d->round[y][x] + d->round[y][x - 1]);
 }
 
 static void trace(drawing *d, const wg_glyph *g, const int16_t *outline, const place *p, float reach) {
@@ -77,6 +82,7 @@ static void trace(drawing *d, const wg_glyph *g, const int16_t *outline, const p
             a = b;
         }
     }
+    pass_on(d, g);
 }
 
 /* From a pixel's middle to the nearest line, less than 0 outside. */

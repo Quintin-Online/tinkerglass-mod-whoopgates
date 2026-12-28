@@ -163,15 +163,15 @@ test("a slanted one leans to the right, round the same middle, as high and as wi
 });
 
 test("the flags are two, chequered black and white, one the other's mirror image", () => {
-  for (const high of [52, 84]) {
+  for (const high of [52, 84, 106]) {
     const got = look("\x01", { high }), px = pixels("\x01", high), row = (y: number) => px.slice(y * W, (y + 1) * W);
     assert.ok(got.y1 - got.y0 >= 0.9 * high && got.y1 - got.y0 <= 1.2 * high && got.x1 - got.x0 > 1.2 * high, JSON.stringify(got));
     assert.ok(got.white > 0.15 * got.n && got.black > 0.3 * got.n && got.untold === 0, JSON.stringify(got));
     assert.ok(Math.max(...Array.from({ length: H }, (_, y) => row(y).split(/0+/).filter(Boolean).length)) >= 5, "white squares beside each other");
     let same = 0, white = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (row(y)[x] === "1") { white++; same += +(row(y)[199 - x] === "1" || row(y)[200 - x] === "1" || row(y)[198 - x] === "1"); }
-    assert.ok(same > 0.9 * white, `${same} of ${white}`);
+    assert.equal(same, white);
   }
 });
 
-test("one too wide to be kept is left out", () => assert.deepEqual([look("M", { high: 100 }).n, look("M", { high: 60 }).n > 0], [0, true]));
+test("one too wide to be kept is left out", () => assert.deepEqual([look("\x01", { high: 110 }).n, look("8", { high: 110 }).n > 0], [0, true]));
