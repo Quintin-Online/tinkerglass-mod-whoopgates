@@ -48,7 +48,7 @@ static int within(const wg_track *t, int64_t ms, int once, wg_pose *out) {
 int wg_track_at(const wg_track *t, int64_t ms, wg_pose *out) { return within(t, ms, ONCE_MS, out); }
 int wg_track_near(const wg_track *t, int64_t ms, wg_pose *out) { return within(t, ms, AGAIN_MS, out); }
 
-void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], int64_t ms) {
+void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], int64_t ms, int tells_speed) {
     wg_pose want;
     if (ms - t->ms > AGAIN_MS || wg_track_near(t, ms, &want) < 0) {
         *t = (wg_track){ .known = 1, .ms = ms, .pose = found[0] };
@@ -57,7 +57,7 @@ void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], in
     double gone = (double)(ms - t->ms);
     if (gone <= 0) return;
     /* the second picture is the first to tell a movement: nothing is known yet to weigh it against */
-    double trust = t->moves ? TRUST : 1, trust_speed = t->moves ? TRUST_SPEED : 1;
+    const double trust = t->moves ? TRUST : 1, trust_speed = tells_speed * (t->moves ? TRUST_SPEED : 1);
     const int nearer = wg_tilt_nearer(found, &want), over = wg_tilt_other(&t->doubt, error[nearer], error[!nearer]);
     wg_pose got = found[over ? !nearer : nearer];
     if (over) memcpy(want.turn, got.turn, sizeof want.turn);            /* it did not turn: it was expected the wrong way round */
@@ -74,5 +74,12 @@ void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], in
     }
     wg_turn_unwind(t->pose.turn);
     t->ms = ms;
-    t->moves = 1;
+    t->moves |= tells_speed;
+}
+
+void wg_track_turn(wg_track *t, const double turn[3]) {
+    double moving[3];
+    wg_pose_turn(&t->pose, turn);
+    wg_turn(turn, t->moving, moving);
+    memcpy(t->moving, moving, sizeof moving);
 }

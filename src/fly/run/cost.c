@@ -45,6 +45,11 @@ double wg_cost_part(wg_cost *c, int part, double from) {
     return now;
 }
 
+double wg_cost_turn(wg_cost *c, int known, double from) {
+    c->unturned += !known;
+    return wg_cost_part(c, WG_TURN, from);
+}
+
 void wg_cost_with_gate(wg_cost *c, const wg_round *took) {
     c->gate.pictures++;
     c->gate.late += took->ms > LONG_MS;
@@ -143,7 +148,7 @@ static void fetches(wg_cost *c) {
 
 /* What the work on them went into, and how often memory had to be fetched since the last line; now: the counts of now. */
 static void tell_parts(const wg_cost *c, const wg_cost *now) {
-    static const char *const NAMES[WG_PARTS] = { [WG_COPY_IN] = "copy in", [WG_READ] = "read", [WG_HOLD] = "hold", [WG_WIPE] = "wipe", [WG_TUBES] = "tubes", [WG_COPY_OUT] = "copy out", [WG_PUSH] = "push" };
+    static const char *const NAMES[WG_PARTS] = { [WG_TURN] = "turn", [WG_COPY_IN] = "copy in", [WG_READ] = "read", [WG_HOLD] = "hold", [WG_WIPE] = "wipe", [WG_TUBES] = "tubes", [WG_COPY_OUT] = "copy out", [WG_PUSH] = "push" };
     char parts[160] = "";
     if (!c->gate.pictures) return;
     for (int i = 0, n = 0; i < WG_PARTS; i++) n += snprintf(parts + n, sizeof parts - (size_t)n, "%s%s %.2f", i ? ", " : "", NAMES[i], c->gate.part[i] / c->gate.pictures);
@@ -165,6 +170,7 @@ void wg_cost_tell(wg_cost *c, int gates) {
         if (c->debug) {
             tell_gate(c, seconds);
             tell_parts(c, &next);
+            if (c->pictures) tgc_log('I', WG_APP, "the camera's turn was not known in %d of %d pictures", c->unturned, c->pictures);
         }
     }
     memcpy(next.usual, c->usual, sizeof next.usual);

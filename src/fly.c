@@ -31,6 +31,7 @@
 #include "lens/keep.h"
 #include "screens/shared/notice.h"
 #include "see/picture/panel.h"
+#include "see/swing/swing.h"
 #include "tg_status.h"
 #include "tgc.h"
 
@@ -103,6 +104,7 @@ typedef struct {
     double lens_size[2];
     int no_lens;                /* none to show the gates with */
     wg_flight flight;
+    wg_swing swing;
     wg_racing racing;
     wg_panel *panel;
     wg_finder *finder;
@@ -133,6 +135,7 @@ static int fit(work *w, const folders *f, const wg_video *v) {
     wg_lens lens;
     if (wg_lens_scale(&w->lens, w->lens_size[0], w->lens_size[1], v->w, v->h, &lens) < 0) return -1;
     wg_flight_begin(&w->flight, &lens, v->w, v->h);
+    wg_swing_begin(&w->swing, &lens, v->w, v->h);
     wg_racing_begin(&w->racing);
     free(w->room);
     w->room = malloc((size_t)v->w * (size_t)v->h);
@@ -196,7 +199,7 @@ static void draw_over(const folders *f, work *w, const wg_video *v, int64_t now)
     w->cost.pictures++;
     say(f, "green", "On", "Looking for the gates' AprilTags", 0);
     take_search(w, v, now);
-    wg_follow(&w->flight, w->panel, v, w->finder, w->room, now, &w->cost);
+    wg_follow(&w->flight, &w->swing, w->panel, v, w->finder, w->room, now, &w->cost);
     wg_racing_see(&w->racing, &w->flight, now);
     draw_all(w, v, now);
     wg_cost_end(&w->cost, &began, w->overlay.shown);

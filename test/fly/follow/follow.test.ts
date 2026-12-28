@@ -1,12 +1,13 @@
 // follow.c: the known markers read on the panel, each in its own small part of the picture.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostC } from "../../../../../host/testing.ts";
 import { tmpDir } from "../../../../../host/leftovers.ts";
 import { CAMERAS } from "../../camera/cameras.ts";
-import { putVideo } from "../../support/display.ts";
-import { Flight, type Lens, rad } from "../../support/flight.ts";
+import { displayTexts, putVideo } from "../../support/display.ts";
+import { Flight, type Lens, near, rad } from "../../support/flight.ts";
+import { room } from "../../support/room.ts";
 
 const { after, before, test } = hostC;
 const TMP = tmpDir("whoopgates-follow-panel-");
@@ -44,6 +45,18 @@ test("how much of the picture was looked at, and for how long, is what the windo
 test("a picture that cannot be read is no look at a marker", () => {
   const env = { ...goggles(true), FAULT_MMAP: "1" };
   assert.deepEqual(followed(env, [seen(MARK)], 1020, 1040).slice(0, 2), ["0", "0"]);
+});
+
+test("a picture's turn is told before its markers are read, so that they are where they are read", () => {
+  const TURNED = 5, root = mkdtempSync(join(TMP, "turned-")), next = { address: 0x23a00000 + 0x200000 }, sees = { fov: FOV, marker: MARK, mm: MM }, later = join(root, "later");
+  putVideo(root, next, room(root, sees, TURNED));
+  putVideo(root, {}, room(root, sees, 0));
+  writeFileSync(later, displayTexts(next).regcfg);
+  const drawn = (...cmds: [string, ...(number[] | string)[]][]) => f.ask({ TG_ROOT: root }, begin, ...cmds, ["draw", [1068, 0, 0, W, H]]).at(-1)!.split(" ").slice(1, 5).map(Number);
+  const there = (ms: number): Cmd => ["marker", [ms, 0, rad(TURNED), 0, MM * Math.sin(rad(TURNED)), 0, MM * Math.cos(rad(TURNED)), MARK]];
+  assert.deepEqual(f.ask({ TG_ROOT: root }, begin, seen(MARK), ["followed", [1017, 1034, 1051, 1068], later]).at(-1)!.split(" ").slice(0, 2), ["4", "4"], "read in every picture");
+  // one more picture's turn would be 60 pixels; drawn when it is taken, not ahead
+  near(drawn(seen(MARK), ["followed", [1017, 1034, 1051, 1068], later]), drawn(there(1051), there(1068)), 15);
 });
 
 test("without a known marker nothing is looked at", () => assert.deepEqual(followed(goggles(true), [], 1020).slice(0, 4), ["0", "0", "0", "0"]));

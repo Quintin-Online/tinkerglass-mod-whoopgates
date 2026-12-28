@@ -19,6 +19,7 @@
 
 static double num[8192];
 static int count;
+static char *files[2];          /* a command's words after its numbers */
 static const wg_lens LENS = { 700, 700, 720, 540, 0.05, -0.03 };          /* of a picture of 1440 x 1080 */
 
 static double fine = 1;         /* how much finer the room is */
@@ -201,6 +202,26 @@ static void on_other(void) {
     tell(small);
 }
 
+/* Pixels a radian of an ideal lens, how far the camera turned to the side; a file, a picture of 1440 x 1080 with a sheet before nothing, or -; the file to write: the room, in squares of four pixels, with that sheet before it */
+static void on_room(void) {
+    enum { W = 1440, H = 1080, SIDE = 4, NOTHING = 110 };        /* view.c's room */
+    static uint8_t px[W * H], sheet[W * H];
+    const wg_lens l = { num[0], num[0], W / 2.0, H / 2.0, 0, 0 };
+    FILE *in = fopen(files[0], "r"), *out = fopen(files[1], "w");
+    memset(sheet, NOTHING, sizeof sheet);
+    if (in && fread(sheet, W, H, in) != H) printf("short ");
+    if (in) fclose(in);
+    fine = 1;
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+        if (y % SIDE) px[y * W + x] = px[(y - 1) * W + x];
+        else if (x % SIDE) px[y * W + x] = px[y * W + x - 1];
+        else px[y * W + x] = (uint8_t)seen(&l, x + SIDE / 2.0, y + SIDE / 2.0, (double[3]){ 0, num[1], 0 });
+    }
+    for (int i = 0; i < W * H; i++) if (sheet[i] != NOTHING) px[i] = sheet[i];
+    fwrite(px, W, H, out);
+    printf("%d", fclose(out));
+}
+
 /* w, h: the step and the rows */
 static void on_step(void) { printf("%d", wg_small_step((int)num[0], (int)num[1], &rows)); printf(" %d", rows); }
 
@@ -219,16 +240,18 @@ static void on_small(void) {
 
 static const struct { const char *name; void (*on)(void); } commands[] = {
     { "after", on_after }, { "equations", on_equations }, { "cells", on_cells }, { "coarser", on_coarser }, { "still", on_still }, { "align", on_align }, { "far", on_far },
-    { "begin", on_begin }, { "see", on_see }, { "other", on_other }, { "step", on_step }, { "small", on_small },
+    { "begin", on_begin }, { "see", on_see }, { "other", on_other }, { "step", on_step }, { "room", on_room }, { "small", on_small },
 };
 
 int main(void) {
     static char line[65536];
     while (fgets(line, sizeof line, stdin)) {
-        char *rest = line, *cmd = strsep(&rest, "\t\n");
+        line[strcspn(line, "\n")] = 0;
+        char *rest = line, *cmd = strsep(&rest, "\t"), *numbers = strsep(&rest, "\t");
         memset(num, 0, sizeof num);
         count = 0;
-        for (char *t; (t = strsep(&rest, " \n"));) if (*t) num[count++] = atof(t);
+        for (char *t; (t = strsep(&numbers, " "));) if (*t) num[count++] = atof(t);
+        for (int i = 0; i < 2; i++) files[i] = rest ? strsep(&rest, "\t") : "";
         for (size_t i = 0; i < sizeof commands / sizeof *commands; i++) if (!strcmp(commands[i].name, cmd)) commands[i].on();
         puts("");
         fflush(stdout);

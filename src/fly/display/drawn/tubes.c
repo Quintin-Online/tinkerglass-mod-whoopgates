@@ -4,6 +4,7 @@
 #include <math.h>
 
 #include "draw/shape.h"
+#include "fly/follow/turning.h"
 
 #define THIN 1.5                /* pixels: a tube far away stays visible */
 #define THICK 32.0              /* a tube right before the lens would take the whole picture, and long to draw */
@@ -52,7 +53,7 @@ int wg_tubes_draw(const wg_flight *f, int64_t ms, const wg_canvas *c, int dx, in
         const int i = f->met[k];
         wg_pose p;
         wg_gate gate;
-        if (wg_track_at(&f->track[i], ms, &p) < 0 || wg_gate_of(i + 1, &gate) < 0) continue;
+        if (wg_flight_gate(f, i, ms, &gate, &p) < 0) continue;
         draw_gate(f, &gate, &p, c, dx, dy);
         n++;
     }

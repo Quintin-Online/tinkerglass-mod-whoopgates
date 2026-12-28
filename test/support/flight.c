@@ -16,6 +16,7 @@
 #include "fly/display/layer/ar.h"
 #include "fly/follow/flight.h"
 #include "fly/follow/follow.h"
+#include "fly/follow/turning.h"
 #include "fly/follow/window.h"
 #include "draw/letter.h"
 #include "draw/neon.h"
@@ -54,7 +55,9 @@
 #include "see/picture/panel.h"
 #include "see/markers/pose.h"
 #include "see/picture/half.h"
+#include "see/picture/small.h"
 #include "see/picture/torn.h"
+#include "see/swing/swing.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -356,8 +359,11 @@ static void on_forget(void) {
 
 /* ms, two poses, two errors */
 static void on_see(void) {
-    wg_track_see(&track, (wg_pose[2]){ wg_pose_of(num + 1), wg_pose_of(num + 7) }, num + 13, (int64_t)num[0]);
+    wg_track_see(&track, (wg_pose[2]){ wg_pose_of(num + 1), wg_pose_of(num + 7) }, num + 13, (int64_t)num[0], !num[15]);
 }
+
+/* the turn: the track is seen turned */
+static void on_track_turn(void) { wg_track_turn(&track, num); }
 
 /* ms */
 static void on_at(void) {
@@ -507,9 +513,9 @@ static void on_parts(void) {
     madvise(much, 1 << 23, MADV_NOHUGEPAGE);
     memset(much, 1, 1 << 23);           /* 2048 pages, before the first line */
     wg_cost_tell(&c, 0);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 2; i++, c.pictures++) {
         const wg_round began = wg_cost_begin(&c);
-        const double at = wg_cost_part(&c, WG_WIPE, wg_cost_mark(&c)), from = wg_clock_busy();
+        const double at = wg_cost_part(&c, WG_WIPE, wg_cost_turn(&c, i, wg_cost_mark(&c))), from = wg_clock_busy();
         while (wg_clock_busy() - from < num[2]);
         wg_cost_part(&c, WG_PUSH, wg_cost_part(&c, WG_TUBES, at));
         wg_cost_end(&c, &began, (int)num[1]);
@@ -601,6 +607,20 @@ static void on_panel(void) {
     if (p) wg_panel_close(p);
 }
 
+/* What the panel under TG_ROOT shows, as few numbers: how many rows, the first two of the first one and the last of the last. */
+static void on_panel_small(void) {
+    wg_panel *p = wg_panel_open();
+    wg_video v;
+    static uint8_t small[WG_SMALL_W * WG_SMALL_H];
+    int rows;
+    if (wg_panel_look(p, &v) < 0 || wg_panel_small(p, &v, small) < 0) printf("unread");
+    else {
+        wg_small_step(v.w, v.h, &rows);
+        printf("%d %d %d %d", rows, small[0], small[1], small[rows * WG_SMALL_W - 1]);
+    }
+    wg_panel_close(p);
+}
+
 /* what the panel under TG_ROOT shows, at half its size */
 static void on_panel_half(void) {
     wg_panel *p = wg_panel_open();
@@ -676,16 +696,22 @@ static void on_search_share(void) {
     printf("%.0f %d", ((double)(to.tv_sec - from.tv_sec) * 1e3 + (double)(to.tv_nsec - from.tv_nsec) / 1e6) * 100 / (double)(tgc_mono_ms() - began), seen > 0);
 }
 
-/* times, ms: the flight's markers are followed on the panel under TG_ROOT at each. Then markers looked for and read, the places and pixels of the longest, and whether that took any time */
+/* times, ms; a file, or none: the regcfg from the last time on. The flight's markers are followed on the panel under TG_ROOT at each. Then markers looked for and read, the places and pixels of the longest, and whether that took any time */
 static void on_followed(void) {
     wg_panel *p = wg_panel_open();
     wg_finder *finder = wg_finder_open(1);
     wg_cost c = { .debug = 1 };
+    static wg_swing swing;
     wg_video v;
+    char path[TGC_PATH_MAX];
     uint8_t *room = malloc(1920 * 1080);
     if (!p || !finder || !room || wg_panel_look(p, &v) < 0) printf("none");
     else {
-        for (int i = 0; num[i]; i++) wg_follow(&flight, p, &v, finder, room, (int64_t)num[i], &c);
+        wg_swing_begin(&swing, &flight.lens, v.w, v.h);
+        for (int i = 0; num[i]; i++) {
+            if (!num[i + 1] && words[1][0]) { rename(words[1], tgc_path(path, sizeof path, TG_DISPLAY_REGCFG)); wg_panel_look(p, &v); }
+            wg_follow(&flight, &swing, p, &v, finder, room, (int64_t)num[i], &c);
+        }
         printf("%d %d %d %d %s", c.wanted, c.read, c.longest.places, c.longest.pixels, c.longest.ms > 0 && c.longest.ms < 10000 && c.longest.busy > 0 && c.longest.busy < 10000 ? "timed" : "untimed");
     }
     if (finder) wg_finder_close(finder);
@@ -776,6 +802,9 @@ static void on_marker(void) {
     if (num[8]) wg_flight_hint(&flight, &m, 1, (int64_t)num[0]);
     else wg_flight_see(&flight, &m, 1, (int64_t)num[0]);
 }
+
+/* ms, whether it is known, the turn: the camera turned so since the last time */
+static void on_turn(void) { wg_flight_turn(&flight, num[1] ? num + 2 : NULL, (int64_t)num[0]); }
 
 /* A marker's cells round x, y as far from their mean as they are, together 1. */
 static void plain_cells(const wg_part *p, double x, double y, double side, double out[WG_HOLD_CELLS * WG_HOLD_CELLS]) {
@@ -1420,7 +1449,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

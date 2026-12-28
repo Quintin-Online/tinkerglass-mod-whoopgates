@@ -24,7 +24,7 @@ wg_box wg_flight_box(const wg_flight *f, int w, int h, int dx, int dy) {
 int wg_flight_spot(const wg_flight *f, const wg_pose *p, double x, double y, double pixel[2], double *away) {
     double point[3];
     wg_pose_point(p, (double[3]){ x, y, 0 }, point);
-    if (atan2(hypot(point[0], point[1]), point[2]) > f->widest) return -1;
+    if (!wg_lens_within(f->widest, point)) return -1;
     wg_lens_pixel(&f->lens, point, pixel);
     *away = sqrt(point[0] * point[0] + point[1] * point[1] + point[2] * point[2]);
     return 0;
@@ -53,20 +53,20 @@ static void meet(wg_flight *f, int gate) {
 }
 
 /* A gate's marker is there. Its place, or -1. */
-static int there(wg_flight *f, const wg_mark *m, int64_t ms) {
+static int there(wg_flight *f, const wg_mark *m, int64_t ms, int tells_speed) {
     wg_pose found[2];
     double error[2];
     const int gate = place(f, m, found, error);
     if (gate < 0) return -1;
     meet(f, gate);
-    wg_track_see(&f->track[gate], found, error, ms);
+    wg_track_see(&f->track[gate], found, error, ms, tells_speed);
     return gate;
 }
 
 void wg_flight_see(wg_flight *f, const wg_mark *marks, int n, int64_t ms) {
     for (int i = 0; i < n; i++) {
         if (misled(f, &marks[i])) f->track[marks[i].number - 1].known = 0;
-        const int gate = there(f, &marks[i], ms);
+        const int gate = there(f, &marks[i], ms, 1);
         if (gate < 0) continue;
         f->read_ms[gate] = ms;
         f->hint[gate].known = 0;
@@ -86,7 +86,7 @@ int wg_flight_part(wg_flight *f, const wg_window *w, const wg_part *p, const wg_
     if (ms == f->read_ms[gate] || ms - f->read_ms[gate] > ALIKE_MS || wg_hold_find(held, p, w->x, w->y) < 0) return read;
     wg_mark found = { .number = w->number };
     memcpy(found.corner, held->corner, sizeof found.corner);
-    there(f, &found, ms);
+    there(f, &found, ms, !f->swing.fast);
     return 0;
 }
 

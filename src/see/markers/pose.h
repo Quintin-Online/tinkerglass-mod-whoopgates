@@ -21,6 +21,9 @@ double wg_turn_size(const double turn[3]);
 /* turn, and then by: as one. out can be one of them */
 void wg_turn_after(const double by[3], const double turn[3], double out[3]);
 
+/* the camera turned: where the sheet is then, and how it is turned. turn: what that does to a point seen from the camera */
+void wg_pose_turn(wg_pose *p, const double turn[3]);
+
 /* a point of the sheet, in the camera's axes */
 void wg_pose_point(const wg_pose *p, const double on_sheet[3], double point[3]);
 

@@ -45,6 +45,31 @@ test("a turn begins and the marker is too blurred to be read: its gate goes alon
   near(got.at(-1)!.slice(1), [W / 2 + FOCAL * rad(8.5), H / 2], 10, "where it is");
 });
 
+type Turn = ["turn", number[]];
+/** The camera turned so many degrees until a look. */
+const turned = (i: number, deg: number): Turn => ["turn", [BEGAN + i * EVERY, 1, 0, rad(deg), 0]];
+const places = (cmds: (Look | Turn | [string, number[]])[]) => f.ask(...START, ["turn", [BEGAN, 0]], look(1, picture(0, false)), look(2, picture(0, false)), turned(2, 0), ...cmds as [Look]).slice(6).filter((s) => s).map((s) => s.split(" ").map(Number));
+const EMPTY = () => { const file = join(TMP, "empty.raw"); writeFileSync(file, Buffer.alloc(W * H, 120)); return file; };
+
+test("held while the camera turns fast, a marker tells where it is, but not how fast it moves", () => {
+  // the turn is measured a little short, as it can be: what is left is no speed of the marker's own
+  const goes = [3, 6, 9, 12], last = goes.length + 2, got = places([...goes.flatMap((deg, i) => [turned(3 + i, 2.8), look(3 + i, picture(deg, true))]), ...[1, 2, 3, 4, 5, 6].flatMap((n) => [turned(last + n, 0), look(last + n, EMPTY())])]);
+  near([got[3][1]], [W / 2 + FOCAL * rad(12)], SIDE / 10, "held where it is");
+  near([got.at(-1)![1]], [got[3][1]], SIDE / 25, "and still there 0.2 s after the turn");
+});
+
+test("held while the camera hardly turns, it goes on as it was seen to move", () => {
+  const goes = [0.6, 1.2, 1.8, 2.4], last = goes.length + 2, got = places([...goes.flatMap((deg, i) => [turned(3 + i, 0), look(3 + i, picture(deg, true))]), ...[1, 2, 3].flatMap((n) => [turned(last + n, 0), look(last + n, EMPTY())])]);
+  assert.ok(got.at(-1)![1] > got[3][1] + FOCAL * rad(0.6), `${got.map((g) => g[1])}`);
+});
+
+test("read again where the turn took it, a marker that was held is the same one and goes on, not another met anew", () => {
+  const cmds = [turned(3, 0), look(3, picture(0, true)), turned(4, 6), look(4, EMPTY()), turned(5, 6), look(5, picture(12, false))] as (Look | Turn)[];
+  assert.equal(places(cmds).at(-1)![0], 1, "read");
+  const drawn = (ms: number) => f.ask(...START, ["turn", [BEGAN, 0]], look(1, picture(0, false)), look(2, picture(0, false)), turned(2, 0), ...cmds as [Look], ["draw", [BEGAN + 5 * EVERY + ms, 0, 0, W, H]]).at(-1)!.split(" ")[0];
+  assert.deepEqual([drawn(0), drawn(300)], ["1", "1"], "one met anew would be gone after 0.1 s");
+});
+
 test("coming nearer while it cannot be read, the marker is held at its size", () => {
   const near_ = [1450, 1400, 1350, 1300, 1250], got = looks(...near_.map((mm) => picture(2, true, mm)), picture(2, false, 1200)).map((s) => s.split(" ").map(Number));
   assert.deepEqual(got.map(([read]) => read), [0, 0, 0, 0, 0, 1]);

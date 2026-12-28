@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { hostC } from "../../../../../host/testing.ts";
 import contract from "../../../contract.json" with { type: "json" };
-import { Flight, near } from "../../support/flight.ts";
+import { Flight, near, Swing } from "../../support/flight.ts";
 
 const { before, test } = hostC;
 let f: Flight;
@@ -236,6 +236,35 @@ test("a roll goes on longer than a nod: it is read well", () => {
 test("a nod goes on like a turn", () => {
   const nods = turning(0.001, 20).map(({ ms, pose }) => ({ ms, pose: [pose[1], 0, 0, 0, -pose[3], pose[5]] as Pose })), got = after_(nods, 570 + LONG)[0] as number[];
   assert.ok(got[0] > 0.57 && got[0] < 0.57 + 0.3, `${got[0]}`);
+});
+
+test("a sight that tells no speed says where a marker is, and it goes on as fast as before", () => {
+  const speed = 2, seen = Array.from({ length: 20 }, (_, i) => ["see", [i * 30, 0, 0, 0, 0, 0, 5000 - i * 30 * speed, 0, 0, 0, 0, 0, 5000 - i * 30 * speed, 0.1, 9]] as [string, number[]]);
+  const beside: [string, number[]] = ["see", [600, 0, 0, 0, 300, 0, 5000 - 600 * speed, 0, 0, 0, 300, 0, 5000 - 600 * speed, 0.1, 9, 1]];
+  const [now, later] = f.ask(["forget"], ...seen, beside, ["at", [600]], ["at", [700]]).slice(-2).map((a) => a.split(" ").map(Number));
+  near(now.slice(3), [180, 0, 3800], 5, "where it is counts as always");
+  near(later.slice(3), [180, 0, 3800 - speed * FADED(100)], 8, "but it does not go aside from there");
+});
+
+test("one that tells no speed, right after the first, does not say how it moves: it is soon gone", () => {
+  const seen = (ms: number, x: number, none: number): [string, number[]] => ["see", [ms, 0, 0, 0, x, 0, 2000, 0, 0, 0, x, 0, 2000, 0.1, 9, none]];
+  const [now, at, gone, later] = f.ask(["forget"], seen(0, 0, 0), seen(17, 35, 1), ["at", [17]], ["at", [117]], ["at", [118]], seen(34, 35, 0), ["at", [134]]).filter((a) => a);
+  for (const place of [now, at]) near(place.split(" ").slice(3).map(Number), [35, 0, 2000], 1e-6, "it stays where it was seen last");
+  assert.equal(gone, "lost");
+  near(later.split(" ").slice(3).map(Number), [35, 0, 2000], 1e-6, "a sight that tells its speed makes it known");
+});
+
+test("turned with the camera, a marker is elsewhere, tilted along, and goes on that way", () => {
+  const seen = Array.from({ length: 20 }, (_, i) => ["see", [i * 30, 0, 0, 0, 0, 0, 5000 - i * 60, 0, 0, 0, 0, 0, 5000 - i * 60, 0.1, 9]] as [string, number[]]), quarter = Math.PI / 2;
+  const [now, later] = f.ask(["forget"], ...seen, ["track_turn", [0, quarter, 0]], ["at", [570]], ["at", [670]]).slice(-2).map((a) => a.split(" ").map(Number));
+  near(now, [0, quarter, 0, 3860, 0, 0], 5);
+  near(later, [0, quarter, 0, 3860 - 2 * FADED(100), 0, 0], 8);
+});
+
+test("the camera's turn comes after the marker's own: a rolled one is tilted as the two together", () => {
+  const seen = [0, 30, 60].map((ms) => ["see", [ms, 0, 0, 0.6, 0, 0, 2000, 0, 0, 0.6, 0, 0, 2000, 0.1, 9]] as [string, number[]]);
+  const [got] = f.ask(["forget"], ...seen, ["track_turn", [0, 0.5, 0]], ["at", [60]]).slice(-1), [both] = new Swing().ask(["after", [0, 0.5, 0, 0, 0, 0.6]]);
+  near(got.split(" ").slice(0, 3).map(Number), both.split(" ").slice(0, 3).map(Number), 1e-3);
 });
 
 test("after 0.3 s without it the next sight counts alone, before that it is weighed against what was expected", () => {

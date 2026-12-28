@@ -33,6 +33,8 @@ int wg_panel_place(wg_panel *p);
 int wg_panel_copy(wg_panel *p, const wg_video *v, int x, int y, int w, int h, uint8_t *to, int to_stride);
 /* All of it as wg_half has it, straight from the memory. 0, or -1. */
 int wg_panel_half(wg_panel *p, const wg_video *v, uint8_t *half);
+/* The few numbers of it that how the camera turned is measured from, as wg_small has them. 0, or -1. */
+int wg_panel_small(wg_panel *p, const wg_video *v, uint8_t *small);
 void wg_panel_close(wg_panel *p);
 
 #endif

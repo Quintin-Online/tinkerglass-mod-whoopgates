@@ -102,10 +102,12 @@ test("the log says how long the thread waited for a core in all, also between pi
 test("with the setting Debug log it says what the work on a picture with a gate went into", () => {
   const parts = (debug: number, gates: number) => told("parts", [debug, gates, 20]).filter((l) => l.includes("ms of work")).map((l) => l.replace(/.* with a gate, /, ""));
   const [line, ...more] = parts(1, 1), ms = [...(line ?? "").matchAll(/([a-z ]+) (\d+\.\d\d)[,;]/g)].map((m) => [m[1].replace(/^ms of work: /, "").trim(), Number(m[2])] as const);
-  assert.deepEqual([more, ms.map(([name]) => name)], [[], ["copy in", "read", "hold", "wipe", "tubes", "copy out", "push"]], line);
+  assert.deepEqual([more, ms.map(([name]) => name)], [[], ["turn", "copy in", "read", "hold", "wipe", "tubes", "copy out", "push"]], line);
   for (const [name, took] of ms) assert.ok(name === "tubes" ? took >= 19 && took < 25 : took < 1, `${name} ${took}`);       // the driver works 20 ms on the tubes of each of two pictures
-  assert.match(line, /; memory fetched \d{1,3} times, 0 of them from storage$/, "since the last line, not since the program began");
+  assert.match(line, /push \d\.\d\d; memory fetched \d{1,3} times, 0 of them from storage$/, "since the last line, not since the program began");
   assert.deepEqual([parts(1, 0), parts(0, 1)], [[], []]);
+  const turns = (debug: number, gates: number) => told("parts", [debug, gates, 20]).filter((l) => l.includes("camera's turn")).map((l) => l.replace(/.*the camera/, "the camera"));
+  assert.deepEqual([turns(1, 1), turns(1, 0), turns(0, 1)], [["the camera's turn was not known in 1 of 2 pictures"], ["the camera's turn was not known in 1 of 2 pictures"], []], "of all pictures, with a gate or not");
 });
 
 test("the log begins to count at the start, then has a line a minute, or every ten seconds with the setting Debug log", () => {
@@ -119,6 +121,6 @@ test("no line of the log is so long that it is cut", () => {
   const root = goggles(9e12);
   writeFileSync(join(root, "proc/stat"), "cpu 1 0 0 9 0 0 0\n");
   const lines = told("most", [], root);
-  assert.equal(lines.length, 4);
-  for (const l of lines) assert.ok(l.length < device.limits.log_line - 1 && /cores idle 100 %; waited for a core [\d.]+ ms\/s$|longer than 17 ms$|from storage$|at half: .* tags in 600 of 600$/.test(l), `${l.length}: ${l}`);
+  assert.equal(lines.length, 5);
+  for (const l of lines) assert.ok(l.length < device.limits.log_line - 1 && /cores idle 100 %; waited for a core [\d.]+ ms\/s$|longer than 17 ms$|from storage$|not known in 0 of 600 pictures$|at half: .* tags in 600 of 600$/.test(l), `${l.length}: ${l}`);
 });

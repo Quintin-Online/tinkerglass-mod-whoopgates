@@ -7,6 +7,7 @@
 #include "draw/flags.h"
 #include "draw/shape.h"
 #include "draw/text.h"
+#include "fly/follow/turning.h"
 
 #define OF_GATE 0.42            /* a number's height, in widths of its gate */
 #define HIGH_MIN 52.0           /* pixels: it can be read far away */
@@ -37,7 +38,7 @@ void wg_numbers_draw(const wg_flight *f, int64_t ms, const wg_signs *s, const wg
         wg_gate gate;
         double middle[2], half, at[2], away;
         char text[12] = { WG_FLAGS };
-        if (wg_gate_of(r->number[i], &gate) < 0 || wg_track_at(&f->track[r->number[i] - 1], ms, &p) < 0) continue;
+        if (wg_flight_gate(f, r->number[i] - 1, ms, &gate, &p) < 0) continue;
         wg_shape_opening(&gate, middle, &half);
         if (wg_flight_spot(f, &p, middle[0], middle[1] - half - 2 * TG_GATE_TUBE_MM, at, &away) < 0) continue;
         const int high = STEP * (int)lround(fmin(fmax(OF_GATE * 2 * half * focal / away, HIGH_MIN), flags ? FLAGS_MAX : HIGH_MAX) / STEP);

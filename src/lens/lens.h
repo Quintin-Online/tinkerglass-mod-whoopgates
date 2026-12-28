@@ -23,6 +23,9 @@ double wg_lens_focal(const wg_lens *l);
 /* The largest angle from the middle, radians, up to which a larger angle is further out. */
 double wg_lens_widest(const wg_lens *l);
 
+/* Whether a point is no further from the lens's axis than an angle, radians. */
+int wg_lens_within(double angle, const double p[3]);
+
 /* The direction, of length 1. 0, or -1 when no direction ends at that pixel. */
 int wg_lens_ray(const wg_lens *l, const double pixel[2], double ray[3]);
 

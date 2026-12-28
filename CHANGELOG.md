@@ -5,6 +5,9 @@
 - The log says when the drone flew through a gate, or past it. With Debug log on, it also says where the drone was in the half second before, for a gate that was not told as flown through.
 - Gates in the menu is now called Design gates, and Show gates comes first. When the gates cannot be shown the status is amber, no longer red.
 - The printed sheets of the gates no longer have a number. Sheets printed with 0.2.4 can still be used.
+- When the drone turns fast, the gates stay at their AprilTags, and when it turns away they leave the picture with them.
+- A gate no longer turns over because of one blurred picture of its AprilTag.
+- With Debug log on, the log also says how long it takes to measure how the camera turned, and how often that is not known.
 - Some source files moved into folders of their own.
 
 # 0.2.4

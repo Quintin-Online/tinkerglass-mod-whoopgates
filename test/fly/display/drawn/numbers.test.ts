@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { hostC } from "../../../../../../host/testing.ts";
 import contract from "../../../../contract.json" with { type: "json" };
-import { Flight, LENS } from "../../../support/flight.ts";
+import { Flight, LENS, rad } from "../../../support/flight.ts";
 
 const { before, test } = hostC;
 const W = 1440, H = 1080, G = contract.gate, HOLD = contract.fly.hold_ms;
@@ -38,6 +38,14 @@ test("a gate's number stands just above it", () => {
     assert.ok(got.y1 < top && got.y1 > top - 20, `down to ${got.y1}, the gate from ${top}`);
     assert.equal(got.untold, 0);
   }
+});
+
+test("when the camera turns, a gate's number stays above it", () => {
+  const [mx, my, half] = f.numbers("opening", RED), a = rad(15), [x, y, z] = [mx - 300, my + 500 - half - 2 * G.tube_mm, 3000];
+  const at = f.numbers("pixel", [...LENS, x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a)]);
+  const got = f.ask(["flight", [...LENS, W, H]], ["marker", [0, 0, 0, 0, -300, 500, 3000, red]], ["marker", [17, 0, 0, 0, -300, 500, 3000, red]], ["turn", [17, 0]], ...[34, 51, 68].map((ms) => ["turn", [ms, 1, 0, a / 4, 0]] as [string, number[]]), ["numbers", [85, 0, 0, W, H, 0, 0, 0], String(red)]).at(-1)!.split(" ").map(Number);
+  assert.ok(Math.abs((got[2] + got[4]) / 2 - at[0]) < 15, `${got.slice(2, 6)}, the gate at ${at}`);
+  assert.ok(got[5] < at[1] && got[5] > at[1] - 25, `${got.slice(2, 6)}, the gate at ${at}`);
 });
 
 test("the next gate's is bright, the others' are not", () => {

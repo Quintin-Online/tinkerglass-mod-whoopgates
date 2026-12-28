@@ -51,6 +51,19 @@ test("the brightness is read row by row, also from an address inside a memory pa
   assert.equal(panel({ address: 0x23a00410 }, true), "32 64 96 128");
 });
 
+test("a turn is measured from a few rows of the picture, read from memory as the panel has them", () => {
+  const small = (layer: Partial<Layer>, env: Record<string, string> = {}) => {
+    const root = mkdtempSync(join(TMP, "small-")), l = { w: 1440, h: 1080, stride: 1536, ...layer };
+    // a row's tenth, and 100 more in the second sixteen columns
+    putVideo(root, l, Buffer.concat(Array.from({ length: l.h }, (_, y) => Buffer.alloc(l.w, y / 10).fill(100 + y / 10, 16, 32))));
+    return f.ask({ TG_ROOT: root, ...env }, ["panel_small"])[0];
+  };
+  assert.equal(small({}), "66 0 100 104", "rows 8 to 1048");
+  assert.equal(small({ stride: 1440, address: 0x23a00410 }), "66 0 100 104");
+  assert.equal(small({}, { FAULT_MMAP: "1" }), "unread");
+  assert.equal(small({ w: 80, h: 60, stride: 128 }), "unread", "too narrow");
+});
+
 test("a driver whose texts say something else, or that are missing, shows no picture", () => {
   const without = (name: string, layer: Partial<Layer> = {}) => parse(layer, (s) => s.replace(new RegExp(`\t\t"${name}" : \\S+ ,?\n`), "\n"));
   assert.equal(parse({}, (s) => s.replace("VOP 0", "VOP 7")), "none");

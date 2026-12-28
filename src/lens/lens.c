@@ -9,8 +9,13 @@
 double wg_lens_bend(const wg_lens *l, double a) { return a * (1 + a * a * (l->k1 + a * a * l->k2)); }
 static double bend_slope(const wg_lens *l, double a) { return 1 + a * a * (3 * l->k1 + a * a * 5 * l->k2); }
 
+/* How far from the axis a point is, radians. side: how far beside it */
+static double aside(const double p[3], double side) { return atan2(side, p[2]); }
+
+int wg_lens_within(double angle, const double p[3]) { return aside(p, hypot(p[0], p[1])) <= angle; }
+
 void wg_lens_pixel(const wg_lens *l, const double p[3], double pixel[2]) {
-    double side = hypot(p[0], p[1]), far = side > 0 ? wg_lens_bend(l, atan2(side, p[2])) / side : 0;
+    double side = hypot(p[0], p[1]), far = side > 0 ? wg_lens_bend(l, aside(p, side)) / side : 0;
     pixel[0] = l->cx + l->fx * p[0] * far;
     pixel[1] = l->cy + l->fy * p[1] * far;
 }

@@ -12,6 +12,7 @@ import { putVideo } from "./support/display.ts";
 import { contentOf, textOf } from "./support/files.ts";
 import { Flight } from "./support/flight.ts";
 import { allOff, Goggles, until } from "./support/goggles.ts";
+import { room } from "./support/room.ts";
 import { buildDisplay, buildProgram, putAr, putBoot, putSchema, putSetting } from "./support/unit.ts";
 
 const { after, afterEach, before, test } = linuxC;
@@ -450,6 +451,29 @@ test("without a picture it waits for one", async () => {
   await until("its status", () => p.status().includes("value=No picture"));
   putVideo(p.g.root, {});
   await until("its status", () => p.status().includes("value=On"));
+});
+
+/** How far to the right the solid green of the overlay is in the middle, pixels of the panel. */
+function greenAt(pane: string): number {
+  const px = contentOf(pane);
+  let n = 0, sum = 0;
+  for (let i = 0; px && i < px.length; i += 4) if (px[i + 3] > 240 && px[i + 1] > px[i] + 60 && px[i + 1] > px[i + 2] + 60) { n++; sum += i / 4 % 1920; }
+  return n ? sum / n : NaN;
+}
+
+test("when the camera turns and the marker cannot be read any more, its gate goes along with the room", async () => {
+  // each picture at a place of its own in memory, as the goggles have them: none is read half written
+  const sees = { fov: FOV, marker: new Flight().marker("circle medium green right"), mm: 2000 }, [ahead, aside, gone] = [room(TMP, sees, 0), room(TMP, sees, 12), room(TMP, sees, 12, false)], at = (n: number) => ({ address: 0x23a00000 + n * 0x200000 });
+  const reads = fly({ memory: aside });
+  await until("the gate where the marker is read", () => greenAt(reads.pane) > 0);
+  const there = greenAt(reads.pane);
+  reads.g.stop();
+  const p = fly({ memory: ahead });
+  await until("the gate, followed for some pictures", () => p.calls().filter((c) => c === "display_push_frame").length > 10 && greenAt(p.pane) > 0);
+  const before = greenAt(p.pane);
+  assert.ok(there - before > 100, `${before} and ${there}`);
+  putVideo(p.g.root, at(1), gone);
+  await until("the gate there too", () => Math.abs(greenAt(p.pane) - there) < 20);
 });
 
 test("another panel mode gets another overlay, while DJI's AR service stays stopped and its library loaded", async () => {

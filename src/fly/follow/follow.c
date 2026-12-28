@@ -2,6 +2,7 @@
 #include "fly/follow/follow.h"
 
 #include "fly/follow/look.h"
+#include "fly/follow/turning.h"
 #include "fly/follow/window.h"
 #include "fly/run/clock.h"
 
@@ -16,7 +17,18 @@ int wg_follow_part(wg_flight *f, const wg_window *w, const wg_part *p, wg_finder
     return read;
 }
 
-void wg_follow(wg_flight *f, wg_panel *panel, const wg_video *v, wg_finder *finder, uint8_t *room, int64_t ms, wg_cost *cost) {
+/* How the camera turned since the last picture, for all that is followed. */
+static void turn_with(wg_flight *f, wg_swing *swing, wg_panel *panel, const wg_video *v, int64_t ms, wg_cost *cost) {
+    uint8_t small[WG_SMALL_W * WG_SMALL_H];
+    double turn[3];
+    const double from = wg_cost_mark(cost);
+    const int known = wg_panel_small(panel, v, small) == 0 && wg_swing_see(swing, small, wg_flight_since(f, ms), turn) == 0;
+    wg_flight_turn(f, known ? turn : NULL, ms);
+    wg_cost_turn(cost, known, from);
+}
+
+void wg_follow(wg_flight *f, wg_swing *swing, wg_panel *panel, const wg_video *v, wg_finder *finder, uint8_t *room, int64_t ms, wg_cost *cost) {
+    turn_with(f, swing, panel, v, ms, cost);
     const double from = wg_clock_now(), busy = wg_clock_busy();
     int pixels = 0;
     wg_window look[WG_MARKS];

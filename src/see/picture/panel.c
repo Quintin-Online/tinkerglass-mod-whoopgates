@@ -12,6 +12,7 @@
 #include "app.h"
 #include "see/picture/half.h"
 #include "see/picture/lines.h"
+#include "see/picture/small.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -135,6 +136,15 @@ int wg_panel_half(wg_panel *p, const wg_video *v, uint8_t *half) {
     const uint8_t *at = fresh(p, v, 0, 0, v->w, v->h, 2);
     if (!at) return -1;
     wg_half(at, v->stride, v->w, v->h, half);
+    return 0;
+}
+
+int wg_panel_small(wg_panel *p, const wg_video *v, uint8_t *small) {
+    int rows;
+    const int step = wg_small_step(v->w, v->h, &rows), first = step / 2;
+    const uint8_t *at = rows ? fresh(p, v, 0, first, v->w, step * (rows - 1) + 1, step) : NULL;
+    if (!at) return -1;
+    wg_small(at - (size_t)first * (size_t)v->stride, v->stride, v->w, v->h, small);
     return 0;
 }
 
