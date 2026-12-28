@@ -164,6 +164,7 @@ test("the best lap is that of its race, not of those before", () => {
 test("a race without a lap that is known well enough has no best one", () => {
   const unsure = [pass(A, 10), pass(B, 14), pass(C, 18), pass(A, 22, UNSURE), ...lap(22).slice(1), pass(A, 34, UNSURE), ...lap(34).slice(1), pass(A, 46)];
   assert.deepEqual(raced(says(TRACK, 71, OF_3, ...unsure, pass(A, 70))), ["[RACE 1][TOTAL 36.00]"]);
+  assert.equal(ask(TRACK, OF_3, ...unsure, pass(A, 70), ["board_rows", [71000]]).at(-1), "2", "but the room for it, as every race");
 });
 
 test("the last three races are told, in the order they were flown", () => {

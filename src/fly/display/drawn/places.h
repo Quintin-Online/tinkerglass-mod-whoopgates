@@ -11,14 +11,14 @@
 /* A box as it was drawn last. */
 typedef struct { uint32_t px[WG_LOOK_HIGH][WG_LOOK_WIDE]; uint8_t tiles[WG_TILES(WG_LOOK_HIGH)][WG_TILES(WG_LOOK_WIDE)]; } wg_place;
 
-/* As many of them as there is room for below each other. */
+/* What wg_look_races draws. */
 typedef struct { uint32_t px[WG_LOOK_RACES_HIGH][WG_LOOK_WIDE]; uint8_t tiles[WG_TILES(WG_LOOK_RACES_HIGH)][WG_TILES(WG_LOOK_WIDE)]; } wg_column;
 
 typedef struct { uint32_t px[WG_LOOK_STRIP_HIGH][WG_LOOK_WIDE]; uint8_t tiles[WG_TILES(WG_LOOK_STRIP_HIGH)][WG_TILES(WG_LOOK_WIDE)]; } wg_strip;
 
 /* All of them, without the time that runs, and what they tell, of all the races or only the last: what changes is drawn anew.
  * stay: all but the lap are kept on the canvas; mark: what with last (wg_canvas_keep). All zero: they tell nothing */
-typedef struct { wg_board told; int all, stay; uint8_t mark; wg_place lap, times; wg_column races; wg_strip news, then; } wg_places;
+typedef struct { wg_board told; int all, stay; uint8_t mark; wg_place lap, times; wg_column races; wg_strip news; } wg_places;
 
 /* Before the gates are drawn: what is to be told, NULL: nothing. left, right: how wide the black bars beside the picture are, pixels: without room in the left one only the last race is told of those before.
  * Beside the picture all but the lap is put on the canvas and stays, until something else is to be told. */

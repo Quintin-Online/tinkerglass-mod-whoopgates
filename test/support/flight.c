@@ -1148,6 +1148,17 @@ static void on_play_scene(void) {
     say_board(&b);
 }
 
+/* how many lines each of those flown before has below its number */
+static void say_rows(const wg_board *b) {
+    for (int i = 0; i < WG_RACED && b->raced[i].race.label[0]; i++) printf("%s%d", i ? " " : "", b->raced[i].rows);
+}
+/* ms: of Time Attack then */
+static void on_play_rows(void) {
+    wg_board b;
+    wg_scene_make(&play, WG_TIME_ATTACK, record, (int64_t)num[0], &b);
+    say_rows(&b);
+}
+
 /* the gates of each game; a folder: whether they are saved */
 static void on_records_save(void) {
     wg_records r = { 0 };
@@ -1332,13 +1343,23 @@ static void on_board(void) {
     say_board(&b);
 }
 
+/* ms: of the races then */
+static void on_board_rows(void) {
+    wg_board b;
+    wg_board_make(&race, (int64_t)num[0], &b);
+    say_rows(&b);
+}
+
 /* where the picture begins, x: an overlay with three races told and no gate */
 static void on_overlay(void) {
     static wg_overlay o;
     static wg_flight none;
     static wg_cost cost;
     wg_board b = { 0 };
-    for (int i = 0; i < WG_RACED; i++) strcpy(b.raced[i].race.label, "RACE");
+    for (int i = 0; i < WG_RACED; i++) {
+        strcpy(b.raced[i].race.label, "RACE");
+        b.raced[i].rows = 2;
+    }
     const wg_video v = { .dx = (int)num[0] };
     wg_overlay_place(&o, 1);
     printf("%d", wg_overlay_fit(&o, 1920, 1080));
@@ -1373,14 +1394,15 @@ static void on_kept(void) {
     say_tiles(&c);
 }
 
-/* What is told in a film: each letter is a picture. =: as before; t: the time runs on; b: another best lap; r: one race more was flown, after three none; e: there are news, or no more; h: a gate after the next one is told, another one each time, after three none; n: another gate is next; 4, 6, 9: the bars beside the picture are 240 wide, 232, or there are none; w: the left one 240, the right one 144; c: 3 is called out, until the next picture */
-typedef struct { int ms, best, races, next, news, then, calls, beside, right; } scene;
+/* What is told in a film: each letter is a picture. =: as before; t: the time runs on; b: another best lap; r: one race more was flown, after three none; e: there are news, or no more; y: they are games, of one line, or races again; h: a gate after the next one is told, another one each time, after three none; n: another gate is next; 4, 6, 9: the bars beside the picture are 240 wide, 232, or there are none; w: the left one 240, the right one 144; c: 3 is called out, until the next picture */
+typedef struct { int ms, best, races, games, next, news, then, calls, beside, right; } scene;
 static void scene_next(scene *s, char how) {
     s->ms += how == 't';
     s->best += how == 'b';
     if (how == 'r') s->races = (s->races + 1) % (WG_RACED + 1);
     s->next += how == 'n';
     s->news ^= how == 'e';
+    s->games ^= how == 'y';
     if (how == 'h') s->then = (s->then + 1) % 4;
     s->calls = how == 'c' ? 3 : 0;
     if (how == '4' || how == '6' || how == '9') s->right = s->beside = how == '4' ? 240 : how == '6' ? 232 : 0;
@@ -1399,6 +1421,7 @@ static void scene_board(const scene *s, wg_board *b) {
     if (s->then) scene_tell(&b->then, "THEN", "%u", (unsigned)s->then);
     if (s->news) { strcpy(b->news.label, "NEW BEST LAP"); b->news.tone = WG_GOOD; }
     for (int i = 0; i < s->races; i++) {
+        b->raced[i].rows = s->games ? 1 : 2;
         scene_tell(&b->raced[i].race, "RACE", "%u", (unsigned)i + 1);
         scene_tell(&b->raced[i].total, "TOTAL", "2%u.18", (unsigned)i);
         scene_tell(&b->raced[i].best, "BEST LAP", "7.%02u", (unsigned)(s->best + i));
@@ -1505,7 +1528,7 @@ static void take_word(char **from, char *to) {
     if (is) snprintf(to, 12, "%s", is);
 }
 
-/* w, h, the bar beside the picture, a part of the canvas, x0, x1, y0, y1, or none; for the first three items and the others each one's label, value and tone, by commas; what is on the canvas before; for each race label and value of its number, its whole time and its best lap, by commas; the news, or as THEN,3 the gate after the next one: what is on it then in its left half, then in its right one, with a number for how that looks; of a part instead for each x what is written there, V: a value, l: a label. The boxes stay for the next one. */
+/* w, h, the bar beside the picture, a part of the canvas, x0, x1, y0, y1, or none; for the first three items and the others each one's label, value and tone, by commas; what is on the canvas before; for each race label and value of its number, its whole time and its best lap, by commas; the news, or as THEN,3 the gate after the next one; a race called GAME has one line: what is on it then in its left half, then in its right one, with a number for how that looks; of a part instead for each x what is written there, V: a value, l: a label. The boxes stay for the next one. */
 static void on_places(void) {
     const int w = (int)num[0], h = (int)num[1];
     wg_board b = { 0 };
@@ -1522,6 +1545,7 @@ static void on_places(void) {
         wg_told *is[] = { &b.raced[i].race, &b.raced[i].total, &b.raced[i].best };
         take_word(&words[4], is[k]->label);
         take_word(&words[4], is[k]->value);
+        b.raced[i].rows = strcmp(b.raced[i].race.label, "GAME") ? 2 : 1;
     }
     if (words[5] && !strncmp(words[5], "THEN,", 5)) {
         strcpy(b.then.label, "THEN");
@@ -1887,7 +1911,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "game", on_game }, { "menu", on_menu }, { "chase", on_chase }, { "chase_none", on_chase_none }, { "play", on_play }, { "play_wait", on_play_wait }, { "play_pass", on_play_pass }, { "play_scene", on_play_scene }, { "records_save", on_records_save }, { "records_load", on_records_load }, { "timed_film", on_timed_film }, { "countdown", on_countdown }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_end", on_racing_end }, { "racing_game", on_racing_game }, { "racing_calls", on_racing_calls }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "overlay", on_overlay }, { "overlay_film", on_overlay_film }, { "glow_film", on_glow_film }, { "kept", on_kept }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "game", on_game }, { "menu", on_menu }, { "chase", on_chase }, { "chase_none", on_chase_none }, { "play", on_play }, { "play_wait", on_play_wait }, { "play_pass", on_play_pass }, { "play_scene", on_play_scene }, { "play_rows", on_play_rows }, { "records_save", on_records_save }, { "records_load", on_records_load }, { "timed_film", on_timed_film }, { "countdown", on_countdown }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_end", on_racing_end }, { "racing_game", on_racing_game }, { "racing_calls", on_racing_calls }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "board_rows", on_board_rows }, { "places", on_places }, { "overlay", on_overlay }, { "overlay_film", on_overlay_film }, { "glow_film", on_glow_film }, { "kept", on_kept }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

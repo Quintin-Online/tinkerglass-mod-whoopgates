@@ -133,7 +133,7 @@ test("a last gate that is told after the menu was opened still counts, but only 
 test("closing the menu begins the next game, however soon after the time was up it was opened and closed", () => {
   for (const [open, close] of [[65050, 65600], [65050, 70000], [80000, 80600]]) {
     const g = goggles(), said = g.ask(g.closed, GOES, fly(10000, A), see(11400), see(65010), g.opened, menu(1, open), g.closed, menu(0, close), calls(close), shows(close));
-    assert.deepEqual(said.slice(-2), ["3", "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 1]"], `${open} ${close}`);
+    assert.deepEqual(said.slice(-2), ["3", "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 1]|[GAME 1][GATES 1 good]"], `${open} ${close}`);
     assert.equal(g.records(), "0 0 1 0\n");
   }
 });
@@ -164,4 +164,20 @@ test("a record is saved when Show gates is switched off as soon as the time is u
     g.ask(GOES, fly(10000, A), see(11400), see(ms), ["racing_end", [ms]]);
     assert.equal(g.records(), saved, `${ms}`);
   }
+});
+
+/** What is told of the games before. */
+const before_it = (said: string) => said.split("|").filter((part) => part.startsWith("[GAME"));
+
+test("through the first gate the next game is counted down to, as a race begins there, and the last one joins the list", () => {
+  const g = goggles(), said = g.ask(g.closed, GOES, fly(10000, A, B), see(14400), see(66600), fly(67000, A), see(68400), calls(68400), shows(68400), fly(72000, B), see(73400), calls(73400), fly(75000, A), see(76400), calls(76400), shows(76400));
+  assert.deepEqual(said.filter((s) => /^\d$/.test(s)), [SILENT, SILENT, "3"]);
+  assert.deepEqual(said.filter((s) => s.includes("TIME")), ["no numbers / [TIME UP][TIME 0.00]|[GATES 2 good][RECORD 2]|[NEW RECORD good]", "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 2]|[GAME 1][GATES 2 good]"]);
+});
+
+test("only games played to the end are in the list, which stays when the menu was open and begins anew with another game", () => {
+  const g = goggles(), first = [g.closed, GOES, fly(10000, A, B), see(14400), see(66600), g.opened, menu(1, 67000), g.closed, menu(0, 68000), see(71000)], given_up = [fly(80000, A), see(81400), g.opened, menu(1, 82000), g.closed, menu(0, 83000)];
+  assert.deepEqual(before_it(g.says(...first, ...given_up, shows(83000))), ["[GAME 1][GATES 2 good]"]);
+  const other = [g.choose("game=Chase the Gates"), ["racing_wait", [700]] as Cmd, see(83100), shows(83100)];
+  assert.deepEqual(before_it(g.says(...first, ...other)), []);
 });

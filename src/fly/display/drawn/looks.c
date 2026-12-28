@@ -120,22 +120,24 @@ void wg_look_news(const wg_board *b, const wg_canvas *c) {
     put(&f, news->label, (WIDE - wg_text_width(news->label, high, STYLE)) / 2, (WG_LOOK_STRIP_HIGH + high) / 2, high, value_rgb[news->tone]);
 }
 
-void wg_look_then(const wg_board *b, const wg_canvas *c) {
-    if (!b->then.label[0]) return;
-    const frame f = open_box(c, 0, WG_LOOK_STRIP_HIGH);
-    draw_next(&f, &b->then, (WG_LOOK_STRIP_HIGH + GATE_HIGH) / 2);
+/* Each of these: where the next box below it begins. */
+static int draw_then(const wg_told *then, const wg_canvas *c, int y) {
+    const frame f = open_box(c, y, WG_LOOK_STRIP_HIGH);
+    draw_next(&f, then, (WG_LOOK_STRIP_HIGH + GATE_HIGH) / 2);
+    return y + WG_LOOK_STRIP_HIGH + WG_LOOK_APART;
 }
 
-static void draw_race(const wg_raced *r, const wg_canvas *c, int y) {
-    const frame f = open_box(c, y, WG_LOOK_RACE_HIGH);
+static int draw_race(const wg_raced *r, const wg_canvas *c, int y) {
+    const frame f = open_box(c, y, WG_LOOK_RACE_HIGH(r->rows));
     draw_head(&f, &r->race, LABEL_RGB);
     draw_row(&f, &r->total, TOTAL_LINE);
     draw_row(&f, &r->best, BEST_LINE);
+    return y + WG_LOOK_RACE_HIGH(r->rows) + WG_LOOK_APART;
 }
 
 void wg_look_races(const wg_board *b, int all, const wg_canvas *c) {
     int n = 0;
     while (n < WG_RACED && b->raced[n].race.label[0]) n++;
-    const int first = all || !n ? 0 : n - 1;
-    for (int i = first; i < n; i++) draw_race(&b->raced[i], c, (i - first) * (WG_LOOK_RACE_HIGH + WG_LOOK_APART));
+    int y = b->then.label[0] ? draw_then(&b->then, c, 0) : 0;
+    for (int i = all || !n ? 0 : n - 1; i < n; i++) y = draw_race(&b->raced[i], c, y);
 }

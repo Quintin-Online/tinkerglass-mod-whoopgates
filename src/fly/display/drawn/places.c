@@ -9,11 +9,11 @@
 #define TOP 30
 #define FIRST_MARK (WG_DRAWN + 1)       /* they take turns: what is kept has another mark than what was before (wg_canvas_keep) */
 #define OTHER_MARK (WG_DRAWN + 2)
-#define SECOND_TOP (TOP + WG_LOOK_HIGH + WG_LOOK_APART)         /* below the lap the races, or in a game the gate after the next one; below the times the news */
+#define SECOND_TOP (TOP + WG_LOOK_HIGH + WG_LOOK_APART)         /* below the lap the column of the races and games, below the times the news */
 _Static_assert(SECOND_TOP / WG_TILE >= WG_TILES(TOP + WG_LOOK_HIGH), "the lap's box, drawn for each picture, shares no tile with the races, which stay");
 
 /* The boxes as they are kept. */
-typedef struct { wg_canvas lap, times, races, news, then; } canvases;
+typedef struct { wg_canvas lap, times, races, news; } canvases;
 
 static canvases canvases_of(wg_places *p) {
     return (canvases){
@@ -21,7 +21,6 @@ static canvases canvases_of(wg_places *p) {
         .times = { p->times.px[0], p->times.tiles[0], WG_LOOK_WIDE, WG_LOOK_HIGH },
         .races = { p->races.px[0], p->races.tiles[0], WG_LOOK_WIDE, WG_LOOK_RACES_HIGH },
         .news = { p->news.px[0], p->news.tiles[0], WG_LOOK_WIDE, WG_LOOK_STRIP_HIGH },
-        .then = { p->then.px[0], p->then.tiles[0], WG_LOOK_WIDE, WG_LOOK_STRIP_HIGH },
     };
 }
 
@@ -50,11 +49,9 @@ static int renew_long(wg_places *p, const wg_board *b, int all, const canvases *
     wg_canvas_wipe(&to->times);
     wg_canvas_wipe(&to->races);
     wg_canvas_wipe(&to->news);
-    wg_canvas_wipe(&to->then);
     wg_look_times(b, &to->times);
     wg_look_races(b, all, &to->races);
     wg_look_news(b, &to->news);
-    wg_look_then(b, &to->then);
     return 1;
 }
 
@@ -77,7 +74,6 @@ static void put_long(const wg_canvas *c, const canvases *kept, uint8_t mark) {
     put(c, &kept->times, right_of(c), TOP, mark);
     put(c, &kept->races, ASIDE, SECOND_TOP, mark);
     put(c, &kept->news, right_of(c), SECOND_TOP, mark);
-    put(c, &kept->then, ASIDE, SECOND_TOP, mark);
 }
 
 static void stay(wg_places *p, const wg_canvas *c, const canvases *kept) {

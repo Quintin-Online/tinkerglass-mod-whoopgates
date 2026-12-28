@@ -37,11 +37,12 @@ static void tell_raced(int race, const wg_result *is, wg_raced *out) {
     wg_tell_count(&out->race, "RACE", race, WG_PLAIN);
     wg_tell_time(&out->total, "TOTAL", is->total, WG_PLAIN);
     wg_tell_time(&out->best, "BEST LAP", is->best, WG_PLAIN);
+    out->rows = 2;
 }
 
 _Static_assert(WG_RESULTS > WG_RACED, "the races told, and the one whose finish is");
 static void tell_races(const wg_race *r, wg_board *b) {
-    const int last = r->results.flown - wg_race_finished(r), first = last > WG_RACED ? last - WG_RACED + 1 : 1;
+    const int last = r->results.flown - wg_race_finished(r), first = wg_results_first(last, WG_RACED);
     for (int race = first; race <= last; race++) tell_raced(race, wg_results_of(&r->results, race), &b->raced[race - first]);
 }
 

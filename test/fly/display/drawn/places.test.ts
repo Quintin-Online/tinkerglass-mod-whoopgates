@@ -186,3 +186,11 @@ test("the gate after the next one has a box of its own below the lap's, and leav
   const line = f.ask(["places", [W, H, BAR, 10, 230, 224, 268], LEFT, RIGHT, "0", "", "THEN,1000"])[0];
   assert.ok(line.search(/[lV]/) >= 14 && line.lastIndexOf("V") <= 211, line);
 });
+
+test("a game before has a lower box than a race, and all of them stand below the gate after the next one", () => {
+  const of = (n: number) => Array.from({ length: n }, (_, i) => `GAME,${i + 1},GATES,${10 + i},,`).join(), left = (n: number, then = "", bar = BAR) => read(f.ask(["places", [W, H, bar], LEFT, RIGHT, "0", of(n), then])[0]).left;
+  assert.deepEqual([1, 2, 3].map((n) => left(n).box[3]), [311, 417, 523]);
+  assert.deepEqual([1, 2, 3].map((n) => left(n, "THEN,2").box[3]), [377, 483, 589]);
+  assert.equal(left(3, "THEN,2", 0).box[3], 377, "over a 16:9 picture only the last one");
+  assert.notEqual(left(3).look, left(2).look);
+});

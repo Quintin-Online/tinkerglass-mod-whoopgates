@@ -14,7 +14,7 @@ static void lap_done(wg_heat *h, const wg_times *t, double ms, wg_result *out) {
     h->ended = wg_heat_last(h);
     h->laps++;
     if (t->row) wg_times_shorter(&h->best, t->last);        /* else it is no best one */
-    *out = (wg_result){ ms - h->began, h->best };
+    *out = (wg_result){ .total = ms - h->began, .best = h->best };
 }
 
 int wg_heat_take(wg_heat *h, const wg_laps *l, int said, wg_result *out) {

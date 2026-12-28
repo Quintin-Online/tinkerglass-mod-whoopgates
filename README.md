@@ -21,7 +21,7 @@ BACK goes back one screen, and from Design gates and Calibrate lens to tinkergla
 
 ### Racing
 
-With Show gates on, switch **Learn track** on and fly the track once: when you fly through the first gate again the track is saved and Learn track goes off. Then set **Game** to Race, and **Laps** to 3, 5 or 10, or Game to Practice. With a game chosen already, lap 1 begins right away.
+With Show gates on, switch **Learn track** on and fly the track once: when you fly through the first gate again the track is saved and Learn track goes off. Then set **Game** to Race, and **Laps** to 3, 5 or 10, or Game to Practice. With a game chosen already it begins right away.
 The status on the mod's page says how many gates the track has, or, with a game chosen or **Gate numbers** on, that there is no track yet.
 The track stays saved until you switch Learn track on again, for example after moving the gates.
 
@@ -37,7 +37,9 @@ The track stays saved until you switch Learn track on again, for example after m
 - **Chase the Gates** is the same, but only the gate that is told on the left counts, and its number is bright. Below it is the one after it. The goggles choose them by chance, never the same one twice in a row.
 - In both games:
   - A gate flown before the time is up counts, also when it is told only just after.
-  - The result stays until the next game. Opening the menu ends a game, and closing it begins the next one. So does any other window of tinkerglass, such as the quick bar.
+  - The result stays until the next game. From five seconds after the time is up, fly through the first gate and it begins with 3, 2, 1, GO again; there is no need for the menu.
+  - Your last three games stay on the left, each with its gates, the best of them in green; over a 16:9 picture only the last one. They start at game 1 again with another game or track, or after Show gates was off.
+  - Opening the menu ends a game, and closing it begins the next one. So does any other window of tinkerglass, such as the quick bar. A game that is not played to the end is not in the list.
   - A new record is told for three seconds and kept, one for each game. They are gone when you learn another track.
 - A lap is timed from 1.2 m before the first gate's AprilTag.
 - Every gate of a track needs an AprilTag of its own: print them in one go, or make them look different.
@@ -147,7 +149,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3521 of 3523, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3539 of 3541, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|

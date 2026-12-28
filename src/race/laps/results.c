@@ -8,4 +8,6 @@ void wg_results_add(wg_results *r, wg_result is) {
     r->kept[place_of(r->flown)] = is;
 }
 
+int wg_results_first(int last, int most) { return last > most ? last - most + 1 : 1; }
+
 const wg_result *wg_results_of(const wg_results *r, int race) { return &r->kept[place_of(race)]; }

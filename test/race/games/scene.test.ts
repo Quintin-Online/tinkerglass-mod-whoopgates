@@ -38,3 +38,42 @@ test("in a chase the gate to be flown and the one after it are told by their pla
   for (const s of [1, 10, 62]) { const [, fly, then] = told.exec(says(s)) ?? assert.fail(says(s)); assert.notEqual(fly, then); }
   assert.equal(says(63), "[TIME UP][TIME 0.00]|[GATES 0][RECORD 11]");
 });
+
+/** Games one after another, each of so many gates; each next one begins with the first gate, 5 s after the end of the last one or later. When the last one goes, s. */
+function games(...of: number[]) {
+  const cmds: Cmd[] = [];
+  let go = 3;
+  for (const gates of of) {
+    for (let i = 0; i < gates; i++) cmds.push(pass(go + 2 + 2 * i));
+    cmds.push(at(go + 62), pass(go + 65), at(go + 66));
+    go += 69;
+  }
+  return { cmds, go };
+}
+const list = (record: number, ...of: number[]) => { const { cmds, go } = games(...of); return says(record, go + 1, ...cmds).split("|").slice(2); };
+
+test("the last three games stay, each with its gates, and the best of them is green", () => {
+  assert.deepEqual(list(30, 4), ["[GAME 1][GATES 4 good]"]);
+  assert.deepEqual(list(30, 4, 6), ["[GAME 1][GATES 4]", "[GAME 2][GATES 6 good]"]);
+  assert.deepEqual(list(30, 9, 4, 6, 5), ["[GAME 2][GATES 4]", "[GAME 3][GATES 6 good]", "[GAME 4][GATES 5]"], "GAME 1 was better, but is not told any more");
+  assert.deepEqual(list(30, 5, 5), ["[GAME 1][GATES 5 good]", "[GAME 2][GATES 5 good]"]);
+  assert.deepEqual(list(30, 0), ["[GAME 1][GATES 0]"], "no gate is nothing to be glad of");
+});
+
+test("while the time is up that game is not in the list yet, but none that is worse is the best one", () => {
+  const { cmds, go } = games(4);
+  const second = [pass(go + 2), pass(go + 4), pass(go + 6), pass(go + 8), pass(go + 10)];
+  assert.equal(says(30, go + 63, ...cmds, ...second, at(go + 63)), "[TIME UP][TIME 0.00]|[GATES 5][RECORD 30]|[GAME 1][GATES 4]");
+  assert.equal(says(30, go + 63, ...cmds, ...second.slice(2), at(go + 63)), "[TIME UP][TIME 0.00]|[GATES 3][RECORD 30]|[GAME 1][GATES 4 good]");
+  assert.match(says(30, go + 20, ...cmds, ...second), /\[GATES 5\]\[RECORD 30\]\|\[GAME 1\]\[GATES 4 good\]$/, "while it is flown the one before is the best");
+});
+
+test("a chase has the list too", () => {
+  const { cmds, go } = games(0), said = f.ask(["play", [11]], ["play_wait", [1, 0, 3]], ...cmds.map(([name, of]): Cmd => name === "play_wait" ? [name, [...of, 3]] : [name, of]), ["play_scene", [(go + 1) * 1000, 1]]).at(-1)!;
+  assert.match(said, /^\[CHASE\].*\|\[GAME 1\]\[GATES 0\]\|\[THEN \d\]$/);
+});
+
+test("a game before has one line below its number", () => {
+  const { cmds, go } = games(4, 6);
+  assert.equal(f.ask(["play", [30]], at(0), ...cmds, ["play_rows", [(go + 1) * 1000]]).at(-1), "1 1");
+});

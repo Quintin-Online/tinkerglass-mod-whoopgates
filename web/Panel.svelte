@@ -74,11 +74,27 @@
       </div>
     {/if}
   </div>
+  <details class="small">
+    <summary>How to play</summary>
+    <ol class="how">
+      <li>Print the PDF, put the AprilTags up and calibrate the lens. Then switch <strong>Show gates</strong> on.</li>
+      <li>Switch <strong>Learn track</strong> on and fly through all gates once, and then through the first one again.</li>
+      <li>Choose a <strong>Game</strong> in the goggles' menu and close it.</li>
+    </ol>
+    <ul class="how">
+      <li><strong>Race</strong>: 3, 5 or 10 laps against the clock. It starts and ends at the first gate, and your last races stay on the left.</li>
+      <li><strong>Practice</strong>: laps without an end.</li>
+      <li><strong>Time Attack</strong>: after 3, 2, 1, GO fly through as many gates as you can in 60 seconds, in any order.</li>
+      <li><strong>Chase the Gates</strong>: the same, but only the gate that is told on the left counts. Below it is the one after it.</li>
+    </ul>
+    <p>To play Time Attack or Chase the Gates again, fly through the first gate, five seconds after the end or later. Your last games stay on the left, and the record is kept until you learn another track.</p>
+  </details>
 </section>
 
 <style>
   p, ol { margin: 0; }
   strong { font-weight: 560; }
+  .how { margin: 8px 0; padding-left: 20px; }
   .gates { display: grid; gap: 14px; padding: 0; list-style: none; }
   .gate { display: flex; align-items: center; gap: 14px; }
   .gate svg { flex: none; width: 88px; height: 88px; border-radius: 10px; background: #262626; }
