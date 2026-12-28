@@ -175,3 +175,14 @@ test("news stand in the middle of their box, within it", () => {
     assert.deepEqual([[220, 230], [240, 248], [258, 272]].map(lit), [false, true, false], `${what}: from its top to its foot`);
   }
 });
+
+test("the gate after the next one has a box of its own below the lap's, and leaves no trace", () => {
+  const left = (what: string, bar = BAR) => read(f.ask(["places", [W, H, bar], LEFT, RIGHT, "0", "", what])[0]).left, plain = left("");
+  assert.deepEqual(left("THEN,3").box, [10, 30, 229, 271]);
+  assert.notEqual(left("THEN,3").look, left("THEN,2").look);
+  assert.deepEqual(left("THEN,3", 0), left("THEN,3"), "over a 16:9 picture too");
+  const after = f.ask(...["", "THEN,3", "THEN,2", ""].map((what) => ["places", [W, H, BAR], LEFT, RIGHT, "0", "", what] as [string, number[], string, string, string, string, string])).map((s) => read(s).left);
+  assert.deepEqual(after, [plain, left("THEN,3"), left("THEN,2"), plain]);
+  const line = f.ask(["places", [W, H, BAR, 10, 230, 224, 268], LEFT, RIGHT, "0", "", "THEN,1000"])[0];
+  assert.ok(line.search(/[lV]/) >= 14 && line.lastIndexOf("V") <= 211, line);
+});

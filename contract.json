@@ -31,7 +31,9 @@
     "$lens": "the calibrated lens, in the mod's data folder",
     "lens": "lens",
     "$track": "there too: the race track, its gates' markers in the order they are flown",
-    "track": "track"
+    "track": "track",
+    "$records": "there too: the most gates flown in each game against the clock",
+    "records": "records"
   },
   "fly": {
     "$hold_ms": "a gate whose marker is not seen stays where it was, or was going, for this long",

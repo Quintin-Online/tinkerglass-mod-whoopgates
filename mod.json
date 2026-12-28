@@ -35,9 +35,9 @@
       "type": "enum",
       "label": "Game",
       "default": "Off",
-      "options": ["Off", "Practice", "Race"],
+      "options": ["Off", "Practice", "Race", "Time Attack", "Chase the Gates"],
       "live": true,
-      "help": "Times your laps over the saved track. A race starts at the first gate and ends there after its last lap; Practice has no end. It needs a saved track: use Learn track first."
+      "help": "Race times your laps over the saved track: it starts at the first gate and ends there after its last lap; Practice has no end. Time Attack: close this menu, and after 3, 2, 1, GO fly through as many gates as you can in 60 seconds. Chase the Gates: the same, but each time through the gate that is told. All need a saved track: use Learn track first."
     },
     "laps": {
       "type": "enum",

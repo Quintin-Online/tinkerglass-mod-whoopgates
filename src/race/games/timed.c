@@ -6,10 +6,7 @@
 #define CALL_MS INT64_C(1000)   /* each is called out for so long */
 #define CALLS 3                 /* before GO */
 
-void wg_timed_wait(wg_timed *t, int ready, int64_t ms) {
-    if (!ready) t->go = 0;
-    else if (!t->go) t->go = ms + CALLS * CALL_MS;
-}
+void wg_timed_begin(wg_timed *t, int64_t ms) { t->go = ms + CALLS * CALL_MS; }
 
 int wg_timed_calls(const wg_timed *t, int64_t ms) {
     if (!t->go || ms - t->go >= CALL_MS) return WG_TIMED_SILENT;

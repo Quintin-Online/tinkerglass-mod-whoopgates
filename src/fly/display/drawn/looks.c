@@ -66,11 +66,11 @@ static int put(const frame *f, const char *text, int x, int line, int high, uint
     return x + wg_text_width(text, high, STYLE);
 }
 
-static void draw_next(const frame *f, const wg_told *next) {
+static void draw_next(const frame *f, const wg_told *next, int line) {
     char gate[24];
     snprintf(gate, sizeof gate, "GATE %s", next->value);
-    const int bad = next->tone == WG_BAD, x = GAP + put(f, next->label, INDENT, NEXT_LINE, NEXT_HIGH, bad ? value_rgb[WG_BAD] : LABEL_RGB);
-    if (next->value[0]) put(f, gate, x, NEXT_LINE, fit(gate, GATE_HIGH, END - x), bad ? value_rgb[WG_BAD] : BAR_RGB);
+    const int bad = next->tone == WG_BAD, x = GAP + put(f, next->label, INDENT, line, NEXT_HIGH, bad ? value_rgb[WG_BAD] : LABEL_RGB);
+    if (next->value[0]) put(f, gate, x, line, fit(gate, GATE_HIGH, END - x), bad ? value_rgb[WG_BAD] : BAR_RGB);
 }
 
 /* What a box is about. */
@@ -91,7 +91,7 @@ void wg_look_lap(const wg_board *b, const wg_canvas *c) {
     const int more = time->label[0] || next->label[0];
     const frame f = open_box(c, 0, lap_box(time, next));
     draw_head(&f, lap, more ? LABEL_RGB : WG_WHITE);
-    if (next->label[0]) draw_next(&f, next);
+    if (next->label[0]) draw_next(&f, next, NEXT_LINE);
 }
 
 static void draw_row(const frame *f, const wg_told *t, int line) {
@@ -115,9 +115,15 @@ void wg_look_time(const wg_board *b, const wg_canvas *c, int x, int y) {
 void wg_look_news(const wg_board *b, const wg_canvas *c) {
     const wg_told *news = &b->news;
     if (!news->label[0]) return;
-    const frame f = open_box(c, 0, WG_LOOK_NEWS_HIGH);
+    const frame f = open_box(c, 0, WG_LOOK_STRIP_HIGH);
     const int high = fit(news->label, NEWS_LETTERS, WIDE - 2 * ROW_INDENT);
-    put(&f, news->label, (WIDE - wg_text_width(news->label, high, STYLE)) / 2, (WG_LOOK_NEWS_HIGH + high) / 2, high, value_rgb[news->tone]);
+    put(&f, news->label, (WIDE - wg_text_width(news->label, high, STYLE)) / 2, (WG_LOOK_STRIP_HIGH + high) / 2, high, value_rgb[news->tone]);
+}
+
+void wg_look_then(const wg_board *b, const wg_canvas *c) {
+    if (!b->then.label[0]) return;
+    const frame f = open_box(c, 0, WG_LOOK_STRIP_HIGH);
+    draw_next(&f, &b->then, (WG_LOOK_STRIP_HIGH + GATE_HIGH) / 2);
 }
 
 static void draw_race(const wg_raced *r, const wg_canvas *c, int y) {

@@ -5,20 +5,37 @@
 
 #include "log/log.h"
 #include "log/long_line.h"
+#include "race/games/scene.h"
 #include "race/passes/path.h"
 
 #define ALL_OPEN_MS 1000        /* so long after its last sight every pass is told (race/passes/pass.c) */
 
 int wg_racing_open(wg_racing *r, const char *folder, int debug) {
     r->debug = debug;
-    r->desk = wg_desk_open(folder, &r->race.route);
+    r->desk = wg_desk_open(folder, &r->race.route, &r->records);
     return r->desk ? 0 : -1;
 }
 
 void wg_racing_begin(wg_racing *r) { wg_pass_begin(&r->passes); }
 
-static void obey_switches(wg_racing *r) {
-    wg_desk_switches(r->desk, &r->now);
+/* The game against the clock goes on. ready: it can be played */
+static void play_on(wg_racing *r, int ready, int64_t ms) {
+    const int kind = r->now.game.kind;
+    if (wg_play_wait(&r->play, ready, kind == WG_CHASE ? r->race.route.n : 0, ms, &r->records.gates[kind])) wg_desk_records(r->desk, &r->records);
+}
+
+static void end_game(wg_racing *r, int64_t ms) {
+    if (wg_play_end(&r->play, ms, &r->records.gates[r->now.game.kind])) wg_desk_records(r->desk, &r->records);
+}
+
+/* A game against the clock is chosen, and there is a track for it. */
+static int in_game(const wg_racing *r) { return wg_game_timed(&r->now.game) && !r->race.learning && r->race.route.n; }
+
+static void obey_switches(wg_racing *r, int64_t ms) {
+    wg_switches next = r->now;
+    wg_desk_switches(r->desk, &next);
+    if (next.game.kind != r->now.game.kind) end_game(r, ms);
+    r->now = next;
     wg_race_of(&r->race, r->now.game.laps);
     if (r->now.learn && !r->race.learning) wg_race_learn(&r->race);
     if (!r->now.learn && r->race.learning) wg_race_give_up(&r->race);
@@ -45,47 +62,61 @@ static void take_passes(wg_racing *r, const wg_flight *f, int64_t known, int64_t
     while (wg_pass_next(&r->passes, f, known, &p)) {
         wg_log_info("AprilTag %d out of view near its gate: %s", p.number, wg_pass_said[p.verdict]);
         if (r->debug && p.verdict != WG_THROUGH) tell_sights(p.number, &r->passes.told);
+        wg_play_pass(&r->play, &r->race.route, &p);
         if (!wg_race_pass(&r->race, &p, ms)) continue;
         r->now.learn = 0;
+        r->records = (wg_records){ 0 };         /* they were flown on another track, as was the game that may still be shown */
+        r->play = (wg_play){ 0 };
+        wg_desk_records(r->desk, &r->records);
         wg_desk_learned(r->desk, &r->race.route);
         wg_log_info("the track is learned: %d gates", r->race.route.n);
     }
 }
 
 void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms) {
-    obey_switches(r);
+    obey_switches(r, ms);
     wg_race_wait(&r->race, ms);
     wg_pass_see(&r->passes, f, ms);
     take_passes(r, f, ms, ms);
+    play_on(r, in_game(r) && !r->now.menu, ms);
 }
 
 void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms) {
-    obey_switches(r);
+    obey_switches(r, ms);
     take_passes(r, f, ms + ALL_OPEN_MS, ms);
+    play_on(r, in_game(r) && !r->now.menu && r->play.timed.go && !r->play.done, ms);            /* but none begins */
     if (!r->race.learning) return;
     wg_race_learn(&r->race);        /* only a lap flown in one go is a complete track */
     wg_pass_begin(&r->passes);      /* a gate just flown through is told of again: it is learned anew too */
 }
 
-static int next_gate(const wg_race *r) {
-    if (r->learning) return -1;
-    return r->laps.running ? r->laps.next : 0;
+static int next_gate(const wg_racing *r, int64_t ms) {
+    if (in_game(r)) return wg_play_next(&r->play, ms);
+    if (r->race.learning) return -1;
+    return r->race.laps.running ? r->race.laps.next : 0;
 }
 
 int wg_racing_needs_track(const wg_racing *r) { return (r->now.game.kind || r->now.numbers) && !r->race.learning && !r->race.route.n; }
 
 int wg_racing_gates(const wg_racing *r) { return r->race.route.n; }
 
-int wg_racing_signs(const wg_racing *r, wg_signs *out) {
+int wg_racing_signs(const wg_racing *r, int64_t ms, wg_signs *out) {
     const wg_race *race = &r->race;
-    *out = (wg_signs){ race->learning ? &race->so_far : &race->route, r->now.numbers, next_gate(race), wg_race_at_finish(race) };
+    *out = (wg_signs){ race->learning ? &race->so_far : &race->route, r->now.numbers || (in_game(r) && r->now.game.kind == WG_CHASE), next_gate(r, ms), wg_race_at_finish(race) };
     return (out->numbers || out->finish) && out->track->n;
 }
 
 int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out) {
     if (!r->now.game.kind && !r->race.learning) return 0;
-    wg_board_make(&r->race, ms, out);
+    if (in_game(r)) wg_scene_make(&r->play, r->now.game.kind, r->records.gates[r->now.game.kind], ms, out);
+    else wg_board_make(&r->race, ms, out);
     return 1;
 }
 
-void wg_racing_close(wg_racing *r) { if (r->desk) wg_desk_close(r->desk); }
+int wg_racing_calls(const wg_racing *r, int64_t ms) { return wg_timed_calls(&r->play.timed, ms); }
+
+void wg_racing_close(wg_racing *r, int64_t ms) {
+    if (!r->desk) return;
+    end_game(r, ms);
+    wg_desk_close(r->desk);
+}

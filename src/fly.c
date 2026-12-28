@@ -88,7 +88,7 @@ typedef struct {
 static void give_back(work *w) {
     wg_overlay_close(&w->overlay);
     wg_ar_start();
-    wg_racing_close(&w->racing);
+    wg_racing_close(&w->racing, tgc_mono_ms());
 }
 
 /* What is needed back most, then the crash takes its way; the alarm ends a process that hangs on it. */
@@ -160,7 +160,7 @@ static void take_search(work *w, const wg_video *v, int64_t now) {
 static void draw_all(work *w, const wg_video *v, int64_t now) {
     wg_board board;
     wg_signs signs;
-    const wg_shown_race race = { .signs = wg_racing_signs(&w->racing, &signs) ? &signs : NULL, .board = wg_racing_board(&w->racing, now, &board) ? &board : NULL };
+    const wg_shown_race race = { .signs = wg_racing_signs(&w->racing, now, &signs) ? &signs : NULL, .board = wg_racing_board(&w->racing, now, &board) ? &board : NULL, .calls = wg_racing_calls(&w->racing, now) };
     wg_overlay_draw(&w->overlay, &w->flight, v, &race, &w->cost);
 }
 

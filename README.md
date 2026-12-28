@@ -30,9 +30,15 @@ The track stays saved until you switch Learn track on again, for example after m
 - Without a gate for 30 seconds, after a crash for example, the race is over.
 - Beside the picture you see the lap, its time and the next gate, your last lap, the best one and the best three in a row. In a 16:9 picture they are over its edges.
 - A new best lap is told below them for three seconds.
-- When the next race starts, the races flown to the end stay below the lap, each with its whole time and best lap: the last three beside a 4:3 picture, the last one over a 16:9 picture. They start at race 1 again with another track or number of laps, or after Game or Show gates was off.
+- When the next race starts, the races flown to the end stay below the lap, each with its whole time and best lap: the last three beside a 4:3 picture, the last one over a 16:9 picture. They start at race 1 again with another track or number of laps, or after another Game was chosen or Show gates was off.
 - **Gate numbers** shows each gate's place in the track above it, also with Game off. The printed sheets have no numbers: the order you fly them in is what counts.
 - A missed gate is told, and is to be flown before the race goes on: go back, or start a new lap at the first gate.
+- **Time Attack** is played over the saved track too: close the menu, and after 3, 2, 1, GO fly through as many gates as you can in 60 seconds, in any order. On the left is the time that is left, on the right your gates and the record.
+- **Chase the Gates** is the same, but only the gate that is told on the left counts, and its number is bright. Below it is the one after it. The goggles choose them by chance, never the same one twice in a row.
+- In both games:
+  - A gate flown before the time is up counts, also when it is told only just after.
+  - The result stays until the next game. Opening the menu ends a game, and closing it begins the next one. So does any other window of tinkerglass, such as the quick bar.
+  - A new record is told for three seconds and kept, one for each game. They are gone when you learn another track.
 - A lap is timed from 1.2 m before the first gate's AprilTag.
 - Every gate of a track needs an AprilTag of its own: print them in one go, or make them look different.
 
@@ -113,6 +119,7 @@ What is not perfect yet is in the [Backlog](#backlog).
 | Learning a track, laps, their times, the finish and the gates' numbers | host-tested; **validated on hardware** with both drones: with each, four races of three laps over three gates, and with a DJI O4 Wide one of ten laps |
 | Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; **validated on hardware** with both drones: with a DJI O4 Wide, of 125 passes in two flights 107 were told as flown through, 2 as flown past and 16 as not known, at least one of which was flown through; with analog, of 67 passes in one flight 55 as flown through and 12 as not known. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
 | The last three races below the lap, the number of gates in the status on the mod's page | host-tested; **validated on hardware**: the races with both drones, the status with analog |
+| Time Attack and Chase the Gates with their countdown and records, a new best lap being told | host-tested; not flown yet |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
@@ -140,7 +147,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3392 of 3394, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3521 of 3523, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|
@@ -152,7 +159,8 @@ The host tests reach 99.9 % of the lines in `src/` (3392 of 3394, counted with g
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand; `swing/`: how the camera turned, from the whole picture |
 | `src/draw/` | what is drawn on, and where something is on it; the gates' shapes and their glow, characters and words, the finish's flags |
 | `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, `layer/` it is on, and what is `drawn/`: the gates, their numbers, the times and a countdown; `run/`: its pace, its priority, its clocks, its cost, its status and its switch |
-| `src/race/` | the race, its switches and what is told of it; `passes/`: whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; `track/`: the race track and its file; `laps/`: the laps over it and their times; `games/`: which game was chosen, and a game against the clock |
+| `src/race/` | the race, its switches and what is told of it; `passes/`: whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; `track/`: the race track and its file; `laps/`: the laps over it and their times; `games/`: which game was chosen, and the games against the clock with their records |
+| `src/store/` | files of numbers in the mod's data folder: the track and the records |
 | `src/log/` | what the mod writes to the goggles' log |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |

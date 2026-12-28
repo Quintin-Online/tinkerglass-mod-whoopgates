@@ -174,6 +174,15 @@ test("a race shows the times beside the picture, also without a gate, and takes 
   await until("them gone with the picture", () => drawn(p.pane, LEFT_BAR)!.n === 0);
 });
 
+test("Time Attack calls out 3 in the middle of the picture once the menu is closed, with its time beside it", async () => {
+  const setup = racing({ game: "Time Attack" }, [7, 307]);
+  const p = fly({ ...setup, memory: Buffer.alloc(1440 * 1080, 110), before: (run) => { setup.before!(run); consoleOpen(run); } });
+  await until("the time", () => (drawn(p.pane, LEFT_BAR)?.white ?? 0) > 300);
+  assert.equal(drawn(p.pane, VIDEO)!.n, 0, "the menu is open");
+  rmSync(popup(p));
+  await until("the countdown", () => drawn(p.pane, [900, 480, 1020, 600])!.white > 1000);
+});
+
 test("Gate numbers puts a gate's number over the picture, only when it is on", async () => {
   const number = new Flight().marker("circle medium green right");
   const p = fly(racing({ numbers: 1 }, [number]));

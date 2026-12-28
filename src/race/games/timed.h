@@ -10,11 +10,11 @@
 
 #define WG_TIMED_MS 60000
 
-/* go: when its clock begins to run, ms. All zero: there is none */
+/* go: when its clock begins to run, ms. All zero: it has not begun */
 typedef struct { int64_t go; } wg_timed;
 
-/* ready: it can be played now. Then it is counted down to it, once; when it cannot any more that game is over, and the next one begins anew. */
-void wg_timed_wait(wg_timed *t, int ready, int64_t ms);
+/* From ms on it is counted down to. */
+void wg_timed_begin(wg_timed *t, int64_t ms);
 
 /* What is called out: 3, 2, 1, WG_TIMED_GO for a second, or nothing. */
 enum { WG_TIMED_SILENT, WG_TIMED_GO = 4 };

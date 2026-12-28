@@ -10,7 +10,7 @@ before(() => { f = new Flight(); });
 const said = (name: string, laps: string) => f.ask(["game", [], name, laps])[0];
 
 test("every choice of the menu is the game it says", () => {
-  assert.deepEqual(mod.config.game.options.map((name) => [name, said(name, "5")]), [["Off", "none 0"], ["Practice", "race 0"], ["Race", "race 5"]]);
+  assert.deepEqual(mod.config.game.options.map((name) => [name, said(name, "5")]), [["Off", "none 0"], ["Practice", "race 0"], ["Race", "race 5"], ["Time Attack", "time attack 0"], ["Chase the Gates", "chase 0"]]);
   assert.deepEqual(mod.config.laps.options.map((laps) => said("Race", laps)), ["race 3", "race 5", "race 10"]);
 });
 

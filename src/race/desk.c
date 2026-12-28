@@ -11,6 +11,7 @@
 #include "config/setting.h"
 #include "log/log.h"
 #include "race/track/saved.h"
+#include "screens/shared/menu.h"
 #include "tgc.h"
 
 #define LOOK_MS 500             /* a switch is heard after so long at most */
@@ -18,15 +19,16 @@
 enum { LEARN, GAME, LAPS, NUMBERS, KEYS };
 static const char *const keys[KEYS] = { [LEARN] = "learn", [GAME] = "game", [LAPS] = "laps", [NUMBERS] = "numbers" };
 
-/* lock: all below it. learned: Learn track is told as off, until its setting is; to_save: route is */
+/* lock: all below it. learned: Learn track is told as off, until its setting is; to_save: route is, records_to_save: records are */
 struct wg_desk {
     char folder[TGC_PATH_MAX];
     pthread_t thread;
     pthread_cond_t woken;
     pthread_mutex_t lock;
     wg_switches now;
-    int learned, to_save, ended;
+    int learned, to_save, records_to_save, ended;
     wg_route route;
+    wg_records records;
 };
 
 static void save(const wg_desk *d, const wg_route *r) {
@@ -37,7 +39,11 @@ static void save(const wg_desk *d, const wg_route *r) {
 static wg_switches read_switches(void) {
     wg_value is[KEYS];
     wg_settings(KEYS, keys, is);
-    return (wg_switches){ .learn = wg_is_on(is[LEARN]), .numbers = wg_is_on(is[NUMBERS]), .game = wg_game_of(is[GAME], is[LAPS]) };
+    return (wg_switches){ .learn = wg_is_on(is[LEARN]), .numbers = wg_is_on(is[NUMBERS]), .menu = wg_menu_open(), .game = wg_game_of(is[GAME], is[LAPS]) };
+}
+
+static void save_records(const wg_desk *d, const wg_records *r) {
+    if (wg_records_save(d->folder, r) < 0) wg_log_error("the records cannot be saved: %s", strerror(errno));
 }
 
 static void look(wg_desk *d) {
@@ -56,17 +62,19 @@ static void wait_a_while(wg_desk *d) {
     until.tv_nsec += LOOK_MS * 1000000L;
     until.tv_sec += until.tv_nsec / 1000000000L;
     until.tv_nsec %= 1000000000L;
-    if (!d->to_save && !d->ended) pthread_cond_timedwait(&d->woken, &d->lock, &until);
+    if (!d->to_save && !d->records_to_save && !d->ended) pthread_cond_timedwait(&d->woken, &d->lock, &until);
 }
 
 static void *work(void *desk) {
     wg_desk *d = desk;
     pthread_mutex_lock(&d->lock);
-    while (d->to_save || !d->ended) {
-        const int saving = d->to_save;
+    while (d->to_save || d->records_to_save || !d->ended) {
+        const int saving = d->to_save, saving_records = d->records_to_save;
         const wg_route route = d->route;
-        d->to_save = 0;
+        const wg_records records = d->records;
+        d->to_save = d->records_to_save = 0;
         pthread_mutex_unlock(&d->lock);
+        if (saving_records) save_records(d, &records);          /* first: no old ones are left with another track when the power goes */
         if (saving) save(d, &route);
         look(d);
         pthread_mutex_lock(&d->lock);
@@ -76,10 +84,11 @@ static void *work(void *desk) {
     return NULL;
 }
 
-wg_desk *wg_desk_open(const char *folder, wg_route *saved) {
+wg_desk *wg_desk_open(const char *folder, wg_route *saved, wg_records *records) {
     wg_desk *d = calloc(1, sizeof *d);
     if (!d) return NULL;
     if (wg_route_load(folder, saved) < 0) wg_log_warning("the saved track cannot be read");
+    if (wg_records_load(folder, records) < 0) wg_log_warning("the saved records cannot be read");
     snprintf(d->folder, sizeof d->folder, "%s", folder);
     pthread_condattr_t clock;
     pthread_condattr_init(&clock);
@@ -102,6 +111,14 @@ void wg_desk_learned(wg_desk *d, const wg_route *r) {
     d->route = *r;
     d->to_save = d->learned = 1;
     d->now.learn = 0;
+    pthread_cond_signal(&d->woken);
+    pthread_mutex_unlock(&d->lock);
+}
+
+void wg_desk_records(wg_desk *d, const wg_records *r) {
+    pthread_mutex_lock(&d->lock);
+    d->records = *r;
+    d->records_to_save = 1;
     pthread_cond_signal(&d->woken);
     pthread_mutex_unlock(&d->lock);
 }

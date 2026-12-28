@@ -18,7 +18,7 @@ test("the page has Show gates first, then what is set up once, the status, and t
   assert.equal(m.menu?.find((e) => e.kind !== "hidden")?.label, "Show gates", "its row on Home");
   assert.equal(m.page?.status, true);
   assert.deepEqual(Object.values(m.config ?? {}).map((c) => [c.label, c.default, "live" in c && c.live]), [["Game", "Off", true], ["Laps", "3", true], ["Gate numbers", false, true], ["Learn track", false, true], ["Debug log", false, true]]);
-  assert.deepEqual(m.config?.game.options, ["Off", "Practice", "Race"]);
+  assert.deepEqual(m.config?.game.options, ["Off", "Practice", "Race", "Time Attack", "Chase the Gates"]);
   assert.deepEqual([m.config?.laps.options, m.config?.laps.when], [["3", "5", "10"], { game: "Race" }], "Laps shows for a race only");
 });
 

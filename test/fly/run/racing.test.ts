@@ -1,6 +1,6 @@
 // racing.c and desk.c: the race while the gates are shown, with its switches and its saved track.
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import device from "../../../../../contract/device.json" with { type: "json" };
 import { hostC } from "../../../../../host/testing.ts";
@@ -8,31 +8,18 @@ import { tmpDir } from "../../../../../host/leftovers.ts";
 import contract from "../../../contract.json" with { type: "json" };
 import { textOf } from "../../support/files.ts";
 import { Flight } from "../../support/flight.ts";
-import { putSchema } from "../../support/unit.ts";
+import { type Cmd, fly, racingGoggles, see, shows } from "../../support/racing.ts";
 
 const { after, before, test } = hostC;
 const TMP = tmpDir("whoopgates-racing-");
 let f: Flight, A = 0, B = 0, C = 0;
 before(() => { f = new Flight(); [A, B, C] = ["square small red above", "circle small blue above", "hexagon small purple above"].map((g) => f.marker(g)); });
 after(() => rmSync(TMP, { recursive: true, force: true }));
-type Cmd = [string, ...(string | number[])[]];
-const DATA = "/data-dir";
-
 /** Goggles with these switches and this track saved. */
-function goggles(on: { learn?: number; game?: string; laps?: number; numbers?: number; debug?: number } = {}, track?: number[]) {
-  const root = mkdtempSync(join(TMP, "goggles-")), config = join(root, device.paths.config), data = join(root, DATA), conf = join(config, "whoopgates.conf");
-  for (const d of [config, data, join(root, device.paths.log)]) mkdirSync(d, { recursive: true });
-  const set = (values: Record<string, number | string>) => Object.entries(values).map(([k, v]) => k + "=" + v + "\n").join("");
-  writeFileSync(conf, set(on));
-  const file = join(data, contract.store.track);
-  if (track) writeFileSync(file, track.join(" ") + "\n");
-  const env = { TG_ROOT: root, ...putSchema(root) };
-  return { root, data, conf, ask: (...cmds: Cmd[]) => f.ask(env, ["racing", [on.debug ?? 0], data], ...cmds, ["racing_close"]).slice(1, -1),
-           saved: () => textOf(file), settings: () => readFileSync(conf, "utf8") };
-}
+const goggles = (on?: Parameters<typeof racingGoggles>[2], track?: number[]) => racingGoggles(f, TMP, on, track);
 /** race: 1 for Practice, or its number of laps */
 const switched = (learn: number, race: number, numbers: number): Cmd => ["racing_switched", [learn, Number(race > 0), race > 1 ? race : 0, numbers]];
-const fly = (ms: number, ...markers: number[]): Cmd => ["racing_fly", [ms, ...markers]], shows = (ms: number): Cmd => ["racing_shows", [ms]], see = (ms: number): Cmd => ["racing_see", [ms]], TOLD: Cmd = ["racing_track"];
+const TOLD: Cmd = ["racing_track"];
 
 test("with everything off nothing of a race is shown", () => {
   assert.deepEqual(goggles({}, [A, B, C]).ask(switched(0, 0, 0), fly(10000, A, B), shows(15000)), ["seen", "", "no numbers / no board"]);

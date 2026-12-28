@@ -1,0 +1,167 @@
+// racing.c and desk.c: the games against the clock while the gates are shown, with the menu and the saved records.
+import assert from "node:assert/strict";
+import { chmodSync, rmSync } from "node:fs";
+import { hostC } from "../../../../../host/testing.ts";
+import { tmpDir } from "../../../../../host/leftovers.ts";
+import { Flight } from "../../support/flight.ts";
+import { type Cmd, fly, racingGoggles, see, shows } from "../../support/racing.ts";
+
+const { after, before, test } = hostC;
+const TMP = tmpDir("whoopgates-games-");
+let f: Flight, A = 0, B = 0, C = 0;
+before(() => { f = new Flight(); [A, B, C] = ["square small red above", "circle small blue above", "hexagon small purple above"].map((g) => f.marker(g)); });
+after(() => rmSync(TMP, { recursive: true, force: true }));
+
+const SILENT = "0", GO = "4";
+const calls = (ms: number): Cmd => ["racing_calls", [ms]];
+/** The race sees the menu open or closed, at a time; lost: without a picture. */
+const menu = (open: number, ms: number, lost = 0): Cmd => ["racing_game", [1, open, ms, lost]];
+/** Goggles on which Time Attack is chosen; opened, closed: the menu is, from then on. */
+function goggles(on = {}, track: number[] | undefined = [A, B], records?: string) {
+  const g = racingGoggles(f, TMP, { game: "Time Attack", ...on }, track, records);
+  return { ...g, opened: ["racing_set", [], g.popup, "a frame"] as Cmd, closed: ["racing_set", [], g.popup, ""] as Cmd, choose: (values: string): Cmd => ["racing_set", [], g.conf, values],
+           says: (...cmds: Cmd[]) => g.ask(...cmds).at(-1)!.replace(/^no numbers \/ /, "") };
+}
+/** Seen closed at 2 s it goes at 5 s and is over at 65 s. */
+const GOES = menu(0, 2000);
+
+test("3, 2, 1 and GO are called out once the menu is closed, then the time runs and gates count", () => {
+  const g = goggles({}, [A, B], "0 0 15\n");
+  const said = g.ask(g.opened, menu(1, 1000), calls(1000), shows(1000), g.closed, GOES, calls(2000), calls(3500), calls(4999), calls(5000), calls(6000), shows(5000), fly(10000, A, B, A), see(17400), shows(20000));
+  assert.deepEqual([said[2], ...said.slice(6, 11)], [SILENT, "3", "2", "1", GO, SILENT]);
+  assert.deepEqual([said[3], said[11], said.at(-1)], ["no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 15]", "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 15]", "no numbers / [TIME ATTACK][TIME 45.00]|[GATES 3][RECORD 15]"]);
+});
+
+test("a new record is told and saved, and there again the next time", () => {
+  const g = goggles({}, [A, B], "0 0 1 0\n");
+  assert.equal(g.says(GOES, fly(10000, A, B, A), see(17400), see(66500), shows(66600)), "[TIME UP][TIME 0.00]|[GATES 3 good][RECORD 3]|[NEW RECORD good]");
+  assert.equal(g.records(), "0 0 3 0\n");
+  assert.equal(g.says(GOES, shows(2000)), "[TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 3]");
+});
+
+test("opening the menu ends a game without a record, and closing it begins the next one", () => {
+  const g = goggles();
+  const said = g.ask(GOES, fly(10000, A, B), see(14400), g.opened, menu(1, 20000), shows(20000), g.closed, menu(0, 30000), calls(30000), shows(33000), see(90000), see(99000));
+  assert.deepEqual([said[5], said[8], said[9]], ["no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0]", "3", "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0]"]);
+  assert.equal(g.records(), "");
+});
+
+test("without a track no game begins", () => {
+  assert.deepEqual(goggles({}, []).ask(GOES, calls(2000), shows(2000), ["racing_track"]).slice(1), [SILENT, "no numbers / [NO TRACK]|", "needed 0"]);
+});
+
+test("while a track is learned there is no game; once it is, the first one begins, and the records of the old track are gone", () => {
+  const g = goggles({ learn: 1 }, [B, C], "0 0 9\n");
+  const said = g.ask(GOES, calls(2000), shows(2000), fly(10000, A, B, A), see(17400), calls(17500), shows(17500));
+  assert.deepEqual([said[1], said[2], said.at(-2), said.at(-1)], [SILENT, "no numbers / [LEARNING 0]|", "3", "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0]"]);
+  assert.deepEqual([g.saved(), g.records()], [`${A} ${B}\n`, "0 0 0 0\n"]);
+});
+
+test("the clock runs on without a picture, and a gate just flown still counts", () => {
+  const g = goggles();
+  assert.equal(g.says(GOES, fly(10000, A), ["racing_lost", [11020]], ["racing_lost", [25000]], shows(25000)), "[TIME ATTACK][TIME 40.00]|[GATES 1]");
+  assert.equal(g.says(GOES, fly(10000, A), ["racing_lost", [11020]], ["racing_lost", [66600]], shows(66600)), "[TIME UP][TIME 0.00]|[GATES 1 good][RECORD 1]|[NEW RECORD good]");
+});
+
+test("no game begins before there is a picture", () => {
+  assert.deepEqual(goggles().ask(menu(0, 2000, 1), calls(2000), ["racing_lost", [9000]], calls(9000), see(20000), calls(20000)).filter((s) => s), ["seen", SILENT, SILENT, "3"]);
+});
+
+test("a record belongs to the game it was flown in, also when another one is chosen as soon as the time is up", () => {
+  const g = goggles();
+  g.ask(GOES, fly(10000, A), see(11400), see(65100), g.choose("game=Off"), ["racing_game", [0, 0, 65200]]);
+  assert.equal(g.records(), "0 0 1 0\n");
+});
+
+test("no gate is the next one, and there are no flags", () => {
+  assert.match(goggles({ numbers: 1 }).ask(GOES, fly(10000, A), see(11400), shows(11500)).at(-1)!, new RegExp(`^${A} ${B} / `));
+});
+
+test("after a game against the clock a race begins with its first lap", () => {
+  const g = goggles();
+  const said = g.ask(GOES, fly(10000, A, B, A), see(17400), g.choose("game=Race;laps=3"), ["racing_switched", [0, 1, 3, 0, 20000]], shows(20000), calls(20000));
+  assert.deepEqual(said.slice(-2), ["no numbers / [LAP 1][TIME 0.00][NEXT 1]|" + said.at(-2)!.split("|")[1], SILENT]);
+});
+
+test("records that cannot be read or saved are none, and the log says so", () => {
+  const bad = goggles({}, [A, B], "rubbish\n");
+  assert.equal(bad.says(GOES, shows(2000)), "[TIME ATTACK][TIME 60.00]|[GATES 0]");
+  assert.match(bad.log(), / W whoopgates\[\d+\] the saved records cannot be read/);
+});
+
+test("a record that cannot be saved is told all the same, and the log says so", { skip: process.getuid?.() === 0 && "root writes anything" }, () => {
+  const g = goggles();
+  chmodSync(g.data, 0o555);
+  try { assert.match(g.says(GOES, fly(10000, A), see(11400), see(66500), shows(66600)), /NEW RECORD/); } finally { chmodSync(g.data, 0o755); }
+  assert.match(g.log(), / E whoopgates\[\d+\] the records cannot be saved/);
+});
+
+test("Chase the Gates: the gate that is told is bright, each one counts in its turn, and it has a record of its own", () => {
+  const g = goggles({ game: "Chase the Gates" }, [A, B, C], "0 0 15 1\n"), at = [A, B, C];
+  /** The places of the gate to be flown and of the one after it, from 1 on. */
+  const told = (said: string) => /\[FLY (\d)\].*\[THEN (\d)\]/.exec(said)!.slice(1).map(Number);
+  const first = g.ask(GOES, shows(2000)).at(-1)!, [fly1, then1] = told(first);
+  assert.equal(first.split(" / ")[0], at.map((m, i) => i === fly1 - 1 ? `${m}*` : m).join(" "), "Gate numbers is off");
+  const said = g.ask(GOES, fly(10000, at[fly1 - 1], at[then1 - 1]), see(14400), shows(15000), see(66500), shows(66600));
+  const [fly2] = told(said[3]);
+  assert.notEqual(fly2, then1);
+  assert.match(said[3], /\[CHASE\]\[TIME 50\.00\].*\[GATES 2\]\[RECORD 1\]/);
+  assert.equal(said.at(-1), `${at.join(" ")} / [TIME UP][TIME 0.00]|[GATES 2 good][RECORD 2]|[NEW RECORD good]`);
+  assert.equal(g.records(), "0 0 15 2\n");
+});
+
+test("while the menu is open no gate is told in a chase", () => {
+  const g = goggles({ game: "Chase the Gates" });
+  assert.equal(g.ask(g.opened, menu(1, 1000), shows(1000)).at(-1), `${A} ${B} / [CHASE][TIME 60.00]|[GATES 0]`);
+});
+
+test("with another track the old records are taken away before it is saved", { skip: process.getuid?.() === 0 && "root writes anything" }, () => {
+  const g = goggles({ learn: 1 }, [B, C], "0 0 9 9\n");
+  chmodSync(g.data, 0o555);
+  try { g.ask(GOES, fly(10000, A, B, A), see(17400)); } finally { chmodSync(g.data, 0o755); }
+  assert.deepEqual([...g.log().matchAll(/the (records|track) cannot be saved/g)].map((m) => m[1]), ["records", "track"], "the order they are tried in");
+});
+
+test("a last gate that is told after the menu was opened still counts, but only for so long", () => {
+  const g = goggles({}, [A, B], "0 0 1 0\n"), late = [g.closed, GOES, fly(10000, A), see(11400), fly(63600, B), g.opened];
+  assert.equal(g.says(...late, menu(1, 64700), shows(64700)), "[TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 1]", "opened before the time is up the game is over");
+  assert.equal(g.says(...late, menu(1, 65050), see(65100), shows(65200)), "[TIME UP][TIME 0.00]|[GATES 2][RECORD 1]");
+  assert.equal(g.says(...late, menu(1, 65050), see(66600), shows(66700)), "[TIME UP][TIME 0.00]|[GATES 2 good][RECORD 2]|[NEW RECORD good]", "it is told while the menu is open");
+  assert.equal(g.records(), "0 0 2 0\n");
+});
+
+test("closing the menu begins the next game, however soon after the time was up it was opened and closed", () => {
+  for (const [open, close] of [[65050, 65600], [65050, 70000], [80000, 80600]]) {
+    const g = goggles(), said = g.ask(g.closed, GOES, fly(10000, A), see(11400), see(65010), g.opened, menu(1, open), g.closed, menu(0, close), calls(close), shows(close));
+    assert.deepEqual(said.slice(-2), ["3", "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 1]"], `${open} ${close}`);
+    assert.equal(g.records(), "0 0 1 0\n");
+  }
+});
+
+test("after a game too the next one waits for a picture", () => {
+  const g = goggles(), said = g.ask(g.closed, GOES, fly(10000, A), see(11400), see(66600), g.opened, menu(1, 67000), g.closed, menu(0, 68000, 1), calls(68000), shows(68000), ["racing_lost", [75000]], calls(75000), see(76000), calls(76000));
+  assert.deepEqual(said.filter((s) => /^\d$/.test(s)), [SILENT, SILENT, "3"]);
+  assert.match(said.find((s) => s.includes("TIME"))!, /TIME UP.*GATES 1 good/);
+});
+
+test("a result of the old track is no record of the new one", () => {
+  const g = goggles({}, [A, B]);
+  const said = g.ask(g.closed, GOES, fly(10000, A, B), see(14400), see(66600), g.opened, menu(1, 67000), g.choose("game=Time Attack;learn=1"), g.closed, menu(0, 68000), ["racing_wait", [700]], see(68020), fly(70000, B, C, B), see(77400), shows(77500));
+  assert.equal(said.at(-1), "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0]");
+  assert.deepEqual([g.saved(), g.records()], [`${B} ${C}\n`, "0 0 0 0\n"]);
+});
+
+test("while a track is learned the numbers are as Gate numbers says, in a chase too", () => {
+  for (const [numbers, shown] of [[0, "no numbers"], [1, `${A}`]] as const) {
+    const g = goggles({ game: "Chase the Gates", learn: 1, numbers }, []);
+    assert.equal(g.ask(GOES, fly(10000, A), see(11400), shows(11500)).at(-1), `${shown} / [LEARNING 1]|`);
+  }
+});
+
+test("a record is saved when Show gates is switched off as soon as the time is up, and none before", () => {
+  for (const [ms, saved] of [[64900, ""], [65000, "0 0 1 0\n"]] as const) {
+    const g = goggles();
+    g.ask(GOES, fly(10000, A), see(11400), see(ms), ["racing_end", [ms]]);
+    assert.equal(g.records(), saved, `${ms}`);
+  }
+});
