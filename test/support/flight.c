@@ -26,6 +26,7 @@
 #include "draw/box.h"
 #include "draw/text.h"
 #include "fly/display/drawn/countdown.h"
+#include "fly/display/drawn/heading.h"
 #include "fly/display/drawn/numbers.h"
 #include "fly/display/drawn/places.h"
 #include "fly/display/overlay.h"
@@ -59,6 +60,7 @@
 #include "race/games/scene.h"
 #include "race/games/timed.h"
 #include "race/race.h"
+#include "race/track/message.h"
 #include "race/track/route.h"
 #include "race/track/saved.h"
 #include "race/passes/trail.h"
@@ -1173,13 +1175,17 @@ static void on_records_load(void) {
     for (int i = 0; i < WG_GAMES; i++) printf(" %d", r.gates[i]);
 }
 
-/* what is called out, w, h, where the picture is: x0, y0, x1, y1: of the canvas then the box of what is on it, and how many pixels are white and green */
-static void on_countdown(void) {
+/* w, h: an empty canvas; where the picture is on it: x0, y0, x1, y1 */
+static wg_canvas words_canvas(void) {
     const int w = (int)num[1], h = (int)num[2];
-    uint32_t *px = calloc((size_t)w * (size_t)h, sizeof *px);
-    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
+    return (wg_canvas){ calloc((size_t)w * (size_t)h, sizeof(uint32_t)), calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1), w, h };
+}
+static wg_box words_picture(void) { return (wg_box){ (int)num[3], (int)num[4], (int)num[5], (int)num[6] }; }
+/* The box of what is on it, and how many pixels are white and green; it is given back. */
+static void say_words(wg_canvas c) {
+    const uint32_t *px = c.px;
+    const int w = c.w, h = c.h;
     int x0 = w, y0 = h, x1 = -1, y1 = -1, white = 0, green = 0;
-    wg_countdown_draw((int)num[0], &(wg_canvas){ px, tiles, w, h }, (wg_box){ (int)num[3], (int)num[4], (int)num[5], (int)num[6] });
     for (int i = 0; i < w * h; i++) {
         const int x = i % w, y = i / w, red = px[i] >> 16 & 255, light = px[i] >> 8 & 255;
         if (!(px[i] >> 24)) continue;
@@ -1189,8 +1195,23 @@ static void on_countdown(void) {
         green += light > red + 80 && px[i] >> 24 == 255;
     }
     printf("%d %d %d %d %d %d", x0, y0, x1, y1, white, green);
-    free(px);
-    free(tiles);
+    free(c.px);
+    free(c.tiles);
+}
+/* what is called out, then as words_canvas and words_picture */
+static void on_countdown(void) {
+    const wg_canvas c = words_canvas();
+    wg_countdown_draw((int)num[0], &c, words_picture());
+    say_words(c);
+}
+/* the tone, then as words_canvas and words_picture; the label and the value */
+static void on_heading(void) {
+    const wg_canvas c = words_canvas();
+    wg_told t = { .tone = (int)num[0] };
+    snprintf(t.label, sizeof t.label, "%s", words[1]);
+    snprintf(t.value, sizeof t.value, "%s", words[2]);
+    wg_heading_draw(&t, &c, words_picture());
+    say_words(c);
 }
 
 /* i, w or e; a text for the log */
@@ -1288,12 +1309,30 @@ static void on_racing_game(void) {
     printf("%s", tgc_mono_ms() < end ? "seen" : "not seen");
 }
 static void on_racing_calls(void) { printf("%d", wg_racing_calls(&racing, (int64_t)num[0])); }
+static void say_told(const wg_told *r);
+/* what is told over the picture */
+static void on_racing_heading(void) {
+    wg_told t;
+    if (wg_racing_heading(&racing, &t)) say_told(&t);
+}
+static wg_message message;
+static void on_message(void) { memset(&message, 0, sizeof message); }
+/* what: WG_LEARNING or WG_READY, or 0 */
+static void on_message_tell(void) { wg_message_tell(&message, (int)num[0]); }
+/* seen, ms, the track's gates: whether something is still to be told or just is, and its words now */
+static void on_message_wait(void) {
+    wg_told t;
+    wg_message_wait(&message, (int)num[0], (int64_t)num[1]);
+    const int any = wg_message_words(&message, (int)num[2], &t);
+    printf("%d ", message.what != WG_NO_MESSAGE);
+    if (any) say_told(&t);
+}
 static void on_racing_see(void) { wg_racing_see(&racing, &race_flight, (int64_t)num[0]); }
 static void on_racing_lost(void) { wg_racing_lost(&racing, &race_flight, (int64_t)num[0]); }
 static void on_racing_wait(void) { tgc_sleep_ms((int)num[0]); }
 static void on_racing_begin(void) { memset(&race_flight, 0, sizeof race_flight); wg_racing_begin(&racing); }
-/* whether a track is needed, and how many gates the one there is has */
-static void on_racing_track(void) { printf("%s %d", wg_racing_needs_track(&racing) ? "needed" : "not needed", wg_racing_gates(&racing)); }
+/* whether a track is needed, how many gates the one there is has, and whether one is being learned */
+static void on_racing_track(void) { printf("%s %d%s", wg_racing_needs_track(&racing) ? "needed" : "not needed", wg_racing_gates(&racing), wg_racing_learning(&racing) ? ", learning" : ""); }
 static int racing_ended;
 /* ms: Show gates is switched off then */
 static void on_racing_end(void) {
@@ -1394,8 +1433,9 @@ static void on_kept(void) {
     say_tiles(&c);
 }
 
-/* What is told in a film: each letter is a picture. =: as before; t: the time runs on; b: another best lap; r: one race more was flown, after three none; e: there are news, or no more; y: they are games, of one line, or races again; h: a gate after the next one is told, another one each time, after three none; n: another gate is next; 4, 6, 9: the bars beside the picture are 240 wide, 232, or there are none; w: the left one 240, the right one 144; c: 3 is called out, until the next picture */
-typedef struct { int ms, best, races, games, next, news, then, calls, beside, right; } scene;
+/* What is told in a film: each letter is a picture. =: as before; t: the time runs on; b: another best lap; r: one race more was flown, after three none; e: there are news, or no more; y: they are games, of one line, or races again; h: a gate after the next one is told, another one each time, after three none; n: another gate is next; 4, 6, 9: the bars beside the picture are 240 wide, 232, or there are none; w: the left one 240, the right one 144; c: 3 is called out, until the next picture; l: there is a heading until then, L: and nothing else is told */
+typedef struct { int ms, best, races, games, next, news, then, calls, heading, beside, right; } scene;
+static const wg_told scene_heading = { "TRACK READY", "3 GATES", WG_GOOD };
 static void scene_next(scene *s, char how) {
     s->ms += how == 't';
     s->best += how == 'b';
@@ -1405,6 +1445,7 @@ static void scene_next(scene *s, char how) {
     s->games ^= how == 'y';
     if (how == 'h') s->then = (s->then + 1) % 4;
     s->calls = how == 'c' ? 3 : 0;
+    s->heading = how == 'l' || how == 'L';
     if (how == '4' || how == '6' || how == '9') s->right = s->beside = how == '4' ? 240 : how == '6' ? 232 : 0;
     if (how == 'w') { s->beside = 240; s->right = 144; }
 }
@@ -1464,7 +1505,9 @@ static int as_new(const scene *s, int w, int told, int i) {
     wg_places_begin(&anew, told ? &b : NULL, &c, s->beside, s->right);
     if (i >= 0) scene_glow(s, &c, i);
     if (told) wg_places_draw(&anew, &b, &c);
-    wg_countdown_draw(s->calls, &c, (wg_box){ s->beside, 0, c.w - s->right, c.h });
+    const wg_box picture = { s->beside, 0, c.w - s->right, c.h };
+    wg_countdown_draw(s->calls, &c, picture);
+    if (s->heading) wg_heading_draw(&scene_heading, &c, picture);
     return is && !memcmp(is, px, size);
 }
 
@@ -1490,9 +1533,10 @@ static void on_overlay_film(void) {
         scene_board(&s, &b);
         none.w = 1920 - s.beside - s.right;
         none.h = 1080;
+        const int told = *p != '-' && *p != 'L';
         if (*p == 'x') wg_overlay_clear(&o, &cost);
-        else wg_overlay_draw(&o, &none, &(wg_video){ .dx = s.beside, .w = 1920 - s.beside - s.right }, &(wg_shown_race){ .board = *p == '-' ? NULL : &b, .calls = s.calls }, &cost);
-        printf("%d", as_new(&s, 1920, *p != '-' && *p != 'x', -1));
+        else wg_overlay_draw(&o, &none, &(wg_video){ .dx = s.beside, .w = 1920 - s.beside - s.right }, &(wg_shown_race){ .board = told ? &b : NULL, .heading = s.heading ? &scene_heading : NULL, .calls = s.calls }, &cost);
+        printf("%d", as_new(&s, 1920, told && *p != 'x', -1));
     }
 }
 
@@ -1911,7 +1955,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "game", on_game }, { "menu", on_menu }, { "chase", on_chase }, { "chase_none", on_chase_none }, { "play", on_play }, { "play_wait", on_play_wait }, { "play_pass", on_play_pass }, { "play_scene", on_play_scene }, { "play_rows", on_play_rows }, { "records_save", on_records_save }, { "records_load", on_records_load }, { "timed_film", on_timed_film }, { "countdown", on_countdown }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_end", on_racing_end }, { "racing_game", on_racing_game }, { "racing_calls", on_racing_calls }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "board_rows", on_board_rows }, { "places", on_places }, { "overlay", on_overlay }, { "overlay_film", on_overlay_film }, { "glow_film", on_glow_film }, { "kept", on_kept }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "game", on_game }, { "menu", on_menu }, { "chase", on_chase }, { "chase_none", on_chase_none }, { "play", on_play }, { "play_wait", on_play_wait }, { "play_pass", on_play_pass }, { "play_scene", on_play_scene }, { "play_rows", on_play_rows }, { "records_save", on_records_save }, { "records_load", on_records_load }, { "timed_film", on_timed_film }, { "countdown", on_countdown }, { "heading", on_heading }, { "message", on_message }, { "message_tell", on_message_tell }, { "message_wait", on_message_wait }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_end", on_racing_end }, { "racing_game", on_racing_game }, { "racing_calls", on_racing_calls }, { "racing_heading", on_racing_heading }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "board_rows", on_board_rows }, { "places", on_places }, { "overlay", on_overlay }, { "overlay_film", on_overlay_film }, { "glow_film", on_glow_film }, { "kept", on_kept }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

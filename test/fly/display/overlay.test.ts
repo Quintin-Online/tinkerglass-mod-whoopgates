@@ -35,7 +35,7 @@ test("when something else is told they are drawn anew", () => {
 });
 
 test("each picture is as if all of it were drawn from nothing, whatever was told before", () => {
-  const pictures = "=t=rt=btr=t9t=r4=t6=tr4t-=t=-x=tx-=tb=o=trbt=9-4=x9=4r=nt=w=nt4=e=t=e=9e=te4e=-=e=c=cc=t9c=w=c=4h=t=h=hh9h=h4h-=x=hy=r=t=h=y=r=";
+  const pictures = "=t=rt=btr=t9t=r4=t6=tr4t-=t=-x=tx-=tb=o=trbt=9-4=x9=4r=nt=w=nt4=e=t=e=9e=te4e=-=e=c=cc=t9c=w=c=4h=t=h=hh9h=h4h-=x=hy=r=t=h=y=r=l=L=ll-LL-=xLx=9l=L4=";
   assert.equal(film("overlay_film", pictures), "1".repeat(pictures.length));
 });
 

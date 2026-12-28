@@ -16,8 +16,8 @@
 /* shown: gates on the panel now; lit: there is something on it; place: wg_overlay_place's. All zero: closed */
 typedef struct { wg_pane *pane; wg_canvas canvas; wg_places places; int shown, lit, place; } wg_overlay;
 
-/* What is shown of a race. signs: what stands above the gates; board: what is told. NULL: not. calls: what is called out, as wg_timed_calls */
-typedef struct { const wg_signs *signs; const wg_board *board; int calls; } wg_shown_race;
+/* What is shown of a race. signs: what stands above the gates; board: what is told beside it; heading: what is told over the picture. NULL: not. calls: what is called out, as wg_timed_calls */
+typedef struct { const wg_signs *signs; const wg_board *board; const wg_told *heading; int calls; } wg_shown_race;
 
 /* Where it is among the display's layers (wg_panel_place), now and when it is opened: to be told before that. */
 void wg_overlay_place(wg_overlay *o, int place);

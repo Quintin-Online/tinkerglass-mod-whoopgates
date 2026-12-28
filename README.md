@@ -21,9 +21,11 @@ BACK goes back one screen, and from Design gates and Calibrate lens to tinkergla
 
 ### Racing
 
-With Show gates on, switch **Learn track** on and fly the track once: when you fly through the first gate again the track is saved and Learn track goes off. Then set **Game** to Race, and **Laps** to 3, 5 or 10, or Game to Practice. With a game chosen already it begins right away.
-The status on the mod's page says how many gates the track has, or, with a game chosen or **Gate numbers** on, that there is no track yet.
-The track stays saved until you switch Learn track on again, for example after moving the gates.
+With Show gates on, choose a **Game** in the menu, for a race also how many **Laps**, and close the menu.
+Without a saved track the goggles learn it first. LEARNING TRACK is told for three seconds: fly through all gates once, and then through the first one again. Then TRACK READY is told for three seconds with the number of gates, and the track is saved. After that a race or Practice begins when you next fly through the first gate, the other games with 3, 2, 1, GO.
+When the picture is lost while a track is learned, begin again at the first gate.
+For another track, for example after moving the gates, switch **Learn track** on: it tells you the same, and switches itself off. Until the new track is complete the old one stays saved.
+The status on the mod's page says how many gates the track has, that it is being learned, or, with **Gate numbers** on, that there is none yet.
 
 - A race starts when you fly through the first gate, and ends there after its last lap: the clock stops at the whole time. Through the first gate again the next race starts. Practice has no end.
 - When the first gate is the finish, two chequered flags stand above it instead of its number, also with Gate numbers off.
@@ -121,7 +123,7 @@ What is not perfect yet is in the [Backlog](#backlog).
 | Learning a track, laps, their times, the finish and the gates' numbers | host-tested; **validated on hardware** with both drones: with each, four races of three laps over three gates, and with a DJI O4 Wide one of ten laps |
 | Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; **validated on hardware** with both drones: with a DJI O4 Wide, of 125 passes in two flights 107 were told as flown through, 2 as flown past and 16 as not known, at least one of which was flown through; with analog, of 67 passes in one flight 55 as flown through and 12 as not known. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
 | The last three races below the lap, the number of gates in the status on the mod's page | host-tested; **validated on hardware**: the races with both drones, the status with analog |
-| Time Attack and Chase the Gates with their countdown and records, a new best lap being told | host-tested; not flown yet |
+| Time Attack and Chase the Gates with their countdown and records, a new best lap being told, learning that begins by itself and what is told of it | host-tested; not flown yet |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
@@ -149,7 +151,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3539 of 3541, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3580 of 3582, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|

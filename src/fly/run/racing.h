@@ -11,9 +11,10 @@
 #include "race/games/play.h"
 #include "race/passes/pass.h"
 #include "race/race.h"
+#include "race/track/message.h"
 
-/* play: the game against the clock, if that was chosen; now: the switches; debug: the setting Debug log */
-typedef struct { wg_race race; wg_play play; wg_records records; wg_passes passes; wg_desk *desk; wg_switches now; int debug; } wg_racing;
+/* message: what is told of learning; play: the game against the clock, if that was chosen; now: the switches; debug: the setting Debug log */
+typedef struct { wg_race race; wg_message message; wg_play play; wg_records records; wg_passes passes; wg_desk *desk; wg_switches now; int debug; } wg_racing;
 
 /* As wg_desk_open. 0, or -1 */
 int wg_racing_open(wg_racing *r, const char *folder, int debug);
@@ -27,7 +28,7 @@ void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms);
 /* There is no picture to follow: learning begins anew. A lap goes on: the picture may be back soon. */
 void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms);
 
-/* A game or Gate numbers is on, there is no track, and none is being learned. */
+/* Gate numbers is on, there is no track, and none is being learned. */
 int wg_racing_needs_track(const wg_racing *r);
 
 /* How many gates the track has. 0: there is none */
@@ -38,6 +39,12 @@ int wg_racing_signs(const wg_racing *r, int64_t ms, wg_signs *out);
 
 /* What is to be told at ms. 0: nothing is */
 int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out);
+
+/* What is told over the picture, of learning a track. 0: nothing is */
+int wg_racing_heading(const wg_racing *r, wg_told *out);
+
+/* A track is being learned: Learn track is on, or a game is chosen and there is none. */
+int wg_racing_learning(const wg_racing *r);
 
 /* What is called out at ms: as wg_timed_calls. */
 int wg_racing_calls(const wg_racing *r, int64_t ms);

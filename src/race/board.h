@@ -9,7 +9,7 @@
 #include "race/race.h"
 #include "race/told.h"
 
-/* Learning, that there is no track, and the end of a race are told in the place of the lap; TIME is the whole race's then. */
+/* Learning and the end of a race are told in the place of the lap; TIME is the whole race's then. */
 enum { WG_LAP, WG_TIME, WG_NEXT, WG_LAST, WG_BEST, WG_BEST3, WG_ITEMS };
 
 #define WG_RACED 3              /* races told below each other */

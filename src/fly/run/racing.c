@@ -31,14 +31,28 @@ static void end_game(wg_racing *r, int64_t ms) {
 /* A game against the clock is chosen, and there is a track for it. */
 static int in_game(const wg_racing *r) { return wg_game_timed(&r->now.game) && !r->race.learning && r->race.route.n; }
 
+static int is_to_learn(const wg_racing *r) { return r->now.learn || (r->now.game.kind && !r->race.route.n); }
+
+static void begin_learning(wg_racing *r) {
+    wg_race_learn(&r->race);
+    wg_message_tell(&r->message, WG_LEARNING);
+}
+
+static void end_learning(wg_racing *r) {
+    wg_race_give_up(&r->race);
+    wg_message_tell(&r->message, WG_NO_MESSAGE);
+}
+
 static void obey_switches(wg_racing *r, int64_t ms) {
     wg_switches next = r->now;
     wg_desk_switches(r->desk, &next);
+    const int asked = next.learn && !r->now.learn;
     if (next.game.kind != r->now.game.kind) end_game(r, ms);
     r->now = next;
     wg_race_of(&r->race, r->now.game.laps);
-    if (r->now.learn && !r->race.learning) wg_race_learn(&r->race);
-    if (!r->now.learn && r->race.learning) wg_race_give_up(&r->race);
+    const int learn = is_to_learn(r);
+    if (asked || (learn && !r->race.learning)) begin_learning(r);
+    if (!learn && r->race.learning) end_learning(r);
 }
 
 #define IN_A_LINE 10            /* sights, so that none is cut off (TG_LIMIT_LOG_LINE) */
@@ -67,6 +81,7 @@ static void take_passes(wg_racing *r, const wg_flight *f, int64_t known, int64_t
         r->now.learn = 0;
         r->records = (wg_records){ 0 };         /* they were flown on another track, as was the game that may still be shown */
         r->play = (wg_play){ 0 };
+        wg_message_tell(&r->message, WG_READY);
         wg_desk_records(r->desk, &r->records);
         wg_desk_learned(r->desk, &r->race.route);
         wg_log_info("the track is learned: %d gates", r->race.route.n);
@@ -78,7 +93,8 @@ void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms) {
     wg_race_wait(&r->race, ms);
     wg_pass_see(&r->passes, f, ms);
     take_passes(r, f, ms, ms);
-    play_on(r, in_game(r) && !r->now.menu, ms);
+    wg_message_wait(&r->message, !r->now.menu, ms);
+    play_on(r, in_game(r) && !r->now.menu && !r->message.what, ms);
 }
 
 void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms) {
@@ -96,7 +112,7 @@ static int next_gate(const wg_racing *r, int64_t ms) {
     return r->race.laps.running ? r->race.laps.next : 0;
 }
 
-int wg_racing_needs_track(const wg_racing *r) { return (r->now.game.kind || r->now.numbers) && !r->race.learning && !r->race.route.n; }
+int wg_racing_needs_track(const wg_racing *r) { return r->now.numbers && !r->race.learning && !r->race.route.n; }
 
 int wg_racing_gates(const wg_racing *r) { return r->race.route.n; }
 
@@ -112,6 +128,10 @@ int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out) {
     else wg_board_make(&r->race, ms, out);
     return 1;
 }
+
+int wg_racing_heading(const wg_racing *r, wg_told *out) { return wg_message_words(&r->message, r->race.route.n, out); }
+
+int wg_racing_learning(const wg_racing *r) { return r->race.learning; }
 
 int wg_racing_calls(const wg_racing *r, int64_t ms) { return wg_timed_calls(&r->play.timed, ms); }
 

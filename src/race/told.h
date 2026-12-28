@@ -1,5 +1,5 @@
 /*
- * told.h — one thing that is told beside the picture: a word and a number or a time.
+ * told.h — one thing that is told beside or over the picture: a word and a number or a time.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -12,10 +12,11 @@
 enum { WG_PLAIN, WG_GOOD, WG_BAD };
 typedef struct { char label[16], value[12]; int tone; } wg_told;
 
-#define WG_NEWS_MS 3000         /* so long something to be glad of is told */
+#define WG_NEWS_MS 3000         /* so long news and what is told over the picture are told */
 
 void wg_tell(wg_told *t, const char *label, int tone);
 void wg_tell_count(wg_told *t, const char *label, int count, int tone);
+void wg_tell_gates(wg_told *t, const char *label, int gates, int tone);
 
 /* A time, ms; none, 0, is not told. */
 void wg_tell_time(wg_told *t, const char *label, double ms, int tone);

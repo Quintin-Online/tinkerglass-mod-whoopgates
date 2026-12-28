@@ -16,6 +16,11 @@ void wg_tell_count(wg_told *t, const char *label, int count, int tone) {
     snprintf(t->value, sizeof t->value, "%d", count);
 }
 
+void wg_tell_gates(wg_told *t, const char *label, int gates, int tone) {
+    wg_tell(t, label, tone);
+    snprintf(t->value, sizeof t->value, "%d GATE%s", gates, gates == 1 ? "" : "S");
+}
+
 static unsigned whole(double hundredths) { return (unsigned)fmin(fmax(hundredths, 0), LONGEST); }
 
 static void write_seconds(wg_told *t, unsigned all) { snprintf(t->value, sizeof t->value, "%u.%02u", all / 100, all % 100); }

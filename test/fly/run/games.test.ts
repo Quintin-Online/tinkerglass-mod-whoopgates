@@ -46,13 +46,9 @@ test("opening the menu ends a game without a record, and closing it begins the n
   assert.equal(g.records(), "");
 });
 
-test("without a track no game begins", () => {
-  assert.deepEqual(goggles({}, []).ask(GOES, calls(2000), shows(2000), ["racing_track"]).slice(1), [SILENT, "no numbers / [NO TRACK]|", "needed 0"]);
-});
-
 test("while a track is learned there is no game; once it is, the first one begins, and the records of the old track are gone", () => {
   const g = goggles({ learn: 1 }, [B, C], "0 0 9\n");
-  const said = g.ask(GOES, calls(2000), shows(2000), fly(10000, A, B, A), see(17400), calls(17500), shows(17500));
+  const said = g.ask(GOES, calls(2000), shows(2000), fly(10000, A, B, A), see(17400), see(20400), calls(20400), shows(20400));
   assert.deepEqual([said[1], said[2], said.at(-2), said.at(-1)], [SILENT, "no numbers / [LEARNING 0]|", "3", "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0]"]);
   assert.deepEqual([g.saved(), g.records()], [`${A} ${B}\n`, "0 0 0 0\n"]);
 });

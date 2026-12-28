@@ -195,15 +195,15 @@ test("Gate numbers puts a gate's number over the picture, only when it is on", a
 /** What Home and the mod's page say. */
 const said = (status: string) => ["tone", "value", "detail"].map((k) => new RegExp(`^${k}=(.*)$`, "m").exec(status)?.[1]);
 
-test("a game without a track: the status says what to do, until Learn track is on", async () => {
-  const p = fly(racing({ game: "Practice" }));
+test("Gate numbers without a track: the status says what to do; a game learns it, and the status says how", async () => {
+  const p = fly(racing({ numbers: 1 }));
   await until("the status", () => said(p.status())[1] === "No track yet");
   assert.deepEqual(said(p.status()), ["amber", "No track yet", "Switch Learn track on and fly the track once"]);
-  await until("the times' place", () => (drawn(p.pane, LEFT_BAR)?.white ?? 0) > 100);
-  assert.equal(readFileSync(conf(p.g.root), "utf8"), "game=Practice\n");
-  writeFileSync(conf(p.g.root), "game=Practice\nlearn=1\n");
-  await until("the status again", () => said(p.status())[1] === "On");
-  assert.deepEqual(said(p.status()), ["green", "On", "Looking for the gates' AprilTags"]);
+  assert.equal(readFileSync(conf(p.g.root), "utf8"), "numbers=1\n");
+  writeFileSync(conf(p.g.root), "game=Practice\n");
+  await until("the status again", () => said(p.status())[1] === "Learning the track");
+  assert.deepEqual(said(p.status()), ["green", "Learning the track", "Fly through all gates once, then through the first one again"]);
+  await until("the words over the picture and the box beside it", () => (drawn(p.pane, VIDEO)?.white ?? 0) > 1000 && drawn(p.pane, LEFT_BAR)!.white > 100);
 });
 
 test("with a track the status says how many gates it has", async () => {

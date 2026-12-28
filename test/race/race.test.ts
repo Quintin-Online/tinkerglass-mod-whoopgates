@@ -16,18 +16,16 @@ const ask = (track: number[], ...cmds: Cmd[]) => f.ask(["race_new", track], ...c
 const says = (track: number[], s: number, ...cmds: Cmd[]) => ask(track, ...cmds, board(s)).at(-1)!;
 const lap = (from: number): Cmd[] => [pass(A, from), pass(B, from + 4), pass(C, from + 8)];
 
-test("without a track the board says so", () => assert.equal(says([], 1), "[NO TRACK]|"));
-
-test("a track is learned by flying it once, and lap 1 begins with its last gate", () => {
-  const said = ask([], ["race_learn"], board(1), pass(A, 10), pass(B, 14), board(15), pass(C, 18), pass(B, 19, PAST), pass(A, 22), board(23.5));
-  assert.deepEqual(said, ["", "[LEARNING 0]|", "0", "0", "[LEARNING 2]|", "0", "0", "1 7 307 823", "[LAP 1][TIME 1.50][NEXT 2]|"]);
+test("a track is learned by flying it once, and lap 1 begins at its first gate the next time", () => {
+  const said = ask([], ["race_learn"], board(1), pass(A, 10), pass(B, 14), board(15), pass(C, 18), pass(B, 19, PAST), pass(A, 22), board(23.5), pass(B, 26), board(27), pass(A, 34), board(35.5));
+  assert.deepEqual(said, ["", "[LEARNING 0]|", "0", "0", "[LEARNING 2]|", "0", "0", "1 7 307 823", "[LAP 1][TIME 0.00][NEXT 1]|", "0 7 307 823", "[LAP 1][TIME 0.00][NEXT 1]|", "0 7 307 823", "[LAP 1][TIME 1.50][NEXT 2]|"]);
 });
 
 test("a track learned anew takes the place of the old one, and its laps", () => {
   const said = ask(TRACK, ...lap(10), pass(A, 22), ["race_learn"], board(23), pass(C, 30), board(30.5), pass(B, 34), pass(C, 38), board(39));
   assert.equal(said[4], "", "learning begins");
   assert.deepEqual([said[5], said[7]], ["[LEARNING 0]|", "[LEARNING 1]|"]);
-  assert.deepEqual(said.slice(8), ["0 7 307 823", "1 823 307", "[LAP 1][TIME 1.00][NEXT 2]|"], "until then the old one stays");
+  assert.deepEqual(said.slice(8), ["0 7 307 823", "1 823 307", "[LAP 1][TIME 0.00][NEXT 1]|"], "until then the old one stays");
 });
 
 test("before the first gate the clock stands", () => assert.equal(says(TRACK, 5), "[LAP 1][TIME 0.00][NEXT 1]|"));
@@ -82,7 +80,6 @@ test("learning begins with no gate, and one flown past is not learned", () => {
 test("learning given up leaves the track there was, and its times, but not the lap that was flown", () => {
   const said = ask(TRACK, ...lap(10), pass(A, 22), ["race_learn"], pass(C, 30), ["race_give_up"], board(31), pass(A, 40), board(41));
   assert.deepEqual([said[7], said.at(-1)], ["[LAP 2][TIME 0.00][NEXT 1]|[LAST 12.00][BEST 12.00 good]", "[LAP 2][TIME 1.00][NEXT 2]|[LAST 12.00][BEST 12.00 good]"]);
-  assert.equal(says([], 31, ["race_learn"], pass(C, 30), ["race_give_up"]), "[NO TRACK]|");
 });
 
 const UNSURE = 2, OF_3: Cmd = ["race_of", [3]], wait = (s: number): Cmd => ["race_wait", [s * 1000]];
@@ -139,9 +136,9 @@ test("another number of laps ends the race and its result, the same number does 
   assert.equal(left(says(TRACK, 19, OF_3, ...lap(10), OF_3)), "[LAP 1][TIME 9.00][NEXT 1]");
 });
 
-test("the lap that ends the learning begins the race, of as many laps as before", () => {
-  const said = ask(TRACK, OF_3, ...laps3(10), pass(A, 46), ["race_learn"], pass(A, 60), pass(B, 64), pass(A, 68), board(69), pass(B, 72), pass(A, 76), pass(B, 80), pass(A, 84), pass(B, 88), pass(A, 92), board(93));
-  assert.deepEqual([left(said[15]), left(said.at(-1)!)], ["[LAP 1][TIME 1.00][NEXT 2]", "[FINISH][TIME 24.00]"]);
+test("a race over the track just learned is of as many laps as before", () => {
+  const said = ask(TRACK, OF_3, ...laps3(10), pass(A, 46), ["race_learn"], pass(A, 60), pass(B, 64), pass(A, 68), board(69), pass(A, 70), pass(B, 72), pass(A, 76), pass(B, 80), pass(A, 84), pass(B, 88), pass(A, 92), board(93));
+  assert.deepEqual([left(said[15]), left(said.at(-1)!)], ["[LAP 1][TIME 0.00][NEXT 1]", "[FINISH][TIME 22.00]"]);
 });
 
 test("what says nothing does not end what is told", () => assert.equal(says(TRACK, 15.5, pass(A, 10), pass(B, 14, PAST), pass(C, 15, PAST)), "[LAP 1][TIME 5.50][MISSED 2 bad]|"));

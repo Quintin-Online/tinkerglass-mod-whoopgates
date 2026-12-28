@@ -36,12 +36,12 @@ test("Game on Practice shows the board: laps over the saved track", () => {
   assert.match(said[4], /^no numbers \/ \[LAP 2\]\[TIME 0\.\d\d\]\[NEXT 2\]\|\[LAST 9\.00 good\]\[BEST 9\.00 good\]$/);
 });
 
-test("Learn track learns, saves the track, switches itself off, and lap 1 is on its way", () => {
+test("Learn track learns, saves the track, switches itself off, and lap 1 begins at the first gate", () => {
   const g = goggles({ learn: 1, game: "Practice", numbers: 1 });
   const said = g.ask(switched(1, 1, 1), shows(1000), fly(10000, A, B), shows(15000), fly(16000, C, A), see(20400), shows(20500), switched(0, 1, 1));
   assert.deepEqual([said[0], said[1]], ["seen", "no numbers / [LEARNING 0]|"]);
   assert.equal(said[3], `${A} / [LEARNING 1]|`, "B is known a little after it was flown through");
-  assert.match(said[6], new RegExp(`^${A} ${B}\\* ${C} / \\[LAP 1\\]\\[TIME \\d\\.\\d\\d\\]\\[NEXT 2\\]\\|$`));
+  assert.match(said[6], new RegExp(`^${A}\\* ${B} ${C} / \\[LAP 1\\]\\[TIME 0\\.00\\]\\[NEXT 1\\]\\|$`));
   assert.equal(said[7], "seen");
   assert.equal(g.saved(), `${A} ${B} ${C}\n`);
   assert.deepEqual(g.settings(), "learn=0\ngame=Practice\nnumbers=1\n", "the other switches stay");
@@ -58,8 +58,8 @@ test("a track that cannot be saved is flown all the same, and is not learned aga
   chmodSync(g.data, 0o555);
   try {
     const said = g.ask(switched(1, 1, 0), fly(10000, A, B, A), see(17400), shows(17500), switched(0, 1, 0), shows(18000));
-    assert.match(said[3], /LAP 1.*NEXT 2/);
-    assert.match(said[5], /LAP 1.*NEXT 2/);
+    assert.match(said[3], /LAP 1.*NEXT 1/);
+    assert.match(said[5], /LAP 1.*NEXT 1/);
     assert.match(readFileSync(join(g.root, device.paths.log, device.files.log), "utf8"), /the track cannot be saved: Permission denied/);
   } finally { chmodSync(g.data, 0o755); }
 });
@@ -71,7 +71,7 @@ test("when Learn track cannot be switched off it is taken as off all the same, a
   try {
     const said = g.ask(switched(1, 1, 0), fly(10000, A, B, A), see(17400), switched(0, 1, 0), ["racing_wait", [700]], see(18000), shows(18100));
     assert.equal(said[3], "seen");
-    assert.match(said.at(-1)!, /LAP 1.*NEXT 2/, "nor is another track learned after the next look at the switches");
+    assert.match(said.at(-1)!, /LAP 1.*NEXT 1/, "nor is another track learned after the next look at the switches");
     assert.equal(g.settings(), "learn=1\ngame=Practice\n");
     const log = textOf(join(g.root, device.paths.log, device.files.log));
     assert.match(log, /Learn track cannot be switched off: Permission denied/);
@@ -84,13 +84,11 @@ test("the switches are heard without a picture too", () => {
   assert.deepEqual(g.ask(switched(0, 1, 0), ["racing_set", [], g.conf, "game=Off"], ["racing_switched", [0, 0, 0, 0, 1000, 1]], shows(1000)).slice(2), ["seen", "no numbers / no board"]);
 });
 
-test("a game or Gate numbers without a track needs one, and leaves Learn track to the pilot", () => {
-  for (const [on, race, numbers, shown] of [[{ game: "Practice" }, 1, 0, "[NO TRACK]|"], [{ game: "Race", laps: 3 }, 3, 0, "[NO TRACK]|"], [{ numbers: 1 }, 0, 1, "no board"]] as const) {
-    const g = goggles(on), before = g.settings();
-    assert.deepEqual(g.ask(switched(0, race, numbers), shows(1000), TOLD), ["seen", `no numbers / ${shown}`, "needed 0"], before);
-    assert.equal(g.settings(), before);
-    assert.doesNotMatch(textOf(join(g.root, device.paths.log, device.files.log)), /track/, "none is no damaged one");
-  }
+test("Gate numbers without a track needs one, and leaves Learn track to the pilot", () => {
+  const g = goggles({ numbers: 1 }), before = g.settings();
+  assert.deepEqual(g.ask(switched(0, 0, 1), shows(1000), TOLD), ["seen", "no numbers / no board", "needed 0"]);
+  assert.equal(g.settings(), before);
+  assert.doesNotMatch(g.log(), /track/, "none is no damaged one");
 });
 
 test("Game on Race ends with the last lap, on Practice it goes on; Off and on again begins anew", () => {
@@ -102,7 +100,7 @@ test("Game on Race ends with the last lap, on Practice it goes on; Off and on ag
 });
 
 test("while a track is learned, with one, or without a game and Gate numbers none is needed", () => {
-  assert.deepEqual(goggles({ game: "Practice", learn: 1 }).ask(switched(1, 1, 0), see(1000), TOLD).at(-1), "not needed 0");
+  assert.deepEqual(goggles({ game: "Practice", learn: 1 }).ask(switched(1, 1, 0), see(1000), TOLD).at(-1), "not needed 0, learning");
   assert.deepEqual(goggles({ game: "Practice" }, [A, B]).ask(switched(0, 1, 0), TOLD).at(-1), "not needed 2");
   assert.deepEqual(goggles({ numbers: 1 }, [A, B, C]).ask(switched(0, 0, 1), TOLD).at(-1), "not needed 3");
   assert.deepEqual(goggles({}).ask(switched(0, 0, 0), TOLD).at(-1), "not needed 0");
@@ -113,14 +111,14 @@ test("a track just learned is told with its gates", () => {
 });
 
 test("Learn track switched off by hand before the lap is flown: there is no track then", () => {
-  const g = goggles({ game: "Practice", learn: 1 });
-  assert.deepEqual(g.ask(switched(1, 1, 0), ["racing_set", [], g.conf, "game=Practice;learn=0"], switched(0, 1, 0), shows(1000), switched(0, 1, 0)).slice(2), ["seen", "no numbers / [NO TRACK]|", "seen"]);
+  const g = goggles({ learn: 1 });
+  assert.deepEqual(g.ask(switched(1, 0, 0), ["racing_set", [], g.conf, "learn=0"], switched(0, 0, 0), shows(1000), TOLD).slice(2), ["seen", "no numbers / no board", "not needed 0"]);
 });
 
 test("a damaged track is none, and the log says so", () => {
   const g = goggles({ game: "Practice" });
   writeFileSync(join(g.data, contract.store.track), "rubbish\n");
-  assert.equal(g.ask(switched(0, 1, 0), TOLD).at(-1), "needed 0");
+  assert.equal(g.ask(switched(0, 1, 0), TOLD).at(-1), "not needed 0, learning");
   assert.match(readFileSync(join(g.root, device.paths.log, device.files.log), "utf8"), /the saved track cannot be read/);
 });
 
@@ -232,8 +230,9 @@ test("when the flight begins anew, what was seen before it is not told of", () =
 
 test("a track just learned is not learned again while the switches cannot be read yet", () => {
   const g = goggles({ learn: 1, game: "Practice" });
-  const said = f.ask({ TG_ROOT: g.root, TG_CURRENT_DIR: "/current", SEARCH_HOLDS: "60" }, ["racing", [0], g.data], switched(1, 1, 0), fly(10000, A, B, A), ...Array.from({ length: 60 }, (_, i): Cmd[] => [see(17400 + i), ["racing_wait", [3]]]).flat(), switched(0, 1, 0), shows(18000), ["racing_close"]);
-  assert.match(said.at(-2)!, /LAP 1.*NEXT 2/);
+  const said = f.ask({ TG_ROOT: g.root, TG_CURRENT_DIR: "/current", SEARCH_HOLDS: "60" }, ["racing", [0], g.data], switched(1, 1, 0), fly(10000, A, B, A), ...Array.from({ length: 60 }, (_, i): Cmd[] => [see(17400 + i), ["racing_heading"], ["racing_wait", [3]]]).flat(), switched(0, 1, 0), shows(18000), ["racing_close"]);
+  assert.match(said.at(-2)!, /LAP 1.*NEXT 1/);
+  assert.deepEqual([...new Set(said.filter((s) => s.startsWith("[")))], ["[TRACK READY 2 GATES good]"], "and that is all the pilot is told");
 });
 
 test("with Debug log the log says where the drone was seen last, for a gate it was not told to fly through", () => {

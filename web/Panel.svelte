@@ -78,9 +78,10 @@
     <summary>How to play</summary>
     <ol class="how">
       <li>Print the PDF, put the AprilTags up and calibrate the lens. Then switch <strong>Show gates</strong> on.</li>
-      <li>Switch <strong>Learn track</strong> on and fly through all gates once, and then through the first one again.</li>
       <li>Choose a <strong>Game</strong> in the goggles' menu and close it.</li>
+      <li>The first time you see LEARNING TRACK: fly through all gates once, and then through the first one again. After TRACK READY you can play.</li>
     </ol>
+    <p>The track stays saved. When you have moved the gates, switch <strong>Learn track</strong> on.</p>
     <ul class="how">
       <li><strong>Race</strong>: 3, 5 or 10 laps against the clock. It starts and ends at the first gate, and your last races stay on the left.</li>
       <li><strong>Practice</strong>: laps without an end.</li>

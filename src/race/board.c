@@ -49,7 +49,6 @@ static void tell_races(const wg_race *r, wg_board *b) {
 void wg_board_make(const wg_race *r, int64_t ms, wg_board *out) {
     memset(out, 0, sizeof *out);
     if (r->learning) { wg_tell_count(&out->item[WG_LAP], "LEARNING", r->so_far.n, WG_PLAIN); return; }
-    if (!r->route.n) { wg_tell(&out->item[WG_LAP], "NO TRACK", WG_PLAIN); return; }
     if (wg_race_finished(r)) tell_finish(r, out);
     else tell_lap(r, ms, out);
     tell_times(r, ms, out);

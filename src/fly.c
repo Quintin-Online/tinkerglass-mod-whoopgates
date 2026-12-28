@@ -160,7 +160,8 @@ static void take_search(work *w, const wg_video *v, int64_t now) {
 static void draw_all(work *w, const wg_video *v, int64_t now) {
     wg_board board;
     wg_signs signs;
-    const wg_shown_race race = { .signs = wg_racing_signs(&w->racing, now, &signs) ? &signs : NULL, .board = wg_racing_board(&w->racing, now, &board) ? &board : NULL, .calls = wg_racing_calls(&w->racing, now) };
+    wg_told heading;
+    const wg_shown_race race = { .signs = wg_racing_signs(&w->racing, now, &signs) ? &signs : NULL, .board = wg_racing_board(&w->racing, now, &board) ? &board : NULL, .heading = wg_racing_heading(&w->racing, &heading) ? &heading : NULL, .calls = wg_racing_calls(&w->racing, now) };
     wg_overlay_draw(&w->overlay, &w->flight, v, &race, &w->cost);
 }
 
@@ -170,6 +171,7 @@ static void say_on(const folders *f, const wg_racing *r) {
     const int gates = wg_racing_gates(r);
     snprintf(track, sizeof track, "Track with %d gate%s", gates, gates == 1 ? "" : "s");
     if (wg_racing_needs_track(r)) wg_status_say(f->status, "amber", "No track yet", "Switch Learn track on and fly the track once", 0);
+    else if (wg_racing_learning(r)) wg_status_say(f->status, "green", "Learning the track", "Fly through all gates once, then through the first one again", 0);
     else wg_status_say(f->status, "green", "On", gates ? track : "Looking for the gates' AprilTags", 0);
 }
 
