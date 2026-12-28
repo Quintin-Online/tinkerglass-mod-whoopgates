@@ -6,7 +6,7 @@
 #ifndef WHOOPGATES_LOOKS_H
 #define WHOOPGATES_LOOKS_H
 
-#include "draw/neon.h"
+#include "draw/canvas.h"
 #include "race/board.h"
 
 #define WG_LOOK_WIDE 220        /* a box, pixels */

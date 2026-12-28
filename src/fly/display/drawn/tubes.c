@@ -3,6 +3,7 @@
 
 #include <math.h>
 
+#include "draw/neon.h"
 #include "draw/shape.h"
 #include "fly/follow/turning.h"
 

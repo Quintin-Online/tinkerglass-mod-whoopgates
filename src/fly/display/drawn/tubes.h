@@ -6,7 +6,7 @@
 #ifndef WHOOPGATES_TUBES_H
 #define WHOOPGATES_TUBES_H
 
-#include "draw/neon.h"
+#include "draw/canvas.h"
 #include "fly/follow/flight.h"
 
 /* Draws the gates as they stand at ms; dx, dy: from a pixel of the picture to its place on the canvas, beside which nothing is drawn. How many. */

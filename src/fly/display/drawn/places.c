@@ -7,7 +7,10 @@
 
 #define ASIDE 10                /* pixels from the panel's side */
 #define TOP 30
+#define FIRST_MARK (WG_DRAWN + 1)       /* they take turns: what is kept has another mark than what was before (wg_canvas_keep) */
+#define OTHER_MARK (WG_DRAWN + 2)
 #define RACES_TOP (TOP + WG_LOOK_HIGH + WG_LOOK_APART)
+_Static_assert(RACES_TOP / WG_TILE >= WG_TILES(TOP + WG_LOOK_HIGH), "the lap's box, drawn for each picture, shares no tile with the races, which stay");
 
 /* The boxes as they are kept. */
 typedef struct { wg_canvas lap, times, races; } canvases;
@@ -20,30 +23,77 @@ static canvases canvases_of(wg_places *p) {
     };
 }
 
-static void draw(const wg_board *b, int all, const canvases *to) {
+/* Takes over what is told now. Whether that is something else. */
+static int other(void *told, const void *now, size_t n) {
+    if (!memcmp(told, now, n)) return 0;
+    memcpy(told, now, n);
+    return 1;
+}
+
+/* Draws the lap's box anew when what it tells, but for its time, is not what it told. */
+static void renew_lap(wg_places *p, const wg_board *b, const canvases *to) {
+    wg_told now[WG_LAST];
+    memcpy(now, b->item, sizeof now);
+    memset(now[WG_TIME].value, 0, sizeof now[WG_TIME].value);
+    if (!other(p->told.item, now, sizeof now)) return;
     wg_canvas_wipe(&to->lap);
+    wg_look_lap(b, &to->lap);
+}
+
+/* The same for the times and the races. 1: they are drawn anew. */
+static int renew_long(wg_places *p, const wg_board *b, int all, const canvases *to) {
+    const int times = other(&p->told.item[WG_LAST], &b->item[WG_LAST], (WG_ITEMS - WG_LAST) * sizeof *b->item), races = other(p->told.raced, b->raced, sizeof b->raced);
+    if (!times && !races && all == p->all) return 0;
+    p->all = all;
     wg_canvas_wipe(&to->times);
     wg_canvas_wipe(&to->races);
-    wg_look_lap(b, &to->lap);
     wg_look_times(b, &to->times);
     wg_look_races(b, all, &to->races);
+    return 1;
 }
 
-/* Draws the boxes anew when what they tell is not what they told. */
-static void renew(wg_places *p, const wg_board *b, int all, const canvases *to) {
-    wg_board told = *b;
-    memset(told.item[WG_TIME].value, 0, sizeof told.item[WG_TIME].value);
-    if (all == p->all && !memcmp(&told, &p->told, sizeof told)) return;
-    p->told = told;
-    p->all = all;
-    draw(b, all, to);
+/* Where the box at the panel's right side begins, x. */
+static int right_of(const wg_canvas *c) { return c->w - ASIDE - WG_LOOK_WIDE; }
+
+/* Whether no tile has both a box and the picture, where the gates are drawn. */
+static int apart(const wg_canvas *c, int left, int right) {
+    return left >= WG_TILES(ASIDE + WG_LOOK_WIDE) * WG_TILE && c->w - right <= right_of(c) / WG_TILE * WG_TILE;
 }
 
-void wg_places_draw(wg_places *p, const wg_board *b, const wg_canvas *c, int beside) {
+/* mark: as wg_canvas_keep. */
+static void put(const wg_canvas *c, const wg_canvas *box, int x, int y, uint8_t mark) {
+    wg_stamp(c, box, x, y);
+    wg_canvas_keep(c, (wg_box){ x, y, x + box->w, y + box->h }, mark);
+}
+
+/* All but the lap: what stays the same for long. */
+static void put_long(const wg_canvas *c, const canvases *kept, uint8_t mark) {
+    put(c, &kept->times, right_of(c), TOP, mark);
+    put(c, &kept->races, ASIDE, RACES_TOP, mark);
+}
+
+static void stay(wg_places *p, const wg_canvas *c, const canvases *kept) {
+    p->mark = p->mark == FIRST_MARK ? OTHER_MARK : FIRST_MARK;
+    put_long(c, kept, p->mark);
+    p->stay = 1;
+}
+
+void wg_places_leave(wg_places *p, const wg_canvas *c) {
+    if (p->stay) wg_canvas_drop(c);
+    p->stay = 0;
+}
+
+void wg_places_begin(wg_places *p, const wg_board *b, const wg_canvas *c, int left, int right) {
     const canvases kept = canvases_of(p);
-    renew(p, b, beside >= ASIDE + WG_LOOK_WIDE, &kept);
+    const int can_stay = b && apart(c, left, right), anew = b && renew_long(p, b, left >= ASIDE + WG_LOOK_WIDE, &kept);
+    if (b) renew_lap(p, b, &kept);
+    if (anew || !can_stay) wg_places_leave(p, c);
+    if (can_stay && !p->stay) stay(p, c, &kept);
+}
+
+void wg_places_draw(wg_places *p, const wg_board *b, const wg_canvas *c) {
+    const canvases kept = canvases_of(p);
     wg_stamp(c, &kept.lap, ASIDE, TOP);
-    wg_stamp(c, &kept.times, c->w - ASIDE - WG_LOOK_WIDE, TOP);
-    wg_stamp(c, &kept.races, ASIDE, RACES_TOP);
+    if (!p->stay) put_long(c, &kept, WG_DRAWN);
     wg_look_time(b, c, ASIDE, TOP);
 }

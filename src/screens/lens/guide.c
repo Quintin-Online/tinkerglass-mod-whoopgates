@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "draw/neon.h"
 #include "lens/calibrate.h"
 #include "screens/lens/drone.h"
 

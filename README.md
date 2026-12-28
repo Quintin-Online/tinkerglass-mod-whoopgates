@@ -139,7 +139,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3300 of 3302, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3357 of 3359, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|
@@ -149,7 +149,7 @@ The host tests reach 99.9 % of the lines in `src/` (3300 of 3302, counted with g
 | `src/course/` | the gates, and the number of the AprilTag that stands for each |
 | `src/lens/` | the lens: its model, the calibration, the saved file |
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand; `swing/`: how the camera turned, from the whole picture |
-| `src/draw/` | the gates' shapes and their glow, characters and words, the finish's flags |
+| `src/draw/` | what is drawn on, and where something is on it; the gates' shapes and their glow, characters and words, the finish's flags |
 | `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, `layer/` it is on, and what is `drawn/`: the gates, their numbers and the times; `run/`: its pace, its priority, its clocks, its cost, its status and its switch |
 | `src/race/` | the race, its switches and what is told of it; `passes/`: whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; `track/`: the race track and its file; `laps/`: the laps over it and their times |
 | `src/log/` | what the mod writes to the goggles' log |

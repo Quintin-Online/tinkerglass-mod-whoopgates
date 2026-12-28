@@ -6,7 +6,7 @@
 #ifndef WHOOPGATES_NUMBERS_H
 #define WHOOPGATES_NUMBERS_H
 
-#include "draw/neon.h"
+#include "draw/canvas.h"
 #include "fly/follow/flight.h"
 #include "race/race.h"
 

@@ -7,7 +7,7 @@
 #define WHOOPGATES_FLIGHT_H
 
 #include "course/course.h"
-#include "draw/neon.h"
+#include "draw/canvas.h"
 #include "fly/follow/track.h"
 #include "lens/lens.h"
 #include "see/markers/find.h"

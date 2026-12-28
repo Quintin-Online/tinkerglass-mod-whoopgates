@@ -1,5 +1,5 @@
 /*
- * places.h — what is told of a race, on the panel: where its boxes stand; they are drawn once and kept.
+ * places.h — what is told of a race, on the panel: where its boxes stand; they are drawn once and kept, those beside the picture on the canvas too.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -14,10 +14,18 @@ typedef struct { uint32_t px[WG_LOOK_HIGH][WG_LOOK_WIDE]; uint8_t tiles[WG_TILES
 /* As many of them as there is room for below each other. */
 typedef struct { uint32_t px[WG_LOOK_RACES_HIGH][WG_LOOK_WIDE]; uint8_t tiles[WG_TILES(WG_LOOK_RACES_HIGH)][WG_TILES(WG_LOOK_WIDE)]; } wg_column;
 
-/* All of them, without the time that runs, and what they tell, of all the races or only the last: when that changes they are drawn anew. All zero: they tell nothing */
-typedef struct { wg_board told; int all; wg_place lap, times; wg_column races; } wg_places;
+/* All of them, without the time that runs, and what they tell, of all the races or only the last: what changes is drawn anew.
+ * stay: the times and the races are kept on the canvas; mark: what with last (wg_canvas_keep). All zero: they tell nothing */
+typedef struct { wg_board told; int all, stay; uint8_t mark; wg_place lap, times; wg_column races; } wg_places;
 
-/* At the panel's upper corners: beside a 4:3 picture in its black bars. beside: how wide such a bar is, pixels: without room there only the last race is told of those before. */
-void wg_places_draw(wg_places *p, const wg_board *b, const wg_canvas *c, int beside);
+/* Before the gates are drawn: what is to be told, NULL: nothing. left, right: how wide the black bars beside the picture are, pixels: without room in the left one only the last race is told of those before.
+ * Beside the picture the times and the races are put on the canvas and stay, until they tell something else. */
+void wg_places_begin(wg_places *p, const wg_board *b, const wg_canvas *c, int left, int right);
+
+/* After them: the rest of it. At the panel's upper corners, beside a 4:3 picture in its black bars. */
+void wg_places_draw(wg_places *p, const wg_board *b, const wg_canvas *c);
+
+/* What of them is kept on the canvas is wiped. */
+void wg_places_leave(wg_places *p, const wg_canvas *c);
 
 #endif

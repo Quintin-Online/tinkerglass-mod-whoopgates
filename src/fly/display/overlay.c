@@ -17,6 +17,7 @@ void wg_overlay_place(wg_overlay *o, int place) {
 
 void wg_overlay_close(wg_overlay *o) {
     if (o->pane) wg_pane_close(o->pane);
+    wg_places_leave(&o->places, &o->canvas);
     free(o->canvas.px);
     free(o->canvas.tiles);
     o->pane = NULL;
@@ -46,9 +47,10 @@ void wg_overlay_draw(wg_overlay *o, const wg_flight *f, const wg_video *v, const
     wg_canvas_wipe(&o->canvas);
     at = wg_cost_part(cost, WG_WIPE, at);
     const int64_t seen = tgc_mono_ms() + TG_FLY_AHEAD_MS + (int64_t)(cost->usual[WG_DRAW] + cost->usual[WG_SHOW]);
+    wg_places_begin(&o->places, race->board, &o->canvas, v->dx, o->canvas.w - v->dx - v->w);
     const int gates = wg_tubes_draw(f, seen, &o->canvas, v->dx, v->dy);
     if (race->signs) wg_numbers_draw(f, seen, race->signs, &o->canvas, v->dx, v->dy);
-    if (race->board) wg_places_draw(&o->places, race->board, &o->canvas, v->dx);
+    if (race->board) wg_places_draw(&o->places, race->board, &o->canvas);
     wg_cost_part(cost, WG_TUBES, at);
     wg_cost_add(cost, WG_DRAW, wg_clock_now() - from);
     show(o, gates, gates || race->board, cost);
@@ -57,5 +59,6 @@ void wg_overlay_draw(wg_overlay *o, const wg_flight *f, const wg_video *v, const
 void wg_overlay_clear(wg_overlay *o, wg_cost *cost) {
     if (!o->lit) return;
     wg_canvas_wipe(&o->canvas);
+    wg_places_leave(&o->places, &o->canvas);
     show(o, 0, 0, cost);
 }

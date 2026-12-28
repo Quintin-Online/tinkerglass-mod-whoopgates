@@ -3,6 +3,7 @@
 
 #include <math.h>
 
+#include "draw/neon.h"
 #include "lens/calibrate.h"
 #include "see/markers/pose.h"
 

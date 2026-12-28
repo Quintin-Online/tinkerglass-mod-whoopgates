@@ -1225,6 +1225,148 @@ static void on_overlay(void) {
     wg_overlay_draw(&o, &none, &v, &(wg_shown_race){ .board = &b }, &cost);
 }
 
+/* a box, mark: a canvas of 3 x 3 tiles, 40 x 40 pixels, all drawn on, of which those in the box are kept: each tile's mark and how many pixels are on it, then so when the canvas was wiped, drawn on in its middle, and left by what was kept */
+static void say_tiles(const wg_canvas *c) {
+    for (int k = 0; k < 9; k++) {
+        int n = 0;
+        for (int i = 0; i < c->w * c->h; i++) n += c->px[i] && i / c->w / WG_TILE * 3 + i % c->w / WG_TILE == k;
+        printf("%d:%d ", c->tiles[k], n);
+    }
+}
+static void draw_on(const wg_canvas *c, int from, int to) {
+    for (int y = from; y < to; y++) {
+        for (int x = from; x < to; x++) c->px[y * c->w + x] = 1;
+        wg_canvas_tell(c, y, from, to);
+    }
+}
+static void on_kept(void) {
+    uint32_t px[40 * 40] = { 0 };
+    uint8_t tiles[9] = { 0 };
+    const wg_canvas c = { px, tiles, 40, 40 };
+    draw_on(&c, 0, 40);
+    wg_canvas_keep(&c, (wg_box){ (int)num[0], (int)num[1], (int)num[2], (int)num[3] }, (uint8_t)num[4]);
+    say_tiles(&c);
+    wg_canvas_wipe(&c);
+    say_tiles(&c);
+    draw_on(&c, 16, 32);
+    wg_canvas_drop(&c);
+    say_tiles(&c);
+}
+
+/* What is told in a film: each letter is a picture. =: as before; t: the time runs on; b: another best lap; r: one race more was flown, after three none; n: another gate is next; 4, 6, 9: the bars beside the picture are 240 wide, 232, or there are none; w: the left one 240, the right one 144 */
+typedef struct { int ms, best, races, next, beside, right; } scene;
+static void scene_next(scene *s, char how) {
+    s->ms += how == 't';
+    s->best += how == 'b';
+    if (how == 'r') s->races = (s->races + 1) % (WG_RACED + 1);
+    s->next += how == 'n';
+    if (how == '4' || how == '6' || how == '9') s->right = s->beside = how == '4' ? 240 : how == '6' ? 232 : 0;
+    if (how == 'w') { s->beside = 240; s->right = 144; }
+}
+static void scene_tell(wg_told *t, const char *label, const char *form, unsigned n) {
+    strcpy(t->label, label);
+    snprintf(t->value, sizeof t->value, form, n % 100);
+}
+static void scene_board(const scene *s, wg_board *b) {
+    memset(b, 0, sizeof *b);
+    scene_tell(&b->item[WG_LAP], "LAP", "%u", 2);
+    scene_tell(&b->item[WG_TIME], "TIME", "4.%02u", (unsigned)s->ms);
+    scene_tell(&b->item[WG_NEXT], "NEXT", "%u", (unsigned)s->next);
+    scene_tell(&b->item[WG_LAST], "BEST", "6.%02u", (unsigned)s->best);
+    for (int i = 0; i < s->races; i++) {
+        scene_tell(&b->raced[i].race, "RACE", "%u", (unsigned)i + 1);
+        scene_tell(&b->raced[i].total, "TOTAL", "2%u.18", (unsigned)i);
+        scene_tell(&b->raced[i].best, "BEST LAP", "7.%02u", (unsigned)(s->best + i));
+    }
+}
+/* A gate's glow at picture i, right up to the picture's sides. */
+static void scene_glow(const scene *s, const wg_canvas *c, int i) {
+    const wg_bead bead[] = { { s->beside, 60 + i % 5 * 150, 20 }, { c->w - s->right, 100 + i % 3 * 200, 20 } };
+    wg_neon_tube(c, (wg_box){ s->beside, 0, c->w - s->right, c->h }, bead, 2, 0, 0x0040ff);
+}
+/* The overlay's buffers are not given back when it is closed: that call crashes in DJI's library (hal.h). It is no leak to tell of. */
+#ifdef __SANITIZE_ADDRESS__
+#include <sanitizer/lsan_interface.h>
+#define NOT_GIVEN_BACK(what) do { __lsan_disable(); what; __lsan_enable(); } while (0)
+#else
+#define NOT_GIVEN_BACK(what) what
+#endif
+
+/* What the panel shows, as the display's stand-in left it; NULL: nothing. */
+static uint32_t *panel_px(int w, int h) {
+    static uint32_t px[1920 * 1080];
+    FILE *f = fopen(getenv("WG_PANE"), "r");
+    const size_t n = f ? fread(px, 4, (size_t)w * (size_t)h, f) : 0;
+    if (f) fclose(f);
+    return n == (size_t)w * (size_t)h ? px : NULL;
+}
+/* whether the panel shows what this looks like when all of it is drawn from nothing; w: how wide the panel is; told: whether there is a race; i: the glow, less than 0: none */
+static int as_new(const scene *s, int w, int told, int i) {
+    static uint32_t px[1920 * 1080];
+    static uint8_t tiles[WG_TILES(1920) * WG_TILES(1080)];
+    static wg_places anew;
+    const wg_canvas c = { px, tiles, w, 1080 };
+    const size_t size = (size_t)c.w * (size_t)c.h * sizeof *px;
+    const uint32_t *is = panel_px(c.w, c.h);
+    wg_board b;
+    memset(px, 0, size);
+    memset(tiles, 0, sizeof tiles);
+    memset(&anew, 0, sizeof anew);
+    scene_board(s, &b);
+    wg_places_begin(&anew, told ? &b : NULL, &c, s->beside, s->right);
+    if (i >= 0) scene_glow(s, &c, i);
+    if (told) wg_places_draw(&anew, &b, &c);
+    return is && !memcmp(is, px, size);
+}
+
+/* pictures: a scene's, and -: no race; x: no picture; o: closed and opened again. For each whether the panel shows it as new. m: a red pixel in the lap's box, the times' and the first race's on the canvas; ?: in which of them it still is, on the canvas and on the panel */
+static void on_overlay_film(void) {
+    static const int at[3][2] = { { 120, 180 }, { 1800, 70 }, { 120, 280 } };
+    static wg_overlay o;
+    static wg_flight none;
+    static wg_cost cost;
+    scene s = { .beside = 240, .right = 240 };
+    wg_board b;
+    wg_overlay_place(&o, 1);
+    for (const char *p = words[1]; *p; p++) {
+        if (*p == 'm') { for (int i = 0; i < 3; i++) o.canvas.px[at[i][1] * 1920 + at[i][0]] = 0xffff0000; continue; }
+        if (*p == '?') {
+            const uint32_t *is = panel_px(1920, 1080);
+            for (int i = 0; i < 3; i++) printf("%d%d ", o.canvas.px[at[i][1] * 1920 + at[i][0]] == 0xffff0000, is[at[i][1] * 1920 + at[i][0]] == 0xffff0000);
+            continue;
+        }
+        if (*p == 'o') wg_overlay_close(&o);
+        NOT_GIVEN_BACK(wg_overlay_fit(&o, 1920, 1080));
+        scene_next(&s, *p);
+        scene_board(&s, &b);
+        if (*p == 'x') wg_overlay_clear(&o, &cost);
+        else wg_overlay_draw(&o, &none, &(wg_video){ .dx = s.beside, .w = 1920 - s.beside - s.right }, &(wg_shown_race){ .board = *p == '-' ? NULL : &b }, &cost);
+        printf("%d", as_new(&s, 1920, *p != '-' && *p != 'x', -1));
+    }
+}
+
+/* how wide the panel is, at most 1920; a scene's pictures with a glow in each: whether the panel shows it as new */
+static void on_glow_film(void) {
+    static uint32_t px[1920 * 1080];
+    static uint8_t tiles[WG_TILES(1920) * WG_TILES(1080)];
+    static wg_places kept;
+    static wg_cost cost;
+    const wg_canvas c = { px, tiles, (int)num[0], 1080 };
+    wg_pane *on = wg_pane_open(c.w, c.h, 1);
+    scene s = { .beside = 240, .right = 240 };
+    wg_board b;
+    for (int i = 0; words[1][i]; i++) {
+        scene_next(&s, words[1][i]);
+        scene_board(&s, &b);
+        wg_canvas_wipe(&c);
+        wg_places_begin(&kept, &b, &c, s.beside, s.right);
+        scene_glow(&s, &c, i);
+        wg_places_draw(&kept, &b, &c);
+        wg_pane_show(on, &c, &cost);
+        printf("%d", as_new(&s, c.w, 1, i));
+    }
+}
+
 static wg_places places;
 /* A red pixel in the middle of each box as it is kept. */
 static void on_places_mark(void) { places.lap.px[WG_LOOK_HIGH / 2][WG_LOOK_WIDE / 2] = places.times.px[WG_LOOK_HIGH / 2][WG_LOOK_WIDE / 2] = 0xffff0000; }
@@ -1257,7 +1399,9 @@ static void on_places(void) {
     uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
     const wg_canvas c = { px, tiles, w, h };
     for (int i = 0; i < w * h; i++) px[i] = (uint32_t)strtoul(words[3], NULL, 16);
-    wg_places_draw(&places, &b, &c, (int)num[2]);
+    places.stay = 0;            /* on another canvas */
+    wg_places_begin(&places, &b, &c, (int)num[2], (int)num[2]);
+    wg_places_draw(&places, &b, &c);
     for (int x = (int)num[3]; num[5] && x < (int)num[4]; x++) {
         int most = 0;
         for (int y = (int)num[5]; y < (int)num[6]; y++) most = px[y * w + x] >> 24 == 255 && (int)(px[y * w + x] >> 8 & 255) > most ? (int)(px[y * w + x] >> 8 & 255) : most;
@@ -1607,7 +1751,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "overlay", on_overlay }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "overlay", on_overlay }, { "overlay_film", on_overlay_film }, { "glow_film", on_glow_film }, { "kept", on_kept }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

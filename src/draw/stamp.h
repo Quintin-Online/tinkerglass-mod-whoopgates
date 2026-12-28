@@ -6,7 +6,7 @@
 #ifndef WHOOPGATES_STAMP_H
 #define WHOOPGATES_STAMP_H
 
-#include "draw/neon.h"
+#include "draw/canvas.h"
 
 /* x, y: where the drawing's upper left corner comes; what of it is beside the canvas is left out. */
 void wg_stamp(const wg_canvas *c, const wg_canvas *drawing, int x, int y);

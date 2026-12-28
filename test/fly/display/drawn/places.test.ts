@@ -58,12 +58,12 @@ test("the best time is green, a missed gate red with its label", () => {
   assert.ok(told.right.green > 100 && told.right.red === 0 && told.left.red > look("LAP,4,0,TIME,14.20,0,MISSED,,2", "").left.red + 50 && told.left.green === 0, JSON.stringify(told));
 });
 
-test("only the running time is drawn anew while nothing else changes", () => {
+test("a box is drawn anew when something in it changes, but for the running time", () => {
   const time = (t: string) => LEFT.replace("14.20", t), [before, ran, lap, times] = [time("14.20"), time("14.36"), LEFT.replace("LAP,4", "LAP,5"), RIGHT.replace("LAST,15.70", "LAST,14.40")];
   const red = (...then: [string, string]) => { const got = after([before, RIGHT], "mark", then).at(-1)!; return [got.left.red, got.right.red]; };
   assert.deepEqual(red(ran, RIGHT), [1, 1]);
-  assert.deepEqual(red(lap, RIGHT), [0, 0]);
-  assert.deepEqual(red(before, times), [0, 0]);
+  assert.deepEqual(red(lap, RIGHT), [0, 1]);
+  assert.deepEqual(red(before, times), [1, 0]);
 });
 
 test("what was told before leaves no trace", () => {
@@ -90,6 +90,8 @@ test("a race's number, whole time and best lap are each told", () => {
   assert.ok(is.white > look(LEFT, RIGHT).left.white + 300);
   assert.deepEqual(raced(races([1000, "99:59.99", "99:59.99"])).left.box, is.box, "also the longest");
 });
+
+test("a bar just as wide as a box and its distance from the side is enough for all the races", () => assert.deepEqual(raced(races(ONE, TWO, THREE), { bar: 230 }), raced(races(ONE, TWO, THREE))));
 
 test("without a bar beside the picture only the last race is told", () => {
   for (const bar of [0, 229]) assert.deepEqual(raced(races(ONE, TWO, THREE), { bar }), raced(races(THREE)), `${bar}`);
@@ -133,6 +135,18 @@ test("each box has a bright line on top, but for its round corners", () => {
 test("over a gate's glow, which tints only the letters' soft edges, they are written as clearly", () => {
   const over = read(f.ask(["places", [W, H], LEFT, RIGHT, "ff0040ff"])[0]), alone = look(LEFT, RIGHT);
   for (const side of ["left", "right"] as const) assert.ok(alone[side].white > 300 && Math.abs(over[side].white - alone[side].white) <= 0.05 * alone[side].white, `${side}: ${alone[side].white}, over a glow ${over[side].white}`);
+});
+
+test("on a panel smaller than the boxes only what fits is drawn", () => {
+  for (const [w, h] of [[200, 100], [100, 300], [240, 230]]) {
+    const { left, right } = read(f.ask(["places", [w, h, 0], LEFT, RIGHT, "0", races(ONE, TWO, THREE)])[0]);
+    for (const { box } of [left, right]) assert.ok(box[0] >= 0 && box[2] < w && box[3] < h, `${w} ${h}: ${box}`);
+  }
+});
+
+test("where there is no room beside each other the times are on top of the lap", () => {
+  const times = "LAST,15.70,1", { left, right } = look(LEFT, times, 240);
+  assert.ok(left.green + right.green > 0.9 * look(LEFT, times).right.green);
 });
 
 test("on a narrower panel the boxes keep to the edges", () => {

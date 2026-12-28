@@ -6,7 +6,7 @@ import { textOf } from "./files.ts";
 import type { Flight } from "./flight.ts";
 import { putAr } from "./unit.ts";
 
-export type Cmd = [string, ...number[][]];
+export type Cmd = [string, ...(number[] | string)[]];
 export const AR = "dji.arhome_service";
 
 /** Asks on goggles whose AR service runs; props: other ones. */

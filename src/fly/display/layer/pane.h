@@ -7,7 +7,7 @@
 #ifndef WHOOPGATES_PANE_H
 #define WHOOPGATES_PANE_H
 
-#include "draw/neon.h"
+#include "draw/canvas.h"
 #include "fly/run/cost.h"
 
 typedef struct wg_pane wg_pane;

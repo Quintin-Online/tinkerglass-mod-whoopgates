@@ -121,6 +121,15 @@ static int take(wg_pane *p) {
     return i;
 }
 
+/* What a buffer shows of something kept that is no longer there is to be written over, also when its mark comes again. */
+static void outdate(wg_pane *p, const wg_canvas *c) {
+    const int n = WG_TILES(p->w) * WG_TILES(p->h);
+    for (int i = 0; i < BUFFERS; i++) {
+        uint8_t *tiles = p->buffer[i].tiles;
+        for (int k = 0; k < n; k++) tiles[k] = tiles[k] > WG_DRAWN && tiles[k] != c->tiles[k] ? WG_DRAWN : tiles[k];
+    }
+}
+
 int wg_pane_show(wg_pane *p, const wg_canvas *c, wg_cost *cost) {
     double at = wg_cost_mark(cost);
     const int i = take(p);
@@ -134,6 +143,7 @@ int wg_pane_show(wg_pane *p, const wg_canvas *c, wg_cost *cost) {
         }
     }
     memcpy(tiles, c->tiles, (size_t)WG_TILES(p->w) * (size_t)WG_TILES(p->h));
+    outdate(p, c);
     wg_lines_done();
     at = wg_cost_part(cost, WG_COPY_OUT, at);
     void *d = p->buffer[i].desc;
