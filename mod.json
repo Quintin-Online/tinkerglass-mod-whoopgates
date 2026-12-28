@@ -31,20 +31,29 @@
     "network": ">=0.3.0 <1.0.0"
   },
   "config": {
-    "race": {
+    "game": {
       "type": "enum",
-      "label": "Race",
+      "label": "Game",
       "default": "Off",
-      "options": ["Off", "Practice", "3 laps", "5 laps", "10 laps"],
+      "options": ["Off", "Practice", "Race"],
       "live": true,
       "help": "Times your laps over the saved track. A race starts at the first gate and ends there after its last lap; Practice has no end. It needs a saved track: use Learn track first."
+    },
+    "laps": {
+      "type": "enum",
+      "label": "Laps",
+      "default": "3",
+      "options": ["3", "5", "10"],
+      "live": true,
+      "when": { "game": "Race" },
+      "help": "How many laps a race has. Another number begins a new race."
     },
     "numbers": {
       "type": "bool",
       "label": "Gate numbers",
       "default": false,
       "live": true,
-      "help": "Shows each gate's place in the track above it, also with Race off. It needs a saved track: use Learn track first."
+      "help": "Shows each gate's place in the track above it, also with Game off. It needs a saved track: use Learn track first."
     },
     "learn": {
       "type": "bool",

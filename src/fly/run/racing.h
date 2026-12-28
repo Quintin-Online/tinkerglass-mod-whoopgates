@@ -26,7 +26,7 @@ void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms);
 /* There is no picture to follow: learning begins anew. A lap goes on: the picture may be back soon. */
 void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms);
 
-/* Race or Gate numbers is on, there is no track, and none is being learned. */
+/* A game or Gate numbers is on, there is no track, and none is being learned. */
 int wg_racing_needs_track(const wg_racing *r);
 
 /* How many gates the track has. 0: there is none */

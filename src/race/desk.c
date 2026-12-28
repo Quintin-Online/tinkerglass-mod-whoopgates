@@ -15,8 +15,8 @@
 
 #define LOOK_MS 500             /* a switch is heard after so long at most */
 
-enum { LEARN, RACE, NUMBERS, KEYS };
-static const char *const keys[KEYS] = { [LEARN] = "learn", [RACE] = "race", [NUMBERS] = "numbers" };
+enum { LEARN, GAME, LAPS, NUMBERS, KEYS };
+static const char *const keys[KEYS] = { [LEARN] = "learn", [GAME] = "game", [LAPS] = "laps", [NUMBERS] = "numbers" };
 
 /* lock: all below it. learned: Learn track is told as off, until its setting is; to_save: route is */
 struct wg_desk {
@@ -34,11 +34,10 @@ static void save(const wg_desk *d, const wg_route *r) {
     if (wg_setting_save(keys[LEARN], 0) < 0) wg_log_error("Learn track cannot be switched off: %s", strerror(errno));
 }
 
-/* Race says Off, Practice or, as in "3 laps", how many. */
 static wg_switches read_switches(void) {
     wg_value is[KEYS];
     wg_settings(KEYS, keys, is);
-    return (wg_switches){ .learn = wg_is_on(is[LEARN]), .race = is[RACE][0] && strcmp(is[RACE], "Off") != 0, .laps = atoi(is[RACE]), .numbers = wg_is_on(is[NUMBERS]) };
+    return (wg_switches){ .learn = wg_is_on(is[LEARN]), .numbers = wg_is_on(is[NUMBERS]), .game = wg_game_of(is[GAME], is[LAPS]) };
 }
 
 static void look(wg_desk *d) {

@@ -162,13 +162,13 @@ function racing(on: Record<string, number | string>, track: number[] = []): Setu
 }
 const conf = (root: string) => join(root, device.paths.config, "whoopgates.conf");
 
-test("Race shows the times beside the picture, also without a gate, and takes them away again", async () => {
-  const p = fly({ ...racing({ race: "Practice" }, [7, 307]), memory: Buffer.alloc(1440 * 1080, 110) });
+test("a race shows the times beside the picture, also without a gate, and takes them away again", async () => {
+  const p = fly({ ...racing({ game: "Practice" }, [7, 307]), memory: Buffer.alloc(1440 * 1080, 110) });
   await until("the times", () => (drawn(p.pane, LEFT_BAR)?.white ?? 0) > 300);
   assert.deepEqual([drawn(p.pane, VIDEO)!.n, drawn(p.pane, RIGHT_BAR)!.n], [0, 0], "none before the first lap, and nothing over the picture");
-  writeFileSync(conf(p.g.root), "race=Off\n");
+  writeFileSync(conf(p.g.root), "game=Off\n");
   await until("them gone", () => drawn(p.pane, LEFT_BAR)!.n === 0);
-  writeFileSync(conf(p.g.root), "race=3 laps\n");
+  writeFileSync(conf(p.g.root), "game=Race\nlaps=3\n");
   await until("them back", () => drawn(p.pane, LEFT_BAR)!.n > 0);
   putVideo(p.g.root, { on: false });
   await until("them gone with the picture", () => drawn(p.pane, LEFT_BAR)!.n === 0);
@@ -186,13 +186,13 @@ test("Gate numbers puts a gate's number over the picture, only when it is on", a
 /** What Home and the mod's page say. */
 const said = (status: string) => ["tone", "value", "detail"].map((k) => new RegExp(`^${k}=(.*)$`, "m").exec(status)?.[1]);
 
-test("Race without a track: the status says what to do, until Learn track is on", async () => {
-  const p = fly(racing({ race: "Practice" }));
+test("a game without a track: the status says what to do, until Learn track is on", async () => {
+  const p = fly(racing({ game: "Practice" }));
   await until("the status", () => said(p.status())[1] === "No track yet");
   assert.deepEqual(said(p.status()), ["amber", "No track yet", "Switch Learn track on and fly the track once"]);
   await until("the times' place", () => (drawn(p.pane, LEFT_BAR)?.white ?? 0) > 100);
-  assert.equal(readFileSync(conf(p.g.root), "utf8"), "race=Practice\n");
-  writeFileSync(conf(p.g.root), "race=Practice\nlearn=1\n");
+  assert.equal(readFileSync(conf(p.g.root), "utf8"), "game=Practice\n");
+  writeFileSync(conf(p.g.root), "game=Practice\nlearn=1\n");
   await until("the status again", () => said(p.status())[1] === "On");
   assert.deepEqual(said(p.status()), ["green", "On", "Looking for the gates' AprilTags"]);
 });

@@ -19,7 +19,7 @@ void wg_racing_begin(wg_racing *r) { wg_pass_begin(&r->passes); }
 
 static void obey_switches(wg_racing *r) {
     wg_desk_switches(r->desk, &r->now);
-    wg_race_of(&r->race, r->now.laps);
+    wg_race_of(&r->race, r->now.game.laps);
     if (r->now.learn && !r->race.learning) wg_race_learn(&r->race);
     if (!r->now.learn && r->race.learning) wg_race_give_up(&r->race);
 }
@@ -72,7 +72,7 @@ static int next_gate(const wg_race *r) {
     return r->laps.running ? r->laps.next : 0;
 }
 
-int wg_racing_needs_track(const wg_racing *r) { return (r->now.race || r->now.numbers) && !r->race.learning && !r->race.route.n; }
+int wg_racing_needs_track(const wg_racing *r) { return (r->now.game.kind || r->now.numbers) && !r->race.learning && !r->race.route.n; }
 
 int wg_racing_gates(const wg_racing *r) { return r->race.route.n; }
 
@@ -83,7 +83,7 @@ int wg_racing_signs(const wg_racing *r, wg_signs *out) {
 }
 
 int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out) {
-    if (!r->now.race && !r->race.learning) return 0;
+    if (!r->now.game.kind && !r->race.learning) return 0;
     wg_board_make(&r->race, ms, out);
     return 1;
 }
