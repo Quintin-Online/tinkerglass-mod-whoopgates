@@ -9,7 +9,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include "app.h"
+#include "log/log.h"
 #include "see/picture/half.h"
 #include "see/picture/lines.h"
 #include "see/picture/memory.h"
@@ -77,12 +77,12 @@ wg_panel *wg_panel_open(void) {
     char path[TGC_PATH_MAX];
     wg_memory ranges = { 0 };
     if (ranges_read(&ranges) < 0) {
-        tgc_log('E', WG_APP, "the picture is not read: it is not known what is memory (%s)", TG_MEMORY_RANGES);
+        wg_log_error("the picture is not read: it is not known what is memory (%s)", TG_MEMORY_RANGES);
         return NULL;
     }
     int memory = open(tgc_path(path, sizeof path, TG_PATH_DEV_MEM), O_RDONLY | O_CLOEXEC);
     if (memory < 0) {
-        tgc_log('E', WG_APP, "cannot open the panel's memory: %s", strerror(errno));
+        wg_log_error("cannot open the panel's memory: %s", strerror(errno));
         return NULL;
     }
     wg_panel *p = calloc(1, sizeof *p);
@@ -97,7 +97,7 @@ static uint64_t bytes(const wg_video *v) { return (uint64_t)v->stride * (uint64_
 /* Whether the picture may be read: all of it is memory. */
 static int in_memory(wg_panel *p, const wg_video *v) {
     if (wg_memory_holds(&p->ranges, v->address, bytes(v))) return 1;
-    if (!p->refused++) tgc_log('E', WG_APP, "the picture is not in the goggles' memory: %llx to %llx", (unsigned long long)v->address, (unsigned long long)(v->address + bytes(v) - 1));
+    if (!p->refused++) wg_log_error("the picture is not in the goggles' memory: %llx to %llx", (unsigned long long)v->address, (unsigned long long)(v->address + bytes(v) - 1));
     return 0;
 }
 
@@ -116,7 +116,7 @@ int wg_panel_look(wg_panel *p, wg_video *v) {
 int wg_panel_place(wg_panel *p) {
     const char *order = layer_has(p->plane, "plane 5 -", "order: ");
     const int menus = order ? atoi(order + strlen("order: ")) : 0, place = menus && menus != 2 ? 2 : 1;
-    if (menus && menus != p->menus) tgc_log('I', WG_APP, "DJI's menus at place %d%s: the gates go to place %d", menus, menus < 0 ? " (dropped by the display)" : "", place);
+    if (menus && menus != p->menus) wg_log_info("DJI's menus at place %d%s: the gates go to place %d", menus, menus < 0 ? " (dropped by the display)" : "", place);
     p->menus = menus;
     return place;
 }

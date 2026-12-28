@@ -12,7 +12,6 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "app.h"
 #include "config/setting.h"
 #include "fly/display/layer/ar.h"
 #include "fly/display/overlay.h"
@@ -28,6 +27,7 @@
 #include "fly/run/status.h"
 #include "fly/run/switch.h"
 #include "lens/keep.h"
+#include "log/log.h"
 #include "screens/shared/notice.h"
 #include "see/picture/panel.h"
 #include "see/swing/swing.h"
@@ -52,7 +52,7 @@ static int folders_find(folders *f) {
 }
 
 static int fails(const folders *f, const char *why, const char *do_this) {
-    tgc_log('E', WG_APP, "gates are not shown: %s", why);
+    wg_log_error("gates are not shown: %s", why);
     wg_status_say(f->status, "amber", why, do_this, 1);        /* not red: that looks like a crash */
     return 1;
 }
@@ -186,7 +186,7 @@ static void draw_over(const folders *f, work *w, const wg_video *v, int64_t now)
 
 /* A picture of another size than the last, or the first. 0, or what main returns */
 static int resized(const folders *f, work *w, view *p) {
-    tgc_log('I', WG_APP, "picture %d x %d on a panel of %d x %d", p->v.w, p->v.h, p->v.panel_w, p->v.panel_h);
+    wg_log_info("picture %d x %d on a panel of %d x %d", p->v.w, p->v.h, p->v.panel_w, p->v.panel_h);
     p->fits = fit(w, f, &p->v);
     return p->fits > 0 ? p->fits : 0;
 }
@@ -227,7 +227,7 @@ int main(int argc, char **argv) {
     folders f;
     static work w;
     if (argc != 2 || strcmp(argv[1], "toggle") || folders_find(&f) < 0) {
-        tgc_log('E', WG_APP, "Show gates is started from the console");
+        wg_log_error("Show gates is started from the console");
         return 1;
     }
     const pid_t other = wg_switch_running(f.state);
@@ -238,7 +238,7 @@ int main(int argc, char **argv) {
     sigaction(SIGHUP, &on, NULL);
     for (int i = 0; i < (int)(sizeof CRASHES / sizeof *CRASHES); i++) signal(CRASHES[i], on_crash);
     const int killed = wg_switch_killed(f.state);
-    if (wg_switch_on(f.state) < 0) tgc_log('W', WG_APP, "the switch cannot show that the gates are on");
+    if (wg_switch_on(f.state) < 0) wg_log_warning("the switch cannot show that the gates are on");
     int result = show_gates(&f, &w, killed);
     give_back(&w);
     if (w.no_lens) tell_lens(&f);

@@ -5,12 +5,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 #include "app.h"
+#include "log/log.h"
 #include "screens/gates/frame.h"
 #include "screens/gates/gates.h"
 #include "screens/gates/generate.h"
 #include "screens/shared/console.h"
 #include "tg_ui.h"
-#include "tgc.h"
 
 
 /* WG_BACK or WG_CLOSE, as the user leaves */
@@ -32,7 +32,7 @@ static int run(tg_ui *ui) {
 int main(void) {
     tg_ui *ui = tg_ui_open_popup(WG_APP);
     if (!ui) {
-        tgc_log('E', WG_APP, "cannot show the Design gates screen");
+        wg_log_error("cannot show the Design gates screen");
         return 1;
     }
     tg_ui_key_sounds(ui);

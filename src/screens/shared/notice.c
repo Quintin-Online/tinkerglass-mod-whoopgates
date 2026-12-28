@@ -4,6 +4,7 @@
 #include <unistd.h>
 
 #include "app.h"
+#include "log/log.h"
 #include "tg_contract.h"
 #include "tg_ui.h"
 #include "tgc.h"
@@ -25,7 +26,7 @@ int wg_notice_wait(const volatile sig_atomic_t *end) {
 void wg_notice_show(const char *title, const char *text) {
     tg_ui *ui = tg_ui_open_popup_at(WG_APP, 0, 0, TG_UI_W, TG_UI_H);
     if (!ui) {
-        tgc_log('W', WG_APP, "cannot show the message: %s", title);
+        wg_log_warning("cannot show the message: %s", title);
         return;
     }
     tg_ui_key_sounds(ui);

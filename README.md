@@ -138,7 +138,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3279 of 3281, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3300 of 3302, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|
@@ -151,6 +151,7 @@ The host tests reach 99.9 % of the lines in `src/` (3279 of 3281, counted with g
 | `src/draw/` | the gates' shapes and their glow, characters and words, the finish's flags |
 | `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, `layer/` it is on, and what is `drawn/`: the gates, their numbers and the times; `run/`: its pace, its priority, its clocks, its cost, its status and its switch |
 | `src/race/` | the race, its switches and what is told of it; `passes/`: whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; `track/`: the race track and its file; `laps/`: the laps over it and their times |
+| `src/log/` | what the mod writes to the goggles' log |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |
 | `third_party/napa` | NAPA, with only the tag family the gates use |

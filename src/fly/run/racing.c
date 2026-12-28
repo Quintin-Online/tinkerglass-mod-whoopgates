@@ -2,11 +2,10 @@
 #include "fly/run/racing.h"
 
 #include <stddef.h>
-#include <stdio.h>
 
-#include "app.h"
+#include "log/log.h"
+#include "log/long_line.h"
 #include "race/passes/path.h"
-#include "tgc.h"
 
 #define ALL_OPEN_MS 1000        /* so long after its last sight every pass is told (race/passes/pass.c) */
 
@@ -32,11 +31,11 @@ static void tell_sights(int number, const wg_trail *from_these) {
     const wg_sight *seen[WG_TRAIL];
     const int n = wg_path_sights(from_these, seen);
     for (int from = 0; from < n; from += IN_A_LINE) {
-        char text[IN_A_LINE * 40];
-        int len = 0;
-        for (int i = from; i < n && i < from + IN_A_LINE && len < (int)sizeof text; i++)       /* it is cut off when the numbers are too long */
-            len += snprintf(text + len, sizeof text - (size_t)len, "%s%d %.0f %.0f %.0f", i > from ? ", " : "", (int)(seen[0]->ms - seen[i]->ms), seen[i]->at[0], seen[i]->at[1], seen[i]->at[2]);
-        tgc_log('I', WG_APP, "AprilTag %d was seen, ms before and mm: %s", number, text);
+        wg_long_line l = { 0 };
+        wg_long_line_add(&l, "AprilTag %d was seen, ms before and mm: ", number);
+        for (int i = from; i < n && i < from + IN_A_LINE; i++)
+            wg_long_line_add(&l, "%s%d %.0f %.0f %.0f", i > from ? ", " : "", (int)(seen[0]->ms - seen[i]->ms), seen[i]->at[0], seen[i]->at[1], seen[i]->at[2]);
+        wg_log_info("%s", l.text);
     }
 }
 
@@ -44,12 +43,12 @@ static void tell_sights(int number, const wg_trail *from_these) {
 static void take_passes(wg_racing *r, const wg_flight *f, int64_t known, int64_t ms) {
     wg_pass p;
     while (wg_pass_next(&r->passes, f, known, &p)) {
-        tgc_log('I', WG_APP, "AprilTag %d out of view near its gate: %s", p.number, wg_pass_said[p.verdict]);
+        wg_log_info("AprilTag %d out of view near its gate: %s", p.number, wg_pass_said[p.verdict]);
         if (r->debug && p.verdict != WG_THROUGH) tell_sights(p.number, &r->passes.told);
         if (!wg_race_pass(&r->race, &p, ms)) continue;
         r->now.learn = 0;
         wg_desk_learned(r->desk, &r->race.route);
-        tgc_log('I', WG_APP, "the track is learned: %d gates", r->race.route.n);
+        wg_log_info("the track is learned: %d gates", r->race.route.n);
     }
 }
 

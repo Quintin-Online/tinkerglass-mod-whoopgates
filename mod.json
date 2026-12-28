@@ -141,6 +141,7 @@
       "sheets": {
         "src": [
           "src/sheets.c",
+          "src/log/*.c",
           "src/print/*.c",
           "src/course/*.c",
           "third_party/napa/napa_core.c"

@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 
-#include "app.h"
+#include "log/log.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -40,7 +40,7 @@ wg_search *wg_search_begin(void) {
     pthread_mutex_init(&s->lock, NULL);
     const int opened = wg_look_open(&s->look);
     if (!opened && pthread_create(&s->thread, NULL, work, s) == 0) return s;
-    if (opened != -1) tgc_log('E', WG_APP, "cannot search the picture: no memory or no thread");
+    if (opened != -1) wg_log_error("cannot search the picture: no memory or no thread");
     if (!opened) wg_look_close(&s->look);
     pthread_mutex_destroy(&s->lock);
     free(s);

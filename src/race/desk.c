@@ -8,8 +8,8 @@
 #include <string.h>
 #include <time.h>
 
-#include "app.h"
 #include "config/setting.h"
+#include "log/log.h"
 #include "race/track/saved.h"
 #include "tgc.h"
 
@@ -30,8 +30,8 @@ struct wg_desk {
 };
 
 static void save(const wg_desk *d, const wg_route *r) {
-    if (wg_route_save(d->folder, r) < 0) tgc_log('E', WG_APP, "the track cannot be saved: %s", strerror(errno));
-    if (wg_setting_save(keys[LEARN], 0) < 0) tgc_log('E', WG_APP, "Learn track cannot be switched off: %s", strerror(errno));
+    if (wg_route_save(d->folder, r) < 0) wg_log_error("the track cannot be saved: %s", strerror(errno));
+    if (wg_setting_save(keys[LEARN], 0) < 0) wg_log_error("Learn track cannot be switched off: %s", strerror(errno));
 }
 
 /* Race says Off, Practice or, as in "3 laps", how many. */
@@ -80,7 +80,7 @@ static void *work(void *desk) {
 wg_desk *wg_desk_open(const char *folder, wg_route *saved) {
     wg_desk *d = calloc(1, sizeof *d);
     if (!d) return NULL;
-    if (wg_route_load(folder, saved) < 0) tgc_log('W', WG_APP, "the saved track cannot be read");
+    if (wg_route_load(folder, saved) < 0) wg_log_warning("the saved track cannot be read");
     snprintf(d->folder, sizeof d->folder, "%s", folder);
     pthread_condattr_t clock;
     pthread_condattr_init(&clock);

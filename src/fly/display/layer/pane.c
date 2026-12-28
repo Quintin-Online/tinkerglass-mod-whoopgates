@@ -10,12 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "app.h"
 #include "fly/display/layer/hal.h"
+#include "log/log.h"
 #include "see/picture/lines.h"
-#include "tgc.h"
 
-#define LOG(level, ...) tgc_log(level, WG_APP, __VA_ARGS__)
 #define BUFFERS 3
 #define REFUSED_ERROR 25        /* refused in a row, about half a second of pictures; one now and then is not missed: the next follows */
 
@@ -50,7 +48,7 @@ static int buffer_open(wg_pane *p, int i) {
     if (!d || !p->buffer[i].tiles) return -1;
     int r = p->hal->mem_alloc(p->ion, &WG_FRAME(void *, d, WG_FRAME_MEM), size, 0x80, 0, 0);
     if (!r) r = p->hal->mem_map(WG_FRAME(void *, d, WG_FRAME_MEM), &at);
-    if (r || !at) { LOG('E', "no memory for the overlay: %d", r); return -1; }
+    if (r || !at) { wg_log_error("no memory for the overlay: %d", r); return -1; }
     p->buffer[i].at = at;
     p->buffer[i].turn = 0;
     memset(at, 0, size);
@@ -71,8 +69,8 @@ void wg_pane_place(wg_pane *p, int place) {
     const int r = p->hal->display_plane_blending_set(p->display, p->plane, &blend);
     if (!r) p->place = place;
     if (p->asked != place) {
-        if (r) LOG('E', "the overlay cannot be at place %d: %d", place, r);
-        else LOG('I', "the overlay is at place %d", place);
+        if (r) wg_log_error("the overlay cannot be at place %d: %d", place, r);
+        else wg_log_info("the overlay is at place %d", place);
     }
     p->asked = place;
 }
@@ -84,22 +82,22 @@ static int layer_open(wg_pane *p, int place) {
         r = p->hal->device_open("/dev/ion0", &none, &p->ion);
         if (!r) r = p->hal->device_start(p->ion, &none);
     }
-    if (r) { LOG('E', "no display memory: %d", r); return -1; }
+    if (r) { wg_log_error("no display memory: %d", r); return -1; }
     for (int i = 0; i < BUFFERS; i++) if (buffer_open(p, i) < 0) return -1;
     if (!p->display) {
         r = p->hal->device_open("/dev/dji_display", &none, &p->device);
         if (!r) r = p->hal->display_open(p->device, &p->display, 0);
     }
-    if (r) { LOG('E', "the display does not open: %d", r); return -1; }
+    if (r) { wg_log_error("the display does not open: %d", r); return -1; }
     int8_t plane = WG_HAL_GFX1;
     r = p->hal->display_aquire_plane(p->display, WG_HAL_BY_NUMBER, &plane);
     if (!r) p->plane = plane;
-    if (r || plane != WG_HAL_GFX1) { LOG('E', "the overlay layer is taken: %d, layer %d", r, plane); return -1; }
+    if (r || plane != WG_HAL_GFX1) { wg_log_error("the overlay layer is taken: %d, layer %d", r, plane); return -1; }
     p->place = p->asked = 0;
     wg_pane_place(p, place);
     if (!p->place) return -1;
     r = p->hal->display_register_frame_cycle_callback(p->display, p->plane, back, p);
-    if (r) LOG('E', "the overlay layer cannot be set up: %d", r);
+    if (r) wg_log_error("the overlay layer cannot be set up: %d", r);
     return r ? -1 : 0;
 }
 
@@ -143,11 +141,11 @@ int wg_pane_show(wg_pane *p, const wg_canvas *c, wg_cost *cost) {
     wg_cost_part(cost, WG_PUSH, at);
     if (!r) {
         p->in_a_row = 0;
-        if (!p->pushed++) LOG('I', "the overlay shows: %d x %d", p->w, p->h);
+        if (!p->pushed++) wg_log_info("the overlay shows: %d x %d", p->w, p->h);
         return 0;
     }
     p->refused++;
-    if (++p->in_a_row == REFUSED_ERROR) LOG('E', "the display refuses the overlay: %d", r);
+    if (++p->in_a_row == REFUSED_ERROR) wg_log_error("the display refuses the overlay: %d", r);
     pthread_mutex_lock(&p->lock);
     p->buffer[i].turn = 0;
     pthread_mutex_unlock(&p->lock);
@@ -158,6 +156,6 @@ int wg_pane_show(wg_pane *p, const wg_canvas *c, wg_cost *cost) {
 void wg_pane_close(wg_pane *p) {
     if (p->plane >= 0) p->hal->display_release_plane(p->display, p->plane);
     p->plane = -1;
-    if (p->pushed || p->refused) LOG('I', "the overlay is closed: %u shown, %u refused", p->pushed, p->refused);
+    if (p->pushed || p->refused) wg_log_info("the overlay is closed: %u shown, %u refused", p->pushed, p->refused);
     p->pushed = p->refused = p->in_a_row = 0;
 }

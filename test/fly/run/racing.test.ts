@@ -234,7 +234,7 @@ test("sights with numbers too long for a line are cut off, not written past its 
   const g = goggles({ debug: 1 });
   assert.equal(g.ask(switched(0, 0, 0), ["racing_near", [10000, A, 1e60, 1700, 1300]], ["racing_near", [10220, A, 610, 1300, 1220]], see(11000), shows(11000)).at(-1), "no numbers / no board");
   const rows = markers(g.root).slice(1);
-  assert.ok(rows.length >= 1 && rows.every((r) => r.length < 460), rows.map((r) => r.length).join());
+  assert.ok(rows.length >= 1 && rows.every((r) => r.length <= device.limits.log_line), rows.map((r) => r.length).join());
 });
 
 test("when the flight begins anew, what was seen before it is not told of", () => {

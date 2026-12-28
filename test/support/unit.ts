@@ -20,7 +20,7 @@ const PLATFORM_DIRS = ["device/sdk", "device/lib/ui", "device/runtime/common"].m
 const PLATFORM_INCLUDES = PLATFORM_DIRS.flatMap((d) => ["-isystem", d]);
 /** How the goggles' compiler is told to do arithmetic, in all that a program is made of (host/cli/src/build.ts): mod.json has the same for each. */
 const MOD_FLAGS = mod.build.bins.fly.cflags;
-export const CFLAGS = [...MOD_FLAGS, "-Wall", "-Wextra", "-Werror", "-std=gnu11", "-DTG_HOST", "-I", join(ROOT, "gen"), "-I", SRC, "-isystem", NAPA, "-isystem", ANDROID,
+export const CFLAGS = [...MOD_FLAGS, "-Wall", "-Wextra", "-Wformat-security", "-Werror", "-std=gnu11", "-DTG_HOST", "-I", join(ROOT, "gen"), "-I", SRC, "-isystem", NAPA, "-isystem", ANDROID,
                        ...PLATFORM_INCLUDES];
 /** The folders with all that a program of the tests is made of. */
 export const SOURCES = [SRC, join(ROOT, "gen"), NAPA, HERE, join(HERE, "../camera"), ...PLATFORM_DIRS];

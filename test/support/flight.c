@@ -1,7 +1,9 @@
 // Host driver for the flight tests: one command per line on stdin, numbers separated by blanks, one answer
 // line per command. SPDX-License-Identifier: AGPL-3.0-or-later
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <fcntl.h>
+#include <malloc.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -10,6 +12,7 @@
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
+#include <wchar.h>
 
 #include "../camera/noise.h"
 #include "../camera/view.h"
@@ -41,6 +44,8 @@
 #include "lens/calibrate.h"
 #include "lens/fit.h"
 #include "lens/keep.h"
+#include "log/long_line.h"
+#include "log/log.h"
 #include "print/tag.h"
 #include "race/board.h"
 #include "race/laps/laps.h"
@@ -505,6 +510,7 @@ static void on_queued(void) {
 /* gates; ms; debug: a picture that takes so long, asleep: pictures with a gate; all its time, of it work; the same of those with a gate; of how many the waiting is known, and how long it was */
 static void on_round(void) {
     wg_cost c = { .debug = (int)num[2] };
+    while (wg_clock_busy() < 20);       /* work before the picture is not the picture's */
     const wg_round began = wg_cost_begin(&c);
     tgc_sleep_ms((int)num[1]);
     wg_cost_end(&c, &began, (int)num[0]);
@@ -518,6 +524,9 @@ static void on_parts(void) {
     madvise(much, 1 << 23, MADV_NOHUGEPAGE);
     memset(much, 1, 1 << 23);           /* 2048 pages, before the first line */
     wg_cost_tell(&c, 0);
+    char *more = mmap(NULL, 1 << 18, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    madvise(more, 1 << 18, MADV_NOHUGEPAGE);
+    memset(more, 1, 1 << 18);           /* 64 pages, after it */
     for (int i = 0; i < 2; i++, c.pictures++) {
         const wg_round began = wg_cost_begin(&c);
         const double at = wg_cost_part(&c, WG_WIPE, wg_cost_turn(&c, i, wg_cost_mark(&c))), from = wg_clock_busy();
@@ -527,18 +536,59 @@ static void on_parts(void) {
     }
     wg_cost_tell(&c, 1);
     munmap(much, 1 << 23);
+    munmap(more, 1 << 18);
 }
 
-/* ms; two folders: what the real-time threads did until the second one took the first one's place, so much later */
+/* the work on each part of a picture with a gate: what is counted for the pictures with one */
+static void on_gate_parts(void) {
+    wg_cost c = { 0 };
+    const int parts = (int)(sizeof c.part / sizeof *c.part);
+    for (int i = 0; i < parts; i++) c.part[i] = num[i];
+    wg_cost_with_gate(&c, &(wg_round){ 0 });
+    for (int i = 0; i < parts; i++) printf("%s%.0f", i ? " " : "", c.gate.part[i]);
+}
+
+/* ms; two folders: what the real-time threads did until the second one took the first one's place, so much later. How long it took in all, ms */
 static void on_others(void) {
     char was[TGC_PATH_MAX];
+    const int64_t began = tgc_mono_ms();
     wg_others *o = wg_others_begin();
     tgc_sleep_ms((int)num[0]);
     snprintf(was, sizeof was, "%s.was", words[1]);
     if (rename(words[1], was) || rename(words[2], words[1])) printf("none");
     wg_others_tell(o);
+    printf("%lld", (long long)(tgc_mono_ms() - began + 1));
 }
 
+static int files_open(void) {
+    int n = 0;
+    DIR *d = opendir("/proc/self/fd");
+    while (readdir(d)) n++;
+    closedir(d);
+    return n;
+}
+
+/* how many files and bytes more are in use after the real-time threads were told of ten times, than after the first */
+static void on_others_left(void) {
+    int files = 0;
+    size_t bytes = 0;
+    for (int i = 0; i < 11; i++) {
+        wg_others_tell(wg_others_begin());
+        if (i == 0) files = files_open(), bytes = mallinfo2().uordblks + mallinfo2().hblkhd;
+    }
+    printf("%d %ld", files_open() - files, (long)(mallinfo2().uordblks + mallinfo2().hblkhd - bytes));
+}
+
+/* what was counted in 10 s, all of it known: its lines in the log */
+static void on_known(void) {
+    wg_cost c = {
+        .debug = 1, .since = tgc_mono_ms() - 10000, .pictures = 500, .unturned = 7, .wanted = 480, .read = 450, .torn = 6, .torn_found = 4,
+        .times = { 500, 500, 500, 500, 500, 500 }, .ms = { 1000, 1500, 2000, 2500, 3000, 1750 }, .longest = { 21, 11, 2, 345678 },
+        .search = { { 70, 40, 1400, 2800, 350 }, { 150, 90, 1050, 2250, 450 } },
+        .gate = { 400, 25, 200, 5200, 4400, 300, { 1040, 80, 800, 200, 40, 1600, 360, 20 } }, .idle = 100, .all = 1000, .waited = 100,
+    };
+    wg_cost_tell(&c, 3);
+}
 /* since, now, ms; debug: whether the log is due a line */
 static void on_due(void) { printf("%d", wg_cost_due(&(wg_cost){ .since = (int64_t)num[0], .debug = (int)num[2] }, (int64_t)num[1])); }
 
@@ -1034,6 +1084,30 @@ static void on_race_pass(void) {
     say_route();
 }
 
+/* i, w or e; a text for the log */
+static void on_log(void) {
+    if (words[1][0] == 'i') wg_log_info("%s %d", words[2], 1);
+    if (words[1][0] == 'w') wg_log_warning("%s %d", words[2], 2);
+    if (words[1][0] == 'e') wg_log_error("%s %d", words[2], 3);
+}
+
+/* a text, and how often it is put into a line with its number: how long the line says it is, and the line */
+static void on_long_line(void) {
+    static wg_long_line l;
+    l = (wg_long_line){ 0 };
+    for (int i = 0; i < (int)num[0]; i++) wg_long_line_add(&l, "%s%d", words[1], i);
+    printf("%d %s", l.n, l.text);
+}
+
+/* a piece that cannot be written, as no character has this number, between two that can: as long_line */
+static void on_long_line_broken(void) {
+    wg_long_line l = { 0 };
+    wg_long_line_add(&l, "ab");
+    wg_long_line_add(&l, "x%lc", (wint_t)0x7fffffff);
+    wg_long_line_add(&l, "cd");
+    printf("%d %s", l.n, l.text);
+}
+
 /* ended; the file, value and detail: whether the status was written */
 static void on_status(void) {
     remove(words[1]);
@@ -1514,7 +1588,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "markers", on_markers },
     { "follows", on_follows },
     { "searches", on_searches },
-    { "pace", on_pace }, { "with_gate", on_with_gate }, { "queued", on_queued }, { "waited", on_waited }, { "round", on_round }, { "most", on_most }, { "parts", on_parts }, { "others", on_others }, { "due", on_due }, { "pace_steps", on_pace_steps },
+    { "pace", on_pace }, { "with_gate", on_with_gate }, { "queued", on_queued }, { "waited", on_waited }, { "round", on_round }, { "most", on_most }, { "parts", on_parts }, { "others", on_others }, { "due", on_due }, { "known", on_known }, { "gate_parts", on_gate_parts }, { "others_left", on_others_left }, { "pace_steps", on_pace_steps },
     { "ar", on_ar },
     { "ar_start", on_ar_start },
     { "pane_open", on_pane_open },
@@ -1533,7 +1607,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "overlay", on_overlay }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "overlay", on_overlay }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

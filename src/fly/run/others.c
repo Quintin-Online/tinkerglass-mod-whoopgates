@@ -10,7 +10,8 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "app.h"
+#include "log/log.h"
+#include "log/long_line.h"
 #include "tgc.h"
 
 #define MOST 2048               /* more than the goggles have threads, 40 bytes each */
@@ -83,12 +84,14 @@ static int cores_allowed(void) {
 }
 
 void wg_others_tell(wg_others *o) {
-    char line[TG_LIMIT_LOG_LINE / 2] = "";
+    wg_long_line l = { 0 };
     if (!o) return;
     const double seconds = (double)(tgc_mono_ms() - o->ms) / 1e3, tick_ms = 1e3 / (double)sysconf(_SC_CLK_TCK);
     since(o);
-    for (int i = 0, n = 0; i < o->n && i < TOLD && o->at[i].ticks > 0; i++)
-        n += snprintf(line + n, sizeof line - (size_t)n, "%s%s %d %.0f", i ? ", " : "", o->at[i].name, o->at[i].priority, (double)o->at[i].ticks * tick_ms / (seconds > 0 ? seconds : 1));
-    tgc_log('I', WG_APP, "real-time threads, ms/s: %s; may use %d of %ld cores", *line ? line : "none", cores_allowed(), sysconf(_SC_NPROCESSORS_ONLN));
+    wg_long_line_add(&l, "real-time threads, ms/s: %s", o->n && o->at[0].ticks > 0 ? "" : "none");
+    for (int i = 0; i < o->n && i < TOLD && o->at[i].ticks > 0; i++)
+        wg_long_line_add(&l, "%s%s %d %.0f", i ? ", " : "", o->at[i].name, o->at[i].priority, (double)o->at[i].ticks * tick_ms / (seconds > 0 ? seconds : 1));
+    wg_long_line_add(&l, "; may use %d of %ld cores", cores_allowed(), sysconf(_SC_NPROCESSORS_ONLN));
+    wg_log_info("%s", l.text);
     free(o);
 }
