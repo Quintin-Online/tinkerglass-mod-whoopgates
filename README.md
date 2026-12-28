@@ -21,7 +21,8 @@ BACK goes back one screen, and from Design gates and Calibrate lens to tinkergla
 
 ### Racing
 
-Set **Race** to 3, 5 or 10 laps, or to Practice, with Show gates on. Without a saved track **Learn track** goes on with it, and with **Gate numbers** too: fly the track once, and when you fly through the first gate again the track is saved, Learn track goes off and lap 1 begins.
+With Show gates on, switch **Learn track** on and fly the track once: when you fly through the first gate again the track is saved and Learn track goes off. Then set **Race** to 3, 5 or 10 laps, or to Practice. With Race on already, lap 1 begins right away.
+The status on the mod's page says how many gates the track has, or, with Race or **Gate numbers** on, that there is no track yet.
 The track stays saved until you switch Learn track on again, for example after moving the gates.
 
 - A race starts when you fly through the first gate, and ends there after its last lap: the clock stops at the whole time. Through the first gate again the next race starts. Practice has no end.
@@ -70,7 +71,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
   |---|---|
   | `lens`, in the mod's data folder | the calibrated lens |
   | `track`, there too | the race track: its gates in the order they are flown |
-  | the mod's settings | Learn track, which goes on and off by itself |
+  | the mod's settings | Learn track, which goes off by itself |
   | `gates-A4.pdf` or `gates-Letter.pdf`, in `DCIM/WhoopGates` on the microSD card | the sheets to print |
   | `fly.state` and `status`, in the mod's run folder | whether Show gates is on, and what Home shows |
   | `ready` and `stream.sock`, in the mod's run folder | how the web app reaches the program that saves the sheets, until it has |
@@ -133,7 +134,7 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3171 of 3173, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (3279 of 3281, counted with gcov).
 
 | Source | What it does |
 |---|---|
@@ -144,7 +145,7 @@ The host tests reach 99.9 % of the lines in `src/` (3171 of 3173, counted with g
 | `src/lens/` | the lens: its model, the calibration, the saved file |
 | `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand; `swing/`: how the camera turned, from the whole picture |
 | `src/draw/` | the gates' shapes and their glow, characters and words, the finish's flags |
-| `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, `layer/` it is on, and what is `drawn/`: the gates, their numbers and the times; `run/`: its pace, its priority, its clocks, its cost and its switch |
+| `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, `layer/` it is on, and what is `drawn/`: the gates, their numbers and the times; `run/`: its pace, its priority, its clocks, its cost, its status and its switch |
 | `src/race/` | the race, its switches and what is told of it; `passes/`: whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; `track/`: the race track and its file; `laps/`: the laps over it and their times |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |

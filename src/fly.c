@@ -3,12 +3,10 @@
  * gates over it, until the switch is pressed again.
  *
  *   fly toggle      ends the running one, else runs
- *   fly learn-first started by the running one: says that a track is to be learned first
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 #include <signal.h>
-#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,12 +25,12 @@
 #include "fly/run/others.h"
 #include "fly/run/pace.h"
 #include "fly/run/racing.h"
+#include "fly/run/status.h"
 #include "fly/run/switch.h"
 #include "lens/keep.h"
 #include "screens/shared/notice.h"
 #include "see/picture/panel.h"
 #include "see/swing/swing.h"
-#include "tg_status.h"
 #include "tgc.h"
 
 #define CRASH_S 2
@@ -53,21 +51,9 @@ static int folders_find(folders *f) {
     return 0;
 }
 
-/* What Home says. ended: it stays when this program is gone. */
-static void say(const folders *f, const char *tone, const char *value, const char *detail, int ended) {
-    static const char *last;
-    char text[512];
-    if (last == value) return;                  /* the folder is on flash: only what is new */
-    last = value;
-    if (!ended) tgc_log('I', WG_APP, "Show gates: %s", value);
-    int n = ended ? 0 : tg_status_self(text, sizeof text);
-    snprintf(text + n, sizeof text - (size_t)n, "tone=%s\nvalue=%s\ndetail=%s\nshort=%s\n", tone, value, detail, value);
-    tg_status_store(f->status, text);
-}
-
 static int fails(const folders *f, const char *why, const char *do_this) {
     tgc_log('E', WG_APP, "gates are not shown: %s", why);
-    say(f, "amber", why, do_this, 1);        /* not red: that looks like a crash */
+    wg_status_say(f->status, "amber", why, do_this, 1);        /* not red: that looks like a crash */
     return 1;
 }
 
@@ -81,22 +67,6 @@ static void tell_lens(const folders *f) {
     if (wg_notice_wait(&stop) < 0) return;
     const int found = wg_lens_load(f->data, size, &lens);
     if (found <= 0) wg_notice_show(lens_first(found), "The gates cannot be shown without it. Open Calibrate lens in the console, then switch Show gates on again.");
-}
-
-/* Over the picture too: Race or Gate numbers is on and there is no track yet. From a program of its own, as a message takes the buttons and the signals; on the desk's thread, which is an ordinary one. */
-#define LEARN_FIRST "learn-first"
-extern char **environ;
-static void tell_learn_first(void) {
-    pid_t pid;
-    const int failed = posix_spawn(&pid, "/proc/self/exe", NULL, NULL, (char *const[]){ "fly", LEARN_FIRST, NULL }, environ);
-    if (failed) tgc_log('W', WG_APP, "cannot tell that a track is to be learned first: %s", strerror(failed));
-}
-
-/* That program: once the console is closed, if it is still so. */
-static int learn_first(const folders *f) {
-    if (wg_notice_wait(&stop) == 0 && wg_switch_running(f->state) && wg_setting("learn"))
-        wg_notice_show("No track yet", "Fly the track once. When you fly through the first gate again, the track is saved.");
-    return 0;
 }
 
 typedef struct {
@@ -154,7 +124,7 @@ static int get_ready(const folders *f, work *w, int ar_ours) {
     w->finder = wg_finder_open(1);
     w->search = wg_search_begin();
     if (!w->panel || !w->finder || !w->search) return fails(f, "The picture cannot be read", "See the log");
-    return wg_racing_open(&w->racing, f->data, w->cost.debug, tell_learn_first) < 0 ? fails(f, "Not enough memory", "See the log") : 0;
+    return wg_racing_open(&w->racing, f->data, w->cost.debug) < 0 ? fails(f, "Not enough memory", "See the log") : 0;
 }
 
 /* seen: v is what the panel shows; fits: as fit(); before: the picture drawn over last */
@@ -176,7 +146,7 @@ static int same_size(const wg_video *a, const wg_video *b) {
 static void wait_without(const folders *f, work *w, const char *value, const char *detail) {
     wg_racing_lost(&w->racing, &w->flight, tgc_mono_ms());
     wg_overlay_clear(&w->overlay, &w->cost);
-    say(f, "amber", value, detail, 0);
+    wg_status_say(f->status, "amber", value, detail, 0);
     tgc_sleep_ms(WG_NO_PICTURE_MS);
 }
 
@@ -194,13 +164,22 @@ static void draw_all(work *w, const wg_video *v, int64_t now) {
     wg_overlay_draw(&w->overlay, &w->flight, v, &race, &w->cost);
 }
 
+/* There is a picture to draw over. */
+static void say_on(const folders *f, const wg_racing *r) {
+    char track[48];
+    const int gates = wg_racing_gates(r);
+    snprintf(track, sizeof track, "Track with %d gate%s", gates, gates == 1 ? "" : "s");
+    if (wg_racing_needs_track(r)) wg_status_say(f->status, "amber", "No track yet", "Switch Learn track on and fly the track once", 0);
+    else wg_status_say(f->status, "green", "On", gates ? track : "Looking for the gates' AprilTags", 0);
+}
+
 static void draw_over(const folders *f, work *w, const wg_video *v, int64_t now) {
     const wg_round began = wg_cost_begin(&w->cost);
     w->cost.pictures++;
-    say(f, "green", "On", "Looking for the gates' AprilTags", 0);
     take_search(w, v, now);
     wg_follow(&w->flight, &w->swing, w->panel, v, w->finder, w->room, now, &w->cost);
     wg_racing_see(&w->racing, &w->flight, now);
+    say_on(f, &w->racing);
     draw_all(w, v, now);
     wg_cost_end(&w->cost, &began, w->overlay.shown);
 }
@@ -223,7 +202,7 @@ static int next(const folders *f, work *w, view *p) {
     const int failed = same_size(&p->v, &p->before) ? 0 : resized(f, w, p);
     if (failed) return failed;
     p->before = p->v;
-    if (p->fits < 0) wait_without(f, w, "Waiting", "The lens is for a picture of another shape");       /* a video from the Album, or another camera */
+    if (p->fits < 0) wait_without(f, w, "Another picture shape", "Calibrate the lens for it, or switch the camera back");       /* a video from the Album, or another camera */
     else {
         draw_over(f, w, &p->v, now);
         wg_rest();
@@ -247,19 +226,16 @@ static int show_gates(const folders *f, work *w, int ar_ours) {
 int main(int argc, char **argv) {
     folders f;
     static work w;
-    const int message = argc == 2 && !strcmp(argv[1], LEARN_FIRST);
-    if (argc != 2 || (!message && strcmp(argv[1], "toggle")) || folders_find(&f) < 0) {
+    if (argc != 2 || strcmp(argv[1], "toggle") || folders_find(&f) < 0) {
         tgc_log('E', WG_APP, "Show gates is started from the console");
         return 1;
     }
-    const pid_t other = message ? 0 : wg_switch_running(f.state);
+    const pid_t other = wg_switch_running(f.state);
     if (other) return kill(other, SIGTERM) == 0 ? 0 : 1;
     struct sigaction on = { .sa_handler = on_signal };
     sigaction(SIGTERM, &on, NULL);
     sigaction(SIGINT, &on, NULL);
     sigaction(SIGHUP, &on, NULL);
-    if (message) return learn_first(&f);
-    signal(SIGCHLD, SIG_IGN);           /* that program's end is not waited for */
     for (int i = 0; i < (int)(sizeof CRASHES / sizeof *CRASHES); i++) signal(CRASHES[i], on_crash);
     const int killed = wg_switch_killed(f.state);
     if (wg_switch_on(f.state) < 0) tgc_log('W', WG_APP, "the switch cannot show that the gates are on");

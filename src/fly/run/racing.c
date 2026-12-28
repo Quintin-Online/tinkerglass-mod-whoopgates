@@ -10,9 +10,9 @@
 
 #define ALL_OPEN_MS 1000        /* so long after its last sight every pass is told (race/passes/pass.c) */
 
-int wg_racing_open(wg_racing *r, const char *folder, int debug, void (*learn_first)(void)) {
+int wg_racing_open(wg_racing *r, const char *folder, int debug) {
     r->debug = debug;
-    r->desk = wg_desk_open(folder, &r->race.route, learn_first);
+    r->desk = wg_desk_open(folder, &r->race.route);
     return r->desk ? 0 : -1;
 }
 
@@ -72,6 +72,10 @@ static int next_gate(const wg_race *r) {
     if (r->learning) return -1;
     return r->laps.running ? r->laps.next : 0;
 }
+
+int wg_racing_needs_track(const wg_racing *r) { return (r->now.race || r->now.numbers) && !r->race.learning && !r->race.route.n; }
+
+int wg_racing_gates(const wg_racing *r) { return r->race.route.n; }
 
 int wg_racing_signs(const wg_racing *r, wg_signs *out) {
     const wg_race *race = &r->race;

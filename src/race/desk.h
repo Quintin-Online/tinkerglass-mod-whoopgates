@@ -13,9 +13,9 @@ typedef struct { int learn, race, laps, numbers; } wg_switches;
 
 typedef struct wg_desk wg_desk;
 
-/* folder: the mod's data folder; saved: the track there is, or none; learn_first: called on the desk's thread when the race or the numbers are on, or go on, without a track: Learn track is on from then on.
+/* folder: the mod's data folder; saved: the track there is, or none.
  * NULL: no memory or thread */
-wg_desk *wg_desk_open(const char *folder, wg_route *saved, void (*learn_first)(void));
+wg_desk *wg_desk_open(const char *folder, wg_route *saved);
 
 /* The switches as they were seen last, or now as it is when that would have to be waited for. */
 void wg_desk_switches(wg_desk *d, wg_switches *now);

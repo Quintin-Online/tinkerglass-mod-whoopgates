@@ -21,12 +21,11 @@ static const char *const keys[KEYS] = { [LEARN] = "learn", [RACE] = "race", [NUM
 /* lock: all below it. learned: Learn track is told as off, until its setting is; to_save: route is */
 struct wg_desk {
     char folder[TGC_PATH_MAX];
-    void (*learn_first)(void);
     pthread_t thread;
     pthread_cond_t woken;
     pthread_mutex_t lock;
     wg_switches now;
-    int has_track, learned, to_save, ended;
+    int learned, to_save, ended;
     wg_route route;
 };
 
@@ -42,24 +41,8 @@ static wg_switches read_switches(void) {
     return (wg_switches){ .learn = wg_is_on(is[LEARN]), .race = is[RACE][0] && strcmp(is[RACE], "Off") != 0, .laps = atoi(is[RACE]), .numbers = wg_is_on(is[NUMBERS]) };
 }
 
-/* Whether something goes on with these switches that needs a track, and there is none. */
-static int needs_track(const wg_desk *d, const wg_switches *now) {
-    const int goes_on = (now->race && !d->now.race) || (now->numbers && !d->now.numbers);
-    return goes_on && !now->learn && !d->has_track;
-}
-
-static void switch_learn_on(const wg_desk *d) {
-    if (wg_setting_save(keys[LEARN], 1) < 0) tgc_log('E', WG_APP, "Learn track cannot be switched on: %s", strerror(errno));
-    d->learn_first();
-}
-
-/* What is told of the switches is saved before. */
 static void look(wg_desk *d) {
     wg_switches now = read_switches();
-    pthread_mutex_lock(&d->lock);
-    const int first = needs_track(d, &now);
-    pthread_mutex_unlock(&d->lock);
-    if (first) { switch_learn_on(d); now.learn = 1; }
     pthread_mutex_lock(&d->lock);
     if (!now.learn) d->learned = 0;
     if (d->learned) now.learn = 0;
@@ -94,13 +77,10 @@ static void *work(void *desk) {
     return NULL;
 }
 
-wg_desk *wg_desk_open(const char *folder, wg_route *saved, void (*learn_first)(void)) {
+wg_desk *wg_desk_open(const char *folder, wg_route *saved) {
     wg_desk *d = calloc(1, sizeof *d);
     if (!d) return NULL;
-    const int found = wg_route_load(folder, saved);
-    if (found < 0) tgc_log('W', WG_APP, "the saved track cannot be read");
-    d->has_track = found > 0;
-    d->learn_first = learn_first;
+    if (wg_route_load(folder, saved) < 0) tgc_log('W', WG_APP, "the saved track cannot be read");
     snprintf(d->folder, sizeof d->folder, "%s", folder);
     pthread_condattr_t clock;
     pthread_condattr_init(&clock);
@@ -121,7 +101,7 @@ void wg_desk_switches(wg_desk *d, wg_switches *now) {
 void wg_desk_learned(wg_desk *d, const wg_route *r) {
     pthread_mutex_lock(&d->lock);
     d->route = *r;
-    d->to_save = d->learned = d->has_track = 1;
+    d->to_save = d->learned = 1;
     d->now.learn = 0;
     pthread_cond_signal(&d->woken);
     pthread_mutex_unlock(&d->lock);

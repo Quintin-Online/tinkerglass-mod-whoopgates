@@ -32,10 +32,10 @@ function goggles(on: { learn?: number; race?: string; numbers?: number; debug?: 
 }
 /** race: 1 for Practice, or its number of laps */
 const switched = (learn: number, race: number, numbers: number): Cmd => ["racing_switched", [learn, Number(race > 0), race > 1 ? race : 0, numbers]];
-const fly = (ms: number, ...markers: number[]): Cmd => ["racing_fly", [ms, ...markers]], shows = (ms: number): Cmd => ["racing_shows", [ms]], see = (ms: number): Cmd => ["racing_see", [ms]];
+const fly = (ms: number, ...markers: number[]): Cmd => ["racing_fly", [ms, ...markers]], shows = (ms: number): Cmd => ["racing_shows", [ms]], see = (ms: number): Cmd => ["racing_see", [ms]], TOLD: Cmd = ["racing_track"];
 
 test("with everything off nothing of a race is shown", () => {
-  assert.deepEqual(goggles({}, [A, B, C]).ask(switched(0, 0, 0), fly(10000, A, B), shows(15000)), ["seen 0", "", "no numbers / no board"]);
+  assert.deepEqual(goggles({}, [A, B, C]).ask(switched(0, 0, 0), fly(10000, A, B), shows(15000)), ["seen", "", "no numbers / no board"]);
 });
 
 test("Gate numbers shows the saved track's, the next one marked, without a board", () => {
@@ -52,10 +52,10 @@ test("Race on Practice shows the board: laps over the saved track", () => {
 test("Learn track learns, saves the track, switches itself off, and lap 1 is on its way", () => {
   const g = goggles({ learn: 1, race: "Practice", numbers: 1 });
   const said = g.ask(switched(1, 1, 1), shows(1000), fly(10000, A, B), shows(15000), fly(16000, C, A), see(20400), shows(20500), switched(0, 1, 1));
-  assert.deepEqual([said[0], said[1]], ["seen 0", "no numbers / [LEARNING 0]|"]);
+  assert.deepEqual([said[0], said[1]], ["seen", "no numbers / [LEARNING 0]|"]);
   assert.equal(said[3], `${A} / [LEARNING 1]|`, "B is known a little after it was flown through");
   assert.match(said[6], new RegExp(`^${A} ${B}\\* ${C} / \\[LAP 1\\]\\[TIME \\d\\.\\d\\d\\]\\[NEXT 2\\]\\|$`));
-  assert.equal(said[7], "seen 0");
+  assert.equal(said[7], "seen");
   assert.equal(g.saved(), `${A} ${B} ${C}\n`);
   assert.deepEqual(g.settings(), "learn=0\nrace=Practice\nnumbers=1\n", "the other switches stay");
 });
@@ -77,11 +77,12 @@ test("a track that cannot be saved is flown all the same, and is not learned aga
   } finally { chmodSync(g.data, 0o755); }
 });
 
-test("Race or Gate numbers without a track switches Learn track on, and says so once", () => {
-  for (const [on, race, numbers] of [[{ race: "Practice" }, 1, 0], [{ race: "3 laps" }, 3, 0], [{ numbers: 1 }, 0, 1]] as const) {
+test("Race or Gate numbers without a track needs one, and leaves Learn track to the pilot", () => {
+  for (const [on, race, numbers, shown] of [[{ race: "Practice" }, 1, 0, "[NO TRACK]|"], [{ race: "3 laps" }, 3, 0, "[NO TRACK]|"], [{ numbers: 1 }, 0, 1, "no board"]] as const) {
     const g = goggles(on), before = g.settings();
-    assert.deepEqual(g.ask(switched(1, race, numbers), shows(1000), switched(1, race, numbers)), ["seen 1", "no numbers / [LEARNING 0]|", "seen 1"], before);
-    assert.equal(g.settings(), before + "learn=1\n");
+    assert.deepEqual(g.ask(switched(0, race, numbers), shows(1000), TOLD), ["seen", `no numbers / ${shown}`, "needed 0"], before);
+    assert.equal(g.settings(), before);
+    assert.doesNotMatch(textOf(join(g.root, device.paths.log, device.files.log)), /track/, "none is no damaged one");
   }
 });
 
@@ -93,21 +94,26 @@ test("Race on 3 laps ends with the third, on Practice it goes on; Off and on aga
   assert.match(g.ask(switched(0, 3, 0), laps3, see(after), set("race=Off"), switched(0, 0, 0), set("race=3 laps"), switched(0, 3, 0), shows(after)).at(-1)!, /LAP 1.*NEXT 1/);
 });
 
-test("with Learn track on, with a track or without Race there is nothing to say", () => {
-  assert.equal(goggles({ race: "Practice", learn: 1 }).ask(switched(1, 1, 0))[0], "seen 0");
-  assert.equal(goggles({ race: "Practice" }, [A, B]).ask(switched(0, 1, 0))[0], "seen 0");
-  assert.equal(goggles({ numbers: 1 }, [A, B]).ask(switched(0, 0, 1))[0], "seen 0");
+test("while a track is learned, with one, or without Race and Gate numbers none is needed", () => {
+  assert.deepEqual(goggles({ race: "Practice", learn: 1 }).ask(switched(1, 1, 0), see(1000), TOLD).at(-1), "not needed 0");
+  assert.deepEqual(goggles({ race: "Practice" }, [A, B]).ask(switched(0, 1, 0), TOLD).at(-1), "not needed 2");
+  assert.deepEqual(goggles({ numbers: 1 }, [A, B, C]).ask(switched(0, 0, 1), TOLD).at(-1), "not needed 3");
+  assert.deepEqual(goggles({}).ask(switched(0, 0, 0), TOLD).at(-1), "not needed 0");
 });
 
-test("Learn track switched off by hand stays off: there is no track then", () => {
-  const g = goggles({ race: "Practice" });
-  assert.deepEqual(g.ask(switched(1, 1, 0), ["racing_set", [], g.conf, "race=Practice;learn=0"], switched(0, 1, 0), shows(1000), switched(0, 1, 0)).slice(2), ["seen 1", "no numbers / [NO TRACK]|", "seen 1"]);
+test("a track just learned is told with its gates", () => {
+  assert.equal(goggles({ learn: 1, race: "Practice" }).ask(switched(1, 1, 0), fly(10000, A, B, C, A), see(20400), TOLD).at(-1), "not needed 3");
+});
+
+test("Learn track switched off by hand before the lap is flown: there is no track then", () => {
+  const g = goggles({ race: "Practice", learn: 1 });
+  assert.deepEqual(g.ask(switched(1, 1, 0), ["racing_set", [], g.conf, "race=Practice;learn=0"], switched(0, 1, 0), shows(1000), switched(0, 1, 0)).slice(2), ["seen", "no numbers / [NO TRACK]|", "seen"]);
 });
 
 test("a damaged track is none, and the log says so", () => {
   const g = goggles({ race: "Practice" });
   writeFileSync(join(g.data, contract.store.track), "rubbish\n");
-  assert.equal(g.ask(switched(1, 1, 0))[0], "seen 1");
+  assert.equal(g.ask(switched(0, 1, 0), TOLD).at(-1), "needed 0");
   assert.match(readFileSync(join(g.root, device.paths.log, device.files.log), "utf8"), /the saved track cannot be read/);
 });
 
@@ -172,7 +178,7 @@ test("after a track was learned Race off and on asks for none, and another can b
   const g = goggles({ learn: 1, race: "Practice" }), set = (values: string): Cmd => ["racing_set", [], g.conf, values];
   const said = g.ask(switched(1, 1, 0), fly(10000, A, B, A), see(17400), switched(0, 1, 0), set("race=Off;learn=0"), switched(0, 0, 0), set("race=Practice;learn=0"), switched(0, 1, 0),
                      set("race=Practice;learn=1"), switched(1, 1, 0), fly(30000, B, C, B), see(37400), switched(0, 1, 0));
-  assert.deepEqual(said.filter((s) => /seen/.test(s)), Array(6).fill("seen 0"));
+  assert.deepEqual(said.filter((s) => /seen/.test(s)), Array(6).fill("seen"));
   assert.equal(g.saved(), `${B} ${C}\n`);
 });
 

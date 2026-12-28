@@ -183,32 +183,26 @@ test("Gate numbers puts a gate's number over the picture, only when it is on", a
   await until("the gate alone", () => drawn(p.pane, VIDEO)!.white === 0 && green(p.pane)![1] > 500);
 });
 
-test("Race without a track says what comes first, once the console is closed", async () => {
+/** What Home and the mod's page say. */
+const said = (status: string) => ["tone", "value", "detail"].map((k) => new RegExp(`^${k}=(.*)$`, "m").exec(status)?.[1]);
+
+test("Race without a track: the status says what to do, until Learn track is on", async () => {
   const p = fly(racing({ race: "Practice" }));
-  await until("Learn track on", () => readFileSync(conf(p.g.root), "utf8").includes("learn=1"));
+  await until("the status", () => said(p.status())[1] === "No track yet");
+  assert.deepEqual(said(p.status()), ["amber", "No track yet", "Switch Learn track on and fly the track once"]);
   await until("the times' place", () => (drawn(p.pane, LEFT_BAR)?.white ?? 0) > 100);
-  await p.g.shows("No track yet");
+  assert.equal(readFileSync(conf(p.g.root), "utf8"), "race=Practice\n");
+  writeFileSync(conf(p.g.root), "race=Practice\nlearn=1\n");
+  await until("the status again", () => said(p.status())[1] === "On");
+  assert.deepEqual(said(p.status()), ["green", "On", "Looking for the gates' AprilTags"]);
 });
 
-test("that message does not come when Learn track or Show gates is off by then", async () => {
-  const p = fly(racing({ race: "Off" })), again = { env: { TG_CURRENT_DIR: "/current" }, clock: NO_WAIT };
-  await until("the gate", () => green(p.pane));
-  assert.equal(await fly(again, ["learn-first"], p.g).g.ended(), 0);
-  p.g.stop();
-  await p.g.ended();
-  writeFileSync(conf(p.g.root), "learn=1\n");
-  assert.equal(await fly(again, ["learn-first"], p.g).g.ended(), 0);
-  assert.equal(p.g.screen(), "");
-});
-
-test("nothing stays of the program that brought the message", async () => {
-  const p = fly(racing({ race: "Practice" }));
-  await p.g.shows("No track yet");
-  const pid = /pid=(\d+)/.exec(p.status())![1];
-  const children = () => readdirSync("/proc").filter((d) => { try { return /^\d+$/.test(d) && readFileSync(`/proc/${d}/stat`, "utf8").split(") ")[1].split(" ")[1] === pid; } catch { return false; } });   // proc(5): the 4th field
-  assert.equal(children().length, 1);
-  process.kill(Number(children()[0]));
-  await until("it gone", () => children().length === 0);
+test("with a track the status says how many gates it has", async () => {
+  for (const [track, detail] of [[[7, 307, 823], "Track with 3 gates"], [[7], "Track with 1 gate"]] as const) {
+    const p = fly(racing({}, [...track]));
+    await until("the status", () => said(p.status())[1] === "On");
+    assert.deepEqual(said(p.status()), ["green", "On", detail]);
+  }
 });
 
 test("a race is told that the picture is gone", async () => {
@@ -492,7 +486,7 @@ test("while a picture of another shape is shown, a video from the Album or anoth
   const p = fly();
   await until("the gate", () => green(p.pane));
   putVideo(p.g.root, { w: 1920, x: 0, stride: 1920 }, Buffer.alloc(1920 * 1080, 110));
-  await until("its status", () => /tone=amber\nvalue=Waiting\n/.test(p.status()));
+  await until("its status", () => /tone=amber\nvalue=Another picture shape\ndetail=Calibrate the lens for it, or switch the camera back\n/.test(p.status()));
   await until("no gate", () => green(p.pane)!.join() === "0,0");
   await sleep(300);
   assert.deepEqual([p.ar(), existsSync(p.state), p.calls().includes("ar 1"), p.calls().includes("display_release_plane")], ["0", true, false, false]);
@@ -503,7 +497,7 @@ test("while a picture of another shape is shown, a video from the Album or anoth
   assert.equal(await p.g.ended(), 0);
   assert.equal(p.ar(), "1");
   const told = p.log().split("\n").map((l) => /(DJI's AR service: .*|picture .* on a panel .*|Show gates: .*)/.exec(l)?.[1].replace(/\d+ ms/, "N ms")).filter(Boolean);
-  assert.deepEqual(told, ["DJI's AR service: stopped by us, in N ms", "picture 1440 x 1080 on a panel of 1920 x 1080", "Show gates: On", "picture 1920 x 1080 on a panel of 1920 x 1080", "Show gates: Waiting",
+  assert.deepEqual(told, ["DJI's AR service: stopped by us, in N ms", "picture 1440 x 1080 on a panel of 1920 x 1080", "Show gates: On", "picture 1920 x 1080 on a panel of 1920 x 1080", "Show gates: Another picture shape",
                           "picture 1440 x 1080 on a panel of 1920 x 1080", "Show gates: On", "DJI's AR service: started again"], "the log has each event, once");
 });
 

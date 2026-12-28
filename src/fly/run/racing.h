@@ -15,7 +15,7 @@
 typedef struct { wg_race race; wg_passes passes; wg_desk *desk; wg_switches now; int debug; } wg_racing;
 
 /* As wg_desk_open. 0, or -1 */
-int wg_racing_open(wg_racing *r, const char *folder, int debug, void (*learn_first)(void));
+int wg_racing_open(wg_racing *r, const char *folder, int debug);
 
 /* The flight begins anew. */
 void wg_racing_begin(wg_racing *r);
@@ -25,6 +25,12 @@ void wg_racing_see(wg_racing *r, const wg_flight *f, int64_t ms);
 
 /* There is no picture to follow: learning begins anew. A lap goes on: the picture may be back soon. */
 void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms);
+
+/* Race or Gate numbers is on, there is no track, and none is being learned. */
+int wg_racing_needs_track(const wg_racing *r);
+
+/* How many gates the track has. 0: there is none */
+int wg_racing_gates(const wg_racing *r);
 
 /* What is to stand above the gates. 0: nothing is */
 int wg_racing_signs(const wg_racing *r, wg_signs *out);
