@@ -1560,7 +1560,7 @@ static void run(const char *name) {
 
 /* What ThreadSanitizer (TG_TSAN, built.ts) is not to tell of: the platform's log counts its lines without a lock. */
 const char *__tsan_default_suppressions(void);
-const char *__tsan_default_suppressions(void) { return "race:tgc_vlog\n"; }
+const char *__tsan_default_suppressions(void) { return "race_top:tgc_vlog\n"; }
 
 int main(void) {
     static char line[65536];

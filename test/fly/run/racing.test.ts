@@ -259,8 +259,6 @@ test("with Debug log the log says where the drone was seen last, for a gate it w
   const [told, ...rows] = said(1, ...beside);
   assert.equal(told, not);
   const sights = rows.flatMap((r) => r.replace(`AprilTag ${A} was seen, ms before and mm: `, "").split(", "));
-  const before = sights.map((s) => Number(s.split(" ")[0]));
-  assert.ok(before[0] === 0 && before.every((ms, i) => !i || ms > before[i - 1]), `${before}`);
   assert.deepEqual(sights, Array.from({ length: 26 }, (_, i) => `${i * 20} -610 -460 ${-1400 - i * 40}`), "all that say how it flew");
   assert.deepEqual(said(0, ...beside), [not]);
   assert.equal(said(1, fly(10000, A), see(11400)).length, 1, "nothing more of a gate flown through");
