@@ -79,16 +79,16 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 
 ## Flight results
 
-Proved on the goggles with both drones, analog and digital: one flight with each, indoors, with Show gates on and the same three small gates above their AprilTags. Measured from the goggles' recordings, the pictures a second and the search from the mod's log.
+Proved on the goggles with both drones, analog and digital: one flight with each, indoors, four races of three laps over the same three small gates above their AprilTags, with the times on show. Measured from the goggles' recordings, the pictures a second and the search from the mod's log.
 
 | Measured in one flight each | DJI O4 Wide | Analog |
 |---|---|---|
 | Gate behind the picture, typical | 0 ms | 11 ms |
-| Gate behind the picture, in one picture of ten more than | 13 ms | 29 ms |
-| Pictures a second that Show gates took | 56 | 56 |
-| Pictures in which the gate had not moved with its AprilTag | 22 % | 25 % |
-| Gate appears after its AprilTag can first be read, typical | 0.05 s | 0.15 s |
-| Search for AprilTags, of one processor core | 26 % | 15 % |
+| Gate behind the picture, in one picture of ten more than | 16 ms | 38 ms |
+| Pictures a second that Show gates took, in the races | 49 | 45 |
+| Pictures in which the gate had not moved with its AprilTag | 23 % | 39 % |
+| Gate appears after its AprilTag can first be read, typical | 0.10 s | 0.15 s |
+| Search for AprilTags, of one processor core | 24 % | 10 % |
 
 What is not perfect yet is in the [Backlog](#backlog).
 
@@ -109,9 +109,10 @@ What is not perfect yet is in the [Backlog](#backlog).
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
 | Following and drawing in real time, two of three searches at half the picture's size | host-tested; **validated on hardware** with both drones: see Flight results |
 | AprilTags of the family tag36h10 | host-tested; **validated on hardware** with both drones: see Flight results |
-| Learning a track, laps, their times, the finish and the gates' numbers | host-tested; **validated on hardware** with a DJI O4 Wide: a race of ten laps over three gates |
-| Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; **validated on hardware** with a DJI O4 Wide: of 62 passes 50 were told as flown through, 1 as flown past and 11 as not known, at least one of which was flown through. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
-| The last races below the lap, the track in the status on the mod's page, refusing a picture outside the goggles' memory | host-tested; not flown yet |
+| Learning a track, laps, their times, the finish and the gates' numbers | host-tested; **validated on hardware** with both drones: with each, four races of three laps over three gates, and with a DJI O4 Wide one of ten laps |
+| Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; **validated on hardware** with both drones: with a DJI O4 Wide, of 125 passes in two flights 107 were told as flown through, 2 as flown past and 16 as not known, at least one of which was flown through; with analog, of 67 passes in one flight 55 as flown through and 12 as not known. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
+| The last three races below the lap, the number of gates in the status on the mod's page | host-tested; **validated on hardware**: the races with both drones, the status with analog |
+| Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
 ## Backlog
