@@ -2,6 +2,7 @@
 #include "fly/follow/track.h"
 
 #include <math.h>
+#include <string.h>
 
 #include "fly/follow/names.h"
 #include "fly/follow/tilt.h"
@@ -57,7 +58,9 @@ void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], in
     if (gone <= 0) return;
     /* the second picture is the first to tell a movement: nothing is known yet to weigh it against */
     double trust = t->moves ? TRUST : 1, trust_speed = t->moves ? TRUST_SPEED : 1;
-    wg_pose got = found[wg_tilt_choose(found, error, &want)];
+    const int nearer = wg_tilt_nearer(found, &want), over = wg_tilt_other(&t->doubt, error[nearer], error[!nearer]);
+    wg_pose got = found[over ? !nearer : nearer];
+    if (over) memcpy(want.turn, got.turn, sizeof want.turn);            /* it did not turn: it was expected the wrong way round */
     wg_turn_nearest(got.turn, want.turn);
     double turn[3], turning[3];
     for (int i = 0; i < 3; i++) turn[i] = got.turn[i] - want.turn[i];

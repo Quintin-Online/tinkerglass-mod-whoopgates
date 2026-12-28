@@ -10,8 +10,8 @@
 
 #include "see/markers/pose.h"
 
-/* moves: turning and moving are known too, per ms */
-typedef struct { int known, moves; int64_t ms; wg_pose pose; double turning[3], moving[3]; } wg_track;
+/* moves: turning and moving are known too, per ms; doubt: whether its tilt is the right one of two (tilt.h) */
+typedef struct { int known, moves; int64_t ms; wg_pose pose; double turning[3], moving[3], doubt; } wg_track;
 
 /* found, error: wg_pose_find's two answers for the picture taken at ms */
 void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], int64_t ms);

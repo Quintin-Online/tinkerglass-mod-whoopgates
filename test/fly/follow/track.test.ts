@@ -8,10 +8,11 @@ const { before, test } = hostC;
 let f: Flight;
 before(() => { f = new Flight(); });
 type Pose = [number, number, number, number, number, number];
-const FAR: Pose = [0, 0, 0, 9999, 9999, 9999];
+/** The other answer to a sheet's corners: at the same place, tilted the other way. */
+const mirrored = ([x, y, z, ...place]: Pose): Pose => [-x, -y, z, ...place];
 /** what "at" says after markers seen at some times */
 const after_ = (seen: { ms: number; pose: Pose; other?: Pose; errors?: [number, number] }[], ...at: number[]) =>
-  f.ask(["forget"], ...seen.map((s) => ["see", [s.ms, ...s.pose, ...(s.other ?? FAR), ...(s.errors ?? [0.1, 9])]] as [string, number[]]), ...at.map((ms) => ["at", [ms]] as [string, number[]]))
+  f.ask(["forget"], ...seen.map((s) => ["see", [s.ms, ...s.pose, ...(s.other ?? mirrored(s.pose)), ...(s.errors ?? [0.1, 9])]] as [string, number[]]), ...at.map((ms) => ["at", [ms]] as [string, number[]]))
     .slice(1 + seen.length).map((a) => a === "lost" ? a : a.split(" ").map(Number));
 
 test("a marker never seen is nowhere", () => assert.deepEqual(after_([], 0), ["lost"]));
@@ -53,7 +54,7 @@ test("of two tilts that fit about equally it keeps the one it had", () => {
   near([(clear as number[])[1]], [-0.6], 0.15);
 });
 
-test("a tilt that fits more than a pixel worse than the other is not kept", () => {
+test("before a gate, where the right tilt is a pixel off and the other one four, the right one is taken", () => {
   // before a gate in a recording of the goggles: 4.3 pixels off with the tilt it had, 1 with the other
   const a: Pose = [0, 0.1, 0, 0, 0, 1000], b: Pose = [0, -1.1, 0, 0, 0, 1000];
   const [got] = after_([{ ms: 0, pose: a, other: b, errors: [0.1, 0.9] }, ...[30, 60, 90, 120, 150, 180].map((ms) => ({ ms, pose: b, other: a, errors: [1, 4.3] as [number, number] }))], 180);
@@ -156,25 +157,57 @@ test("a drone that flips over keeps its gate with it", () => {
   }
 });
 
-/** The tilt taken from a second picture, whose two answers are these, after one of 0.6 rad: the second picture is taken as it is. */
-function second(answers: [number, number], errors: [number, number]) {
-  const pose = (tilt: number): Pose => [0, tilt, 0, 0, 0, 4000];
-  const [got] = after_([{ ms: 0, pose: pose(0.6), other: pose(-0.6), errors: [0.1, 0.9] }, { ms: 30, pose: pose(answers[0]), other: pose(answers[1]), errors }], 30);
-  return Math.round((got as number[])[1] * 10) / 10;
+/** The tilts told after readings of a sheet that is tilted 0.45 rad one way or the other, one every 17 ms: how badly each way fits, pixels, the first one kept. */
+function tilts(...readings: [kept: number, other: number][]) {
+  const pose = (tilt: number): Pose => [0, tilt, 0, 0, 0, 2500], kept = pose(0.45), other = pose(-0.45);
+  const seen = readings.map(([a, b], i) => ({ ms: i * 17, pose: a <= b ? kept : other, other: a <= b ? other : kept, errors: [Math.min(a, b), Math.max(a, b)] as [number, number] }));
+  return seen.map((_, n) => Math.round((after_(seen.slice(0, n + 1), n * 17)[0] as number[])[1] * 100) / 100);
 }
-test("the tilt it had is kept only while it fits less than ten times worse", () => {
-  assert.equal(second([-0.6, 0.6], [0.02, 0.19]), 0.6);
-  assert.equal(second([-0.6, 0.6], [0.02, 0.21]), -0.6);
+const times = (n: number, reading: [number, number]) => Array.from({ length: n }, () => reading);
+
+test("one smeared reading that fits the other tilt better does not turn a marker over", () => {
+  // as in a recording of the goggles (2026-12-26): 1.15 pixels better, once, and the gate was the wrong way round for 0.2 s
+  assert.deepEqual(new Set(tilts(...times(20, [0.1, 0.4]), [1.58, 0.43], ...times(5, [0.3, 0.5]))), new Set([0.45]));
 });
 
-test("and less than a pixel worse", () => {
-  assert.equal(second([-0.6, 0.6], [1, 1.98]), 0.6);
-  assert.equal(second([-0.6, 0.6], [1, 2.02]), -0.6);
+test("a marker met the wrong way round is turned over once enough readings say so, at once and as it is then", () => {
+  const got = tilts([0.25, 0.3], ...times(15, [0.45, 0.1]));
+  assert.deepEqual(new Set(got), new Set([0.45, -0.45]), "never in between");
+  assert.equal(got.at(-1), -0.45);
+  assert.equal(got.indexOf(-0.45), got.lastIndexOf(0.45) + 1, "and only once");
 });
 
-test("when the better answer is the tilt it had, the other one is not taken", () => {
-  assert.equal(second([0.6, -0.6], [0.2, 0.22]), 0.6);
-  assert.equal(second([0.5, -0.6], [0.2, 0.22]), 0.5);
+test("the clearer the readings are, the fewer it takes, but never one alone", () => {
+  const taken = (reading: [number, number]) => tilts([0.1, 0.4], ...times(40, reading)).indexOf(-0.45);
+  assert.deepEqual([taken([1.9, 0.02]), taken([1.9, 1]), taken([0.45, 0.1]), taken([0.3, 0.1])], [2, 3, 3, 6]);
+  assert.equal(taken([0.12, 0.1]), -1, "less than the corners tremble says next to nothing");
+});
+
+test("once turned over it takes as much to turn back", () => {
+  const got = tilts([0.1, 0.4], ...times(3, [0.45, 0.1]), ...times(6, [0.1, 0.45]));
+  assert.deepEqual(got, [0.45, 0.45, 0.45, -0.45, -0.45, -0.45, 0.45, 0.45, 0.45, 0.45]);
+});
+
+test("readings for the tilt it has take the doubt away again", () => {
+  assert.deepEqual(new Set(tilts([0.1, 0.4], ...Array.from({ length: 12 }, (_, i) => (i % 2 ? [0.1, 0.6] : [1.9, 0.3]) as [number, number]))), new Set([0.45]));
+});
+
+test("however long the readings were for the tilt it has, turning it over takes no more of them", () => {
+  assert.equal(tilts(...times(30, [0.1, 0.6]), ...times(4, [0.45, 0.1])).indexOf(-0.45), 32);
+});
+
+test("the doubt goes by pictures, and is gone when a marker is met anew", () => {
+  const pose: Pose = [0, 0.45, 0, 0, 0, 2500], says = (ms: number) => ({ ms, pose: mirrored(pose), other: pose, errors: [0.1, 0.45] as [number, number] });
+  const tilt = (...seen: Parameters<typeof after_>[0]) => Math.round((after_([{ ms: 0, pose }, ...seen], seen.at(-1)!.ms)[0] as number[])[1] * 100) / 100;
+  assert.equal(tilt(says(17), says(17), says(17), says(34)), 0.45, "the same picture three times");
+  const later = 400, met = { ms: 34 + later, pose };
+  assert.equal(tilt(says(17), says(34), met, says(34 + later + 17)), 0.45, "two before it was lost, one after");
+});
+
+test("readings whose corners all fit badly, as they do right before a gate, still tell how far away it is", () => {
+  // flown in to 45 cm and stopped there, through a lens that is a little off
+  const far = (i: number) => Math.max(450, 1200 - i * 25), seen = Array.from({ length: 80 }, (_, i) => ({ ms: i * 17, pose: [0, 0.1, 0, 0, 0, far(i)] as Pose, errors: [3, 3.4] as [number, number] }));
+  for (const n of [20, 40, 80]) near([(after_(seen.slice(0, n), (n - 1) * 17)[0] as number[])[5]], [far(n - 1)], 25, `picture ${n}`);
 });
 
 test("seen twice, it goes on at the speed between the two, however far apart they are", () => {

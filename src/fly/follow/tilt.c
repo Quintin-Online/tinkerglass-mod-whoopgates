@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fly/follow/tilt.h"
 
-/* Of two answers the one nearer to what was expected is taken, unless the other fits so many times better. A flat square from afar fits two tilts about
- * equally: in a recording of the goggles with an analog drone (2026-12-09) the tilt was over 20 degrees off in 7 % of the pictures, with 1.6 here in 18 %; flown three times as fast 9 % and 16 %. */
-#define ALIKE 10
-/* Nor when the other fits so many pixels better: before a gate the right tilt is a pixel or two off, and ten times that is a wrong one kept until the gate
- * swings round in front of the drone. In ten flights through a gate the tilt was over 20 degrees off in 2 pictures near it, without this in 42. */
-#define CLEARLY 1.0
+#include <math.h>
+
+/* A flat square from afar fits two tilts about equally, and one smeared reading can fit the wrong one a pixel better. In four recordings of the goggles
+ * (2026-12-26), 12,030 pictures, the marker was the wrong way round in 13.1 % when one reading could decide, and with these in 4.8 %. */
+#define ENOUGH 3.0              /* so much doubt, and the other tilt is taken */
+#define ONE_SAYS 1.5            /* no reading adds more */
+#define NOISE_PX 0.3            /* how far off the corners of a good reading are: less than that tells nothing */
 
 /* How far apart two tilts are, for comparing. */
 static double apart(const wg_pose *a, const wg_pose *b) {
@@ -17,13 +18,14 @@ static double apart(const wg_pose *a, const wg_pose *b) {
     return s;
 }
 
-/* The second answer fits not many times worse than the first, */
-static int fits_alike(const double error[2]) { return error[1] < error[0] * ALIKE; }
+int wg_tilt_nearer(const wg_pose found[2], const wg_pose *want) { return apart(&found[1], want) < apart(&found[0], want); }
 
-/* nor many pixels worse, */
-static int no_worse(const double error[2]) { return error[1] - error[0] < CLEARLY; }
+/* How much more likely one reading makes the other: the logarithm, for errors spread evenly round nothing by an unknown amount. */
+static double says(double kept, double other) { return fmin(log((kept * kept + NOISE_PX * NOISE_PX) / (other * other + NOISE_PX * NOISE_PX)), ONE_SAYS); }
 
-/* and is more like what was expected. */
-static int is_nearer(const wg_pose found[2], const wg_pose *want) { return apart(&found[1], want) < apart(&found[0], want); }
-
-int wg_tilt_choose(const wg_pose found[2], const double error[2], const wg_pose *want) { return fits_alike(error) && no_worse(error) && is_nearer(found, want); }
+int wg_tilt_other(double *doubt, double kept, double other) {
+    *doubt = fmax(*doubt + says(kept, other), 0);
+    if (*doubt < ENOUGH) return 0;
+    *doubt = 0;
+    return 1;
+}
