@@ -25,6 +25,7 @@
 #include "draw/neon.h"
 #include "draw/box.h"
 #include "draw/text.h"
+#include "fly/display/drawn/countdown.h"
 #include "fly/display/drawn/numbers.h"
 #include "fly/display/drawn/places.h"
 #include "fly/display/overlay.h"
@@ -52,10 +53,12 @@
 #include "race/passes/line.h"
 #include "race/passes/pass.h"
 #include "race/passes/path.h"
+#include "race/games/timed.h"
 #include "race/race.h"
 #include "race/track/route.h"
 #include "race/track/saved.h"
 #include "race/passes/trail.h"
+#include "screens/shared/menu.h"
 #include "screens/lens/drone.h"
 #include "screens/lens/guide.h"
 #include "screens/gates/preview.h"
@@ -1090,6 +1093,38 @@ static void on_game(void) {
     printf("%s %d", (const char *const[]){ [WG_NO_GAME] = "none", [WG_RACE] = "race" }[g.kind], g.laps);
 }
 
+static void on_menu(void) { printf("%d", wg_menu_open()); }
+
+/* ready and ms, pairs: after each what is called out then, how much time is left, and whether something done just then was in the game */
+static void on_timed_film(void) {
+    wg_timed r = { 0 };
+    for (int i = 0, n = numbers(words[1]); i + 1 < n; i += 2) {
+        const int64_t ms = (int64_t)num[i + 1];
+        wg_timed_wait(&r, (int)num[i], ms);
+        printf("%s%d %.0f %d", i ? ", " : "", wg_timed_calls(&r, ms), wg_timed_left(&r, ms), wg_timed_has(&r, (double)ms));
+    }
+}
+
+/* what is called out, w, h, where the picture is: x0, y0, x1, y1: of the canvas then the box of what is on it, and how many pixels are white and green */
+static void on_countdown(void) {
+    const int w = (int)num[1], h = (int)num[2];
+    uint32_t *px = calloc((size_t)w * (size_t)h, sizeof *px);
+    uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
+    int x0 = w, y0 = h, x1 = -1, y1 = -1, white = 0, green = 0;
+    wg_countdown_draw((int)num[0], &(wg_canvas){ px, tiles, w, h }, (wg_box){ (int)num[3], (int)num[4], (int)num[5], (int)num[6] });
+    for (int i = 0; i < w * h; i++) {
+        const int x = i % w, y = i / w, red = px[i] >> 16 & 255, light = px[i] >> 8 & 255;
+        if (!(px[i] >> 24)) continue;
+        x0 = x < x0 ? x : x0; x1 = x > x1 ? x : x1;
+        y0 = y < y0 ? y : y0; y1 = y > y1 ? y : y1;
+        white += red > 200 && light > 200 && px[i] >> 24 == 255;
+        green += light > red + 80 && px[i] >> 24 == 255;
+    }
+    printf("%d %d %d %d %d %d", x0, y0, x1, y1, white, green);
+    free(px);
+    free(tiles);
+}
+
 /* i, w or e; a text for the log */
 static void on_log(void) {
     if (words[1][0] == 'i') wg_log_info("%s %d", words[2], 1);
@@ -1763,7 +1798,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "game", on_game }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "overlay", on_overlay }, { "overlay_film", on_overlay_film }, { "glow_film", on_glow_film }, { "kept", on_kept }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "game", on_game }, { "menu", on_menu }, { "timed_film", on_timed_film }, { "countdown", on_countdown }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "overlay", on_overlay }, { "overlay_film", on_overlay_film }, { "glow_film", on_glow_film }, { "kept", on_kept }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },

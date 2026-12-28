@@ -11,7 +11,6 @@
 
 #define OF_GATE 0.42            /* a number's height and the flags', in widths of its gate */
 #define HIGH_MIN 52.0           /* pixels: it can be read far away */
-#define HIGH_MAX 106.0          /* and is not in the way nearby */
 #define STEP 2                  /* its heights: 28, each is drawn once and kept for a while (draw/glyph.h) */
 #define GAP 12.0                /* above the tube, pixels */
 #define OTHERS 0.5              /* how strong those of the gates that are not next are */
@@ -40,7 +39,7 @@ void wg_numbers_draw(const wg_flight *f, int64_t ms, const wg_signs *s, const wg
         if (wg_flight_gate(f, r->number[i] - 1, ms, &gate, &p) < 0) continue;
         wg_shape_opening(&gate, middle, &half);
         if (wg_flight_spot(f, &p, middle[0], middle[1] - half - 2 * TG_GATE_TUBE_MM, at, &away) < 0) continue;
-        const int high = STEP * (int)lround(fmin(fmax(OF_GATE * 2 * half * focal / away, HIGH_MIN), HIGH_MAX) / STEP);
+        const int high = STEP * (int)lround(fmin(fmax(OF_GATE * 2 * half * focal / away, HIGH_MIN), WG_NUMBER_HIGH) / STEP);
         if (!flags) snprintf(text, sizeof text, "%d", i + 1);
         draw(c, picture, text, (wg_letter){ at[0] + dx, at[1] + dy - GAP, strength(away, flags || i == s->next), high, WG_EDGED, WG_WHITE });
     }

@@ -43,7 +43,7 @@
 #define GAP 12                  /* between a label and its value */
 #define END (WIDE - ROW_INDENT) /* where a text ends at the latest */
 
-static const uint32_t value_rgb[] = { [WG_PLAIN] = WG_WHITE, [WG_GOOD] = 0x46eb64, [WG_BAD] = 0xff3c3c };
+static const uint32_t value_rgb[] = { [WG_PLAIN] = WG_WHITE, [WG_GOOD] = WG_GREEN, [WG_BAD] = 0xff3c3c };
 
 /* A box, and the canvas it is on. */
 typedef struct { int x, y; const wg_canvas *c; } frame;

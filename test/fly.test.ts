@@ -393,7 +393,7 @@ test("without a calibrated lens it says so over the picture, with DJI's AR servi
 
 /** The console, or an app it has started, is open. */
 const popup = (p: { g: Goggles }) => join(p.g.root, device.paths.run, device.files.popup);
-const consoleOpen = (run: string) => { const at = join(run, "..", device.paths.run, device.files.popup); mkdirSync(dirname(at), { recursive: true }); writeFileSync(at, ""); };
+const consoleOpen = (run: string) => { const at = join(run, "..", device.paths.run, device.files.popup); mkdirSync(dirname(at), { recursive: true }); writeFileSync(at, "a frame"); };
 
 test("it says so only when the console is closed and has started no app", async () => {
   const p = fly({ lens: "", clock: 0, before: consoleOpen });
@@ -402,7 +402,7 @@ test("it says so only when the console is closed and has started no app", async 
   assert.equal(p.g.screen(), "", "the console is open");
   rmSync(popup(p));
   await p.pass(500);
-  writeFileSync(popup(p), "");
+  writeFileSync(popup(p), "a frame");
   await p.pass(2500);
   assert.equal(p.g.screen(), "", "an app is open");
   rmSync(popup(p));

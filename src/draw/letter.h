@@ -13,6 +13,7 @@
 typedef struct { double x, bottom, alpha; int high, style; uint32_t rgb; } wg_letter;
 
 #define WG_WHITE 0xffffff
+#define WG_GREEN 0x46eb64
 
 void wg_letter_draw(const wg_canvas *c, wg_box within, char what, const wg_letter *l);
 
