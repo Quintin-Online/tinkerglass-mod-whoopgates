@@ -19,12 +19,20 @@ void wg_race_give_up(wg_race *r) {
     stop(r);
 }
 
+int wg_race_finished(const wg_race *r) { return r->heat.ended && !r->laps.running; }
+
 int wg_race_at_finish(const wg_race *r) { return !r->learning && r->laps.running && wg_heat_last(&r->heat) && wg_laps_all_flown(&r->laps, &r->route); }
+
+/* There has been no race of so many laps yet. */
+static void begin_at_one(wg_race *r, int laps) {
+    r->heat = (wg_heat){ .goal = laps };
+    r->results = (wg_results){ 0 };
+}
 
 void wg_race_of(wg_race *r, int laps) {
     if (r->heat.goal == laps) return;
     stop(r);
-    r->heat = (wg_heat){ .goal = laps };
+    begin_at_one(r, laps);
 }
 
 void wg_race_wait(wg_race *r, int64_t ms) {
@@ -35,7 +43,7 @@ void wg_race_wait(wg_race *r, int64_t ms) {
 static void take_track(wg_race *r) {
     r->route = r->so_far;
     r->laps = (wg_laps){ 0 };
-    r->heat = (wg_heat){ .goal = r->heat.goal };
+    begin_at_one(r, r->heat.goal);
     r->learning = 0;
 }
 
@@ -43,12 +51,15 @@ static void take_track(wg_race *r) {
 static int fly(wg_race *r, const wg_pass *p) {
     int said = wg_laps_pass(&r->laps, &r->route, p);
     if (wg_heat_last(&r->heat) && said == WG_LAP_NOTHING) said = wg_laps_trust(&r->laps, &r->route, p);
-    if (wg_heat_take(&r->heat, &r->laps, said)) stop(r);
+    wg_result is;
+    if (!wg_heat_take(&r->heat, &r->laps, said, &is)) return said;
+    wg_results_add(&r->results, is);
+    stop(r);
     return said;
 }
 
 /* It is the finish still, told of twice: not known at first, and then flown through. */
-static int finish_again(const wg_race *r, const wg_pass *p) { return r->heat.total > 0 && !r->laps.running && p->ms - r->laps.started.ms <= WG_AGAIN_MS; }
+static int finish_again(const wg_race *r, const wg_pass *p) { return wg_race_finished(r) && p->ms - r->laps.started.ms <= WG_AGAIN_MS; }
 
 int wg_race_pass(wg_race *r, const wg_pass *p, int64_t ms) {
     const int learned = r->learning && p->verdict == WG_THROUGH && wg_route_learn(&r->so_far, p->number);

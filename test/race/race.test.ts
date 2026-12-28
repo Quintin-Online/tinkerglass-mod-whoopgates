@@ -145,3 +145,45 @@ test("the lap that ends the learning begins the race, of as many laps as before"
 });
 
 test("what says nothing does not end what is told", () => assert.equal(says(TRACK, 15.5, pass(A, 10), pass(B, 14, PAST), pass(C, 15, PAST)), "[LAP 1][TIME 5.50][MISSED 2 bad]|"));
+
+/** So many races of three laps, the first gate of each a minute after that of the one before, its last lap as many seconds longer as its number says. */
+const races = (n: number): Cmd[] => Array.from({ length: n }, (_, i) => [...laps3(10 + 60 * i), pass(A, 46 + 60 * i + i + 1)]).flat();
+const raced = (said: string) => said.split("|").slice(2);
+
+test("when the next race begins, the last one's whole time and best lap are told", () => {
+  assert.deepEqual(raced(says(TRACK, 50, OF_3, ...races(1))), [], "until then its finish is");
+  assert.deepEqual(raced(says(TRACK, 71, OF_3, ...races(1), pass(A, 70))), ["[RACE 1][TOTAL 37.00][BEST LAP 12.00]"]);
+  assert.deepEqual(raced(says(TRACK, 71, OF_3, pass(A, 10), pass(B, 14), pass(C, 18), pass(A, 20.5), ...lap(20.5).slice(1), ...lap(32.5), pass(A, 44.5), pass(A, 70))), ["[RACE 1][TOTAL 34.50][BEST LAP 10.50]"]);
+});
+
+test("the best lap is that of its race, not of those before", () => {
+  const slow = [...lap(70), ...lap(83), ...lap(96), pass(A, 109)];
+  assert.deepEqual(raced(says(TRACK, 131, OF_3, ...races(1), ...slow, pass(A, 130))), ["[RACE 1][TOTAL 37.00][BEST LAP 12.00]", "[RACE 2][TOTAL 39.00][BEST LAP 13.00]"]);
+});
+
+test("a race without a lap that is known well enough has no best one", () => {
+  const unsure = [pass(A, 10), pass(B, 14), pass(C, 18), pass(A, 22, UNSURE), ...lap(22).slice(1), pass(A, 34, UNSURE), ...lap(34).slice(1), pass(A, 46)];
+  assert.deepEqual(raced(says(TRACK, 71, OF_3, ...unsure, pass(A, 70))), ["[RACE 1][TOTAL 36.00]"]);
+});
+
+test("the last three races are told, in the order they were flown", () => {
+  const told = (n: number) => `[RACE ${n}][TOTAL ${36 + n}.00][BEST LAP 12.00]`;
+  assert.deepEqual(raced(says(TRACK, 191, OF_3, ...races(3), pass(A, 190))), [1, 2, 3].map(told));
+  assert.deepEqual(raced(says(TRACK, 240, OF_3, ...races(4))), [1, 2, 3].map(told), "the fourth is told as the finish");
+  assert.deepEqual(raced(says(TRACK, 251, OF_3, ...races(4), pass(A, 250))), [2, 3, 4].map(told));
+  assert.deepEqual(raced(says(TRACK, 671, OF_3, ...races(11), pass(A, 670))), [9, 10, 11].map(told));
+});
+
+test("a race that is not flown to the end is none, and the result it brings back is not told twice", () => {
+  const given_up = [OF_3, ...races(2), pass(A, 130), pass(B, 134), wait(170)];
+  assert.equal(says(TRACK, 171, ...given_up).replace(/\|\[LAST[^|]*/, ""), "[FINISH][TIME 38.00]|[RACE 1][TOTAL 37.00][BEST LAP 12.00]");
+  assert.deepEqual(raced(says(TRACK, 181, ...given_up, pass(A, 180))).length, 2);
+});
+
+test("another number of laps and another track begin at race 1 again; while a track is learned no race is told", () => {
+  const two = [OF_3, ...races(2)];
+  assert.deepEqual(raced(says(TRACK, 131, ...two, ["race_of", [5]], pass(A, 130))), []);
+  assert.deepEqual(raced(says(TRACK, 131, ...two, ["race_learn"], pass(B, 130))), []);
+  assert.deepEqual(raced(says(TRACK, 145, ...two, ["race_learn"], pass(A, 130), pass(B, 134), pass(A, 140))), []);
+  assert.equal(raced(says(TRACK, 141, ...two, ["race_learn"], pass(B, 130), ["race_give_up"], pass(A, 140))).length, 2, "learning given up");
+});

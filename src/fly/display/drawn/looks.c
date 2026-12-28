@@ -18,8 +18,8 @@
 #define INDENT 16               /* of a text, from the box's side */
 #define ROW_INDENT 10
 
-#define LAP_HIGH 20
-#define LAP_LINE 36
+#define HEAD_HIGH 20
+#define HEAD_LINE 36
 #define LAP_BOX 44              /* the box with nothing more in it */
 #define TIME_HIGH 48
 #define TIME_LINE 106
@@ -35,6 +35,9 @@
 #define ROW 50                  /* to the next one */
 #define ROWS_BOX 26             /* a box with no rows */
 
+#define TOTAL_LINE 78           /* of a race flown before */
+#define BEST_LINE 118
+
 #define GAP 12                  /* between a label and its value */
 #define END (WIDE - ROW_INDENT) /* where a text ends at the latest */
 
@@ -43,10 +46,10 @@ static const uint32_t value_rgb[] = { [WG_PLAIN] = WG_WHITE, [WG_GOOD] = 0x46eb6
 /* A box, and the canvas it is on. */
 typedef struct { int x, y; const wg_canvas *c; } frame;
 
-static frame open_box(const wg_canvas *c, int high) {
-    wg_box_fill(c, (wg_box){ 0, 0, WIDE, high }, ROUND, BOX_RGB, BOX_ALPHA);
-    wg_box_fill(c, (wg_box){ ROUND, 0, WIDE - ROUND, BAR_HIGH }, 0, BAR_RGB, 1);
-    return (frame){ 0, 0, c };
+static frame open_box(const wg_canvas *c, int y, int high) {
+    wg_box_fill(c, (wg_box){ 0, y, WIDE, y + high }, ROUND, BOX_RGB, BOX_ALPHA);
+    wg_box_fill(c, (wg_box){ ROUND, y, WIDE - ROUND, y + BAR_HIGH }, 0, BAR_RGB, 1);
+    return (frame){ 0, y, c };
 }
 
 /* The height at which a text has room, at most that. */
@@ -68,6 +71,13 @@ static void draw_next(const frame *f, const wg_told *next) {
     if (next->value[0]) put(f, gate, x, NEXT_LINE, fit(gate, GATE_HIGH, END - x), bad ? value_rgb[WG_BAD] : BAR_RGB);
 }
 
+/* What a box is about. */
+static void draw_head(const frame *f, const wg_told *t, uint32_t rgb) {
+    char text[32];
+    snprintf(text, sizeof text, "%s %s", t->label, t->value);
+    put(f, text, INDENT, HEAD_LINE, fit(text, HEAD_HIGH, WIDE - INDENT), rgb);
+}
+
 static int lap_box(const wg_told *time, const wg_told *next) {
     if (next->label[0]) return FULL_BOX;
     return time->label[0] ? TIME_BOX : LAP_BOX;
@@ -77,10 +87,8 @@ void wg_look_lap(const wg_board *b, const wg_canvas *c) {
     const wg_told *lap = &b->item[WG_LAP], *time = &b->item[WG_TIME], *next = &b->item[WG_NEXT];
     if (!lap->label[0]) return;
     const int more = time->label[0] || next->label[0];
-    const frame f = open_box(c, lap_box(time, next));
-    char text[32];
-    snprintf(text, sizeof text, "%s %s", lap->label, lap->value);
-    put(&f, text, INDENT, LAP_LINE, fit(text, LAP_HIGH, WIDE - INDENT), more ? LABEL_RGB : WG_WHITE);
+    const frame f = open_box(c, 0, lap_box(time, next));
+    draw_head(&f, lap, more ? LABEL_RGB : WG_WHITE);
     if (next->label[0]) draw_next(&f, next);
 }
 
@@ -93,11 +101,25 @@ void wg_look_times(const wg_board *b, const wg_canvas *c) {
     int rows = 0;
     while (rows < WG_ITEMS - WG_LAST && b->item[WG_LAST + rows].label[0]) rows++;
     if (!rows) return;
-    const frame f = open_box(c, ROWS_BOX + ROW * rows);
+    const frame f = open_box(c, 0, ROWS_BOX + ROW * rows);
     for (int i = 0; i < rows; i++) draw_row(&f, &b->item[WG_LAST + i], ROW_LINE + ROW * i);
 }
 
 void wg_look_time(const wg_board *b, const wg_canvas *c, int x, int y) {
     const wg_told *time = &b->item[WG_TIME];
     if (time->label[0]) put(&(frame){ x, y, c }, time->value, INDENT, TIME_LINE, fit(time->value, TIME_HIGH, END - INDENT), WG_WHITE);
+}
+
+static void draw_race(const wg_raced *r, const wg_canvas *c, int y) {
+    const frame f = open_box(c, y, WG_LOOK_RACE_HIGH);
+    draw_head(&f, &r->race, LABEL_RGB);
+    draw_row(&f, &r->total, TOTAL_LINE);
+    draw_row(&f, &r->best, BEST_LINE);
+}
+
+void wg_look_races(const wg_board *b, int all, const wg_canvas *c) {
+    int n = 0;
+    while (n < WG_RACED && b->raced[n].race.label[0]) n++;
+    const int first = all || !n ? 0 : n - 1;
+    for (int i = first; i < n; i++) draw_race(&b->raced[i], c, (i - first) * (WG_LOOK_RACE_HIGH + WG_LOOK_APART));
 }

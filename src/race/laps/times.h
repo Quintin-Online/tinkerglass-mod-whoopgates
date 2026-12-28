@@ -15,4 +15,7 @@ void wg_times_add(wg_times *t, double lap, int sure);
 /* A lap that does not count: the next one is not in a row with those before. */
 void wg_times_break(wg_times *t);
 
+/* The shorter one stays; best 0: none yet. */
+void wg_times_shorter(double *best, double lap);
+
 #endif

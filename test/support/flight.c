@@ -24,6 +24,7 @@
 #include "draw/text.h"
 #include "fly/display/drawn/numbers.h"
 #include "fly/display/drawn/places.h"
+#include "fly/display/overlay.h"
 #include "fly/display/drawn/tubes.h"
 #include "fly/run/clock.h"
 #include "fly/run/cost.h"
@@ -63,7 +64,8 @@
 #include "tgc.h"
 
 static double num[64];           /* the last numbers read */
-static char *words[4];
+#define WORDS 5
+static char *words[WORDS];
 
 /* the numbers of a command after its words */
 static int numbers(char *s) {
@@ -1100,11 +1102,17 @@ static void say_told(const wg_told *r) {
     static const char *const tones[] = { "", " good", " bad" };
     if (r->label[0]) printf("[%s%s%s%s]", r->label, r->value[0] ? " " : "", r->value, tones[r->tone]);
 }
-/* of this lap | of those before */
+/* of this lap | of those before, | and each race flown before */
 static void say_board(const wg_board *b) {
     for (int i = 0; i < WG_ITEMS; i++) {
         if (i == WG_LAST) printf("|");
         say_told(&b->item[i]);
+    }
+    for (int i = 0; i < WG_RACED; i++) {
+        if (b->raced[i].race.label[0]) printf("|");
+        say_told(&b->raced[i].race);
+        say_told(&b->raced[i].total);
+        say_told(&b->raced[i].best);
     }
 }
 /* ms: what is told then */
@@ -1114,11 +1122,30 @@ static void on_board(void) {
     say_board(&b);
 }
 
+/* where the picture begins, x: an overlay with three races told and no gate */
+static void on_overlay(void) {
+    static wg_overlay o;
+    static wg_flight none;
+    static wg_cost cost;
+    wg_board b = { 0 };
+    for (int i = 0; i < WG_RACED; i++) strcpy(b.raced[i].race.label, "RACE");
+    const wg_video v = { .dx = (int)num[0] };
+    wg_overlay_place(&o, 1);
+    printf("%d", wg_overlay_fit(&o, 1920, 1080));
+    wg_overlay_draw(&o, &none, &v, &(wg_shown_race){ .board = &b }, &cost);
+}
+
 static wg_places places;
 /* A red pixel in the middle of each box as it is kept. */
 static void on_places_mark(void) { places.lap.px[WG_LOOK_HIGH / 2][WG_LOOK_WIDE / 2] = places.times.px[WG_LOOK_HIGH / 2][WG_LOOK_WIDE / 2] = 0xffff0000; }
 
-/* w, h; for the first three items and the others each one's label, value and tone, by commas; what is on the canvas before: what is on it then in its left half, then in its right one, with a number for how that looks. The boxes stay for the next one. */
+/* the next one of those by commas, into 12 characters; none: it stays empty */
+static void take_word(char **from, char *to) {
+    const char *is = strsep(from, ",");
+    if (is) snprintf(to, 12, "%s", is);
+}
+
+/* w, h, the bar beside the picture, a part of the canvas, x0, x1, y0, y1, or none; for the first three items and the others each one's label, value and tone, by commas; what is on the canvas before; for each race label and value of its number, its whole time and its best lap, by commas: what is on it then in its left half, then in its right one, with a number for how that looks; of a part instead for each x what is written there, V: a value, l: a label. The boxes stay for the next one. */
 static void on_places(void) {
     const int w = (int)num[0], h = (int)num[1];
     wg_board b = { 0 };
@@ -1131,12 +1158,22 @@ static void on_places(void) {
         snprintf(r->value, sizeof r->value, "%s", value);
         r->tone = atoi(tone);
     }
+    for (int i = 0; i < WG_RACED; i++) for (int k = 0; k < 3; k++) {
+        wg_told *is[] = { &b.raced[i].race, &b.raced[i].total, &b.raced[i].best };
+        take_word(&words[4], is[k]->label);
+        take_word(&words[4], is[k]->value);
+    }
     uint32_t *px = calloc((size_t)w * (size_t)h, 4);
     uint8_t *tiles = calloc((size_t)WG_TILES(w) * (size_t)WG_TILES(h), 1);
     const wg_canvas c = { px, tiles, w, h };
-    if (words[3]) for (int i = 0; i < w * h; i++) px[i] = (uint32_t)strtoul(words[3], NULL, 16);
-    wg_places_draw(&places, &b, &c);
-    for (int side = 0; side < 2; side++) {
+    for (int i = 0; i < w * h; i++) px[i] = (uint32_t)strtoul(words[3], NULL, 16);
+    wg_places_draw(&places, &b, &c, (int)num[2]);
+    for (int x = (int)num[3]; num[5] && x < (int)num[4]; x++) {
+        int most = 0;
+        for (int y = (int)num[5]; y < (int)num[6]; y++) most = px[y * w + x] >> 24 == 255 && (int)(px[y * w + x] >> 8 & 255) > most ? (int)(px[y * w + x] >> 8 & 255) : most;
+        printf("%c", most > 200 ? 'V' : most > 150 ? 'l' : '.');
+    }
+    for (int side = 0; side < 2 && !num[5]; side++) {
         int n = 0, red = 0, green = 0, white = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
         uint32_t look = 0;
         for (int i = 0; i < w * h; i++) {
@@ -1479,7 +1516,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_set", on_racing_set }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_close", on_racing_close }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "places", on_places }, { "overlay", on_overlay }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },
@@ -1509,7 +1546,7 @@ int main(void) {
     while (fgets(line, sizeof line, stdin)) {
         line[strcspn(line, "\n")] = 0;
         char *rest = line, *cmd = strsep(&rest, "\t");
-        for (int i = 0; i < 4; i++) words[i] = rest ? strsep(&rest, "\t") : "";
+        for (int i = 0; i < WORDS; i++) words[i] = rest ? strsep(&rest, "\t") : "";
         numbers(words[0]);
         run(cmd);
         puts("");

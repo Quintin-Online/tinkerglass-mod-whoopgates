@@ -38,7 +38,7 @@ static int lap_flown(const wg_race *r) { return (r->heat.goal ? r->heat.laps : r
 
 static void tell_finish(const wg_race *r, wg_board *b) {
     tell(&b->item[WG_LAP], "FINISH", WG_PLAIN);
-    tell_time(&b->item[WG_TIME], "TIME", r->heat.total, WG_PLAIN);
+    tell_time(&b->item[WG_TIME], "TIME", wg_results_of(&r->results, r->results.flown)->total, WG_PLAIN);
 }
 
 static void tell_lap(const wg_race *r, int64_t ms, wg_board *b) {
@@ -58,11 +58,24 @@ static void tell_times(const wg_race *r, int64_t ms, wg_board *b) {
     tell_time(&b->item[WG_BEST3], "BEST 3", t->best3, WG_PLAIN);
 }
 
+static void tell_raced(int race, const wg_result *is, wg_raced *out) {
+    tell_count(&out->race, "RACE", race, WG_PLAIN);
+    tell_time(&out->total, "TOTAL", is->total, WG_PLAIN);
+    tell_time(&out->best, "BEST LAP", is->best, WG_PLAIN);
+}
+
+_Static_assert(WG_RESULTS > WG_RACED, "the races told, and the one whose finish is");
+static void tell_races(const wg_race *r, wg_board *b) {
+    const int last = r->results.flown - wg_race_finished(r), first = last > WG_RACED ? last - WG_RACED + 1 : 1;
+    for (int race = first; race <= last; race++) tell_raced(race, wg_results_of(&r->results, race), &b->raced[race - first]);
+}
+
 void wg_board_make(const wg_race *r, int64_t ms, wg_board *out) {
     memset(out, 0, sizeof *out);
     if (r->learning) { tell_count(&out->item[WG_LAP], "LEARNING", r->so_far.n, WG_PLAIN); return; }
     if (!r->route.n) { tell(&out->item[WG_LAP], "NO TRACK", WG_PLAIN); return; }
-    if (r->heat.total > 0 && !r->laps.running) tell_finish(r, out);
+    if (wg_race_finished(r)) tell_finish(r, out);
     else tell_lap(r, ms, out);
     tell_times(r, ms, out);
+    tell_races(r, out);
 }

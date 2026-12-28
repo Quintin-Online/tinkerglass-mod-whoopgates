@@ -71,6 +71,65 @@ test("what was told before leaves no trace", () => {
   assert.deepEqual(after(...told), told.map(([left, right]) => look(left, right)));
 });
 
+/** Races flown before, each its number, whole time and best lap. */
+const races = (...of: [number, string, string][]) => of.map(([n, total, best]) => `RACE,${n},TOTAL,${total},${best && "BEST LAP"},${best}`).join();
+const ONE: [number, string, string] = [1, "1:44.40", "6.35"], TWO: [number, string, string] = [2, "1:31.72", "7.04"], THREE: [number, string, string] = [3, "1:27.18", "6.21"];
+const raced = (of: string, { bar = BAR, times = RIGHT } = {}) => read(f.ask(["places", [W, H, bar], LEFT, times, "0", of])[0]);
+
+test("each race flown before has a box of its own, below the lap's, in the black bar", () => {
+  const ends = [[ONE], [ONE, TWO], [ONE, TWO, THREE]].map((of) => raced(races(...of)).left.box);
+  assert.deepEqual(ends, [[10, 30, 229, 351], [10, 30, 229, 497], [10, 30, 229, 643]]);
+  assert.deepEqual(raced(races(ONE, TWO, THREE)).right, look(LEFT, RIGHT).right);
+  const n = (of: string) => raced(of).left.n - look(LEFT, RIGHT).left.n;
+  assert.equal(n(races(ONE, TWO, THREE)), 3 * n(races(ONE)), "three alike, apart from each other");
+});
+
+test("a race's number, whole time and best lap are each told", () => {
+  const is = raced(races(ONE)).left;
+  for (const other of [[2, "1:44.40", "6.35"], [1, "1:44.41", "6.35"], [1, "1:44.40", "6.36"], [1, "1:44.40", ""]] as [number, string, string][]) assert.notEqual(raced(races(other)).left.look, is.look, `${other}`);
+  assert.ok(is.white > look(LEFT, RIGHT).left.white + 300);
+  assert.deepEqual(raced(races([1000, "99:59.99", "99:59.99"])).left.box, is.box, "also the longest");
+});
+
+test("without a bar beside the picture only the last race is told", () => {
+  for (const bar of [0, 229]) assert.deepEqual(raced(races(ONE, TWO, THREE), { bar }), raced(races(THREE)), `${bar}`);
+  assert.deepEqual(raced(races(ONE, TWO, THREE), { bar: 230 }), raced(races(ONE, TWO, THREE)));
+});
+
+test("the races are drawn anew when they change or there is less room, and leave no trace", () => {
+  const told: [string, number][] = [["", BAR], [races(ONE), BAR], [races(ONE, TWO, THREE), BAR], [races(ONE, TWO, THREE), 0], [races(TWO, THREE, [4, "1:20.00", "6.20"]), BAR], ["", BAR]];
+  assert.deepEqual(f.ask(...told.map(([of, bar]) => ["places", [W, H, bar], LEFT, RIGHT, "0", of] as [string, number[], string, string, string, string])).map(read), told.map(([of, bar]) => raced(of, { bar })));
+});
+
+/** What is written in a row of a box, from its left side to its right one: V a value, l a label. */
+const row = (box: number, y: number, left = LEFT, right = RIGHT, of = "") => f.ask(["places", [W, H, BAR, box, box + 220, y - 14, y - 1], left, right, "0", of])[0];
+const LAST_ROW = 30 + 48, NEXT_ROW = 30 + 156;
+
+test("a label begins at the left, its value ends at the right, whatever they are, and there is room between them", () => {
+  for (const [label, value] of [["LAST", "6.35"], ["LAST", "15.70"], ["BEST 3", "1:02.84"], ["BEST 3", "99:59.99"]]) {
+    const is = row(W - 230, LAST_ROW, LEFT, `${label},${value},0`), ends = is.lastIndexOf("V"), gap = is.indexOf("V") - is.lastIndexOf("l", is.indexOf("V"));
+    assert.ok(is.search(/[lV]/) >= 9 && is.search(/[lV]/) <= 15, `${label} ${is}`);
+    assert.ok(ends >= 203 && ends <= 214, `${value} ${is}`);
+    assert.ok(gap >= 8, `${label} ${value} ${is}`);
+  }
+});
+
+test("the next gate stands right behind its label, within the box", () => {
+  for (const [label, gate] of [["NEXT", "1"], ["MISSED", "2"], ["NEXT", "1000"]]) {
+    const is = row(10, NEXT_ROW, `LAP,4,0,TIME,14.20,0,${label},${gate},0`), from = is.search(/l{2}/), value = is.search(/V{3}/), gap = is.slice(0, value).match(/\.+$/)?.[0].length ?? 0;
+    assert.ok(from >= 14 && from <= 22, is);
+    assert.ok(gap >= 6 && gap <= 24, `${gap} ${is}`);
+    assert.ok(is.lastIndexOf("V") > value + 40 && is.lastIndexOf("V") <= 214, is);
+  }
+});
+
+test("each box has a bright line on top, but for its round corners", () => {
+  for (const [box, top] of [[10, 30], [W - 230, 30], [10, 216], [10, 362], [10, 508]]) {
+    const line = f.ask(["places", [W, H, BAR, box, box + 220, top, top + 3], LEFT, RIGHT, "0", races(ONE, TWO, THREE)])[0];
+    assert.equal(line, ".".repeat(10) + "V".repeat(200) + ".".repeat(10), `${box} ${top}`);
+  }
+});
+
 test("over a gate's glow, which tints only the letters' soft edges, they are written as clearly", () => {
   const over = read(f.ask(["places", [W, H], LEFT, RIGHT, "ff0040ff"])[0]), alone = look(LEFT, RIGHT);
   for (const side of ["left", "right"] as const) assert.ok(alone[side].white > 300 && Math.abs(over[side].white - alone[side].white) <= 0.05 * alone[side].white, `${side}: ${alone[side].white}, over a glow ${over[side].white}`);

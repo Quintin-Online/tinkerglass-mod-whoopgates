@@ -10,8 +10,8 @@
 #include "race/laps/laps.h"
 #include "race/track/route.h"
 
-/* route: the track, n is 0 without one; learning: another is being learned, so far; said: the last thing that came of a pass (WG_LAP_*), at said_ms; done_ms: when a lap was done last; gate_ms: when a pass of one of its gates was known last. All zero: no track */
-typedef struct { int learning, said; int64_t said_ms, done_ms, gate_ms; wg_route route, so_far; wg_laps laps; wg_heat heat; } wg_race;
+/* route: the track, n is 0 without one; learning: another is being learned, so far; said: the last thing that came of a pass (WG_LAP_*), at said_ms; done_ms: when a lap was done last; gate_ms: when a pass of one of its gates was known last; results: of the races with this track and number of laps. All zero: no track */
+typedef struct { int learning, said; int64_t said_ms, done_ms, gate_ms; wg_route route, so_far; wg_laps laps; wg_heat heat; wg_results results; } wg_race;
 
 /* The track is learned anew from here on. */
 void wg_race_learn(wg_race *r);
@@ -21,6 +21,9 @@ void wg_race_give_up(wg_race *r);
 
 /* What stands above the gates of a track. numbers: each one's place; next: that of the one to be flown, -1: none is; finish: the first gate is the finish now, and has the flags */
 typedef struct { const wg_route *track; int numbers, next, finish; } wg_signs;
+
+/* The last race's finish is what there is to tell: no other one is flown. */
+int wg_race_finished(const wg_race *r);
 
 /* The first gate is next, and with it the race ends. */
 int wg_race_at_finish(const wg_race *r);

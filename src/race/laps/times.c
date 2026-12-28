@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "race/laps/times.h"
 
-static void keep_best(double *best, double t) { if (*best <= 0 || t < *best) *best = t; }
+void wg_times_shorter(double *best, double lap) { if (*best <= 0 || lap < *best) *best = lap; }
 
 static void compare(wg_times *t, double lap) {
     double *b = t->before;
-    keep_best(&t->best, lap);
-    if (t->row >= 2) keep_best(&t->best3, b[0] + b[1] + lap);
+    wg_times_shorter(&t->best, lap);
+    if (t->row >= 2) wg_times_shorter(&t->best3, b[0] + b[1] + lap);
     b[0] = b[1];
     b[1] = lap;
     t->row++;
