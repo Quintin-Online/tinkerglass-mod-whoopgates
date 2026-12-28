@@ -21,6 +21,11 @@ test("the page has Show gates first, then what is set up once, the status, and t
   assert.deepEqual(m.config?.race.options, ["Off", "Practice", "3 laps", "5 laps", "10 laps"]);
 });
 
+test("all programs are compiled with the same flags, which the tests take from the first", () => {
+  const { bins } = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))).build as { bins: Record<string, { cflags?: string[] }> };
+  for (const [name, { cflags }] of Object.entries(bins)) assert.deepEqual(cflags, bins.fly.cflags, name);
+});
+
 test("every mod that Send over Wi-Fi tells the user to switch on is required", () => {
   const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
   assert.deepEqual(Object.keys(m.requires ?? {}).sort(), ["airdrop", "core.display", "core.menu", "network"]);

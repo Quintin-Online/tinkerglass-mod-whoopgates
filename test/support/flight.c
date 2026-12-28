@@ -110,7 +110,7 @@ static int page_marks(const wg_lens *l, const wg_pose *p, double noise, unsigned
 static void page_picture(int w, int h, const double *with, const double *at, const char *path) {
     wg_lens l = lens(with);
     wg_pose p = wg_pose_of(at);
-    const double cell = TG_CALIBRATION_MARKER_MM / (double)WG_TAG_CELLS, half[2] = { 105, 148 };       /* A4 */
+    const double cell = TG_CALIBRATION_MARKER_MM / (double)WG_TAG_CELLS, half[2] = { VIEW_PAPER_W / 2, VIEW_PAPER_H / 2 };
     double across[3], down[3], away[3], x0 = w, x1 = 0, y0 = h, y1 = 0;
     wg_turn(p.turn, (double[3]){ 1, 0, 0 }, across);
     wg_turn(p.turn, (double[3]){ 0, 1, 0 }, down);

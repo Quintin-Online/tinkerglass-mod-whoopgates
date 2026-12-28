@@ -23,6 +23,14 @@ function gate(shape: number[], [x, y, z]: number[]) {
 }
 const RED = [0, 0, 0, 2], BLUE = [1, 2, 0, 0], HERE = [0, 500, 3000] as const;
 
+test("a number is as large as its gate is far away, straight ahead or aside", () => {
+  const [mx, my, half] = f.numbers("opening", RED), top = my - half - 2 * G.tube_mm;
+  const high = (x: number, y: number, z: number) => { const got = look([red], [[red, x - mx, y - top, z]]); return got.y1 - got.y0; };
+  const ahead = high(0, 0, 1500);
+  assert.ok(ahead > high(0, 0, 1700), "further away it is smaller");
+  assert.deepEqual([high(900, 0, 1200), high(-900, 0, 1200), high(0, 600, Math.sqrt(1500 ** 2 - 600 ** 2))], [ahead, ahead, ahead]);
+});
+
 test("a gate's number stands just above it", () => {
   for (const [number, shape] of [[red, RED], [blue, BLUE]] as const) {
     const got = look([number], [[number, 700, 500, 3000]]), [x, top] = gate(shape, [700, 500, 3000]);

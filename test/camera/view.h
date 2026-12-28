@@ -9,6 +9,11 @@
 #define WHOOPGATES_TEST_VIEW_H
 
 #include "picture.h"
+#include "tg_whoopgates_contract.h"
+
+/* the simulated sheets' paper, mm: the contract's first one, A4 */
+#define VIEW_PAPER_W (((const double[])TG_PAPER_WIDTH_MM)[0])
+#define VIEW_PAPER_H (((const double[])TG_PAPER_HEIGHT_MM)[0])
 
 typedef struct {
     int w, h;                   /* pixels of a 4:3 picture, which need not be square */

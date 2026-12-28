@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import device from "../../../../contract/device.json" with { type: "json" };
 import contract from "../../contract.json" with { type: "json" };
+import mod from "../../mod.json" with { type: "json" };
 import { built } from "./built.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -17,7 +18,9 @@ export const PLATFORM = resolve(ROOT, "../..");
 const UI = ["device/lib/ui/ui.c", "device/lib/ui/draw.c", "device/runtime/common/tgc.c"].map((f) => join(PLATFORM, f));
 const PLATFORM_DIRS = ["device/sdk", "device/lib/ui", "device/runtime/common"].map((d) => join(PLATFORM, d));
 const PLATFORM_INCLUDES = PLATFORM_DIRS.flatMap((d) => ["-isystem", d]);
-export const CFLAGS = ["-Wall", "-Wextra", "-Werror", "-std=gnu11", "-DTG_HOST", "-I", join(ROOT, "gen"), "-I", SRC, "-isystem", NAPA, "-isystem", ANDROID,
+/** How the goggles' compiler is told to do arithmetic, in all that a program is made of (host/cli/src/build.ts): mod.json has the same for each. */
+const MOD_FLAGS = mod.build.bins.fly.cflags;
+export const CFLAGS = [...MOD_FLAGS, "-Wall", "-Wextra", "-Werror", "-std=gnu11", "-DTG_HOST", "-I", join(ROOT, "gen"), "-I", SRC, "-isystem", NAPA, "-isystem", ANDROID,
                        ...PLATFORM_INCLUDES];
 /** The folders with all that a program of the tests is made of. */
 export const SOURCES = [SRC, join(ROOT, "gen"), NAPA, HERE, join(HERE, "../camera"), ...PLATFORM_DIRS];
@@ -27,13 +30,13 @@ export const library = (name: string, flags: string[], [first, ...rest]: string[
   built(name, first, ["-w", "-std=gnu11", "-shared", "-fPIC", ...flags, ...rest, "-lm", "-lpthread"], inputs);
 
 /** as its CMakeLists.txt and mod.json have it */
-export const buildNapa = () => library("libnapa.so", ["-O2", "-ffp-contract=off"], [join(NAPA, "napa_core.c")], [NAPA]);
+export const buildNapa = () => library("libnapa.so", ["-O2", ...MOD_FLAGS], [join(NAPA, "napa_core.c")], [NAPA]);
 
 const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "setpriority", "sched_setscheduler", "pthread_mutex_unlock", "tgc_read", "napa_create_family", "napa_set_threads", "napa_detect_options"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
 
 /** main with the mod's sources, the platform's screen toolkit and faults.c's failures; returns its path. */
 function build(name: string, main: string, more: string[] = []): string {
-  const ui = library("libui.so", ["-O2", "-DTG_HOST", "-Wl,--wrap=fsync", ...PLATFORM_INCLUDES], UI, PLATFORM_DIRS), theirs = [WRAPPED, buildNapa(), ui, "-lm"];
+  const ui = library("libui.so", ["-O2", ...MOD_FLAGS, "-DTG_HOST", "-Wl,--wrap=fsync", ...PLATFORM_INCLUDES], UI, PLATFORM_DIRS), theirs = [WRAPPED, buildNapa(), ui, "-lm"];
   const units = globSync("*/**/*.c", { cwd: SRC }).map((f) => join(SRC, f));
   const mod = built("libmod.so", join(HERE, "faults.c"), ["-O2", "-shared", "-fPIC", ...CFLAGS, ...units, join(ANDROID, "android.c"), ...theirs], SOURCES);
   return built(name, main, ["-O2", ...CFLAGS, ...more, WRAPPED, mod, ...theirs], SOURCES);

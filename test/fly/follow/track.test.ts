@@ -184,6 +184,17 @@ test("seen twice, it goes on at the speed between the two, however far apart the
   }
 });
 
+test("seen twice, it goes on rolling as it did, and tilting by the part of 30 ms in 230: a tilt is read badly", () => {
+  const goes = 300 * (1 - Math.exp(-30 / 300)) / 30;            // so many times what it did in 30 ms, in the next 30
+  for (const [axis, part] of [[2, 1], [0, 30 / 230], [1, 30 / 230]]) {
+    const pose: Pose = [0, 0, 0, 0, 0, 2000], turned: Pose = [...pose];
+    turned[axis] = 0.1;
+    const wanted = pose.slice(0, 3);
+    wanted[axis] = 0.1 + 0.1 * part * goes;
+    near((after_([{ ms: 0, pose }, { ms: 30, pose: turned }], 60)[0] as number[]).slice(0, 3), wanted, 1e-6, `axis ${axis}`);
+  }
+});
+
 test("a roll goes on longer than a nod: it is read well", () => {
   const rolls = Array.from({ length: 20 }, (_, i) => ({ ms: i * 30, pose: [0, 0, i * 0.03, 0, 0, 2000] as Pose })), got = after_(rolls, 570 + LONG)[0] as number[];
   near([got[2]], [0.57 + 0.001 * 300 * (1 - Math.exp(-LONG / 300))], 0.03);
