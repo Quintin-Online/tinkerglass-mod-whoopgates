@@ -24,12 +24,12 @@ test("whatever has the mod's sources, NAPA or the screen toolkit in it is compil
   const notes = join(TMP, "notes"), cc = join(TMP, "cc");
   writeFileSync(cc, `#!/bin/sh\necho "$*" >> '${notes}'\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && : > "$2"; shift; done\n`);
   chmodSync(cc, 0o755);
-  const all = `import { buildDriver, buildFlight, buildProgram } from ${JSON.stringify(join(import.meta.dirname, "unit.ts"))};
+  const all = `import { buildDriver, buildFlight, buildProgram, buildSwing } from ${JSON.stringify(join(import.meta.dirname, "unit.ts"))};
     import { buildAired, buildSight } from ${JSON.stringify(join(import.meta.dirname, "../camera/simulate.ts"))};
     for (const name of ["setup", "calibrate", "fly", "sheets"]) buildProgram(name);
-    for (const build of [buildDriver, buildFlight, buildSight, buildAired]) build();`;
+    for (const build of [buildDriver, buildFlight, buildSwing, buildSight, buildAired]) build();`;
   execFileSync(process.execPath, ["--input-type=module-typescript", "-e", all], { env: { ...process.env, TMPDIR: TMP, PATH: `${TMP}:${process.env.PATH}` } });
-  const ours = readFileSync(notes, "utf8").split("\n").filter((asked) => asked.includes(join(ROOT, "src/")) || /\/(napa_core|lib\/ui\/ui|driver|flight|sight|aired)\.c( |$)/.test(asked));
-  assert.equal(ours.length, 11, "the mod, NAPA, the toolkit and eight programs");
+  const ours = readFileSync(notes, "utf8").split("\n").filter((asked) => asked.includes(join(ROOT, "src/")) || /\/(napa_core|lib\/ui\/ui|driver|flight|swing|sight|aired)\.c( |$)/.test(asked));
+  assert.equal(ours.length, 12, "the mod, NAPA, the toolkit and nine programs");
   for (const asked of ours) for (const flag of mod.build.bins.fly.cflags) assert.ok(asked.split(" ").includes(flag), `${flag} is not in: ${asked.slice(-300)}`);
 });

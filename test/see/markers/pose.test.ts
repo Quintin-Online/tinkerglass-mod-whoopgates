@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { hostC } from "../../../../../host/testing.ts";
 import contract from "../../../contract.json" with { type: "json" };
-import { Flight, LENS, near, rad } from "../../support/flight.ts";
+import { Flight, LENS, near, rad, Swing } from "../../support/flight.ts";
 
 const { before, test } = hostC;
 let f: Flight;
@@ -31,6 +31,18 @@ test("half a pixel of noise moves a marker two metres away by less than 2 %", ()
 const PLAIN = [800, 800, 720, 540, 0, 0];               // a pixel's distance from 720, 540 over 800: its angle
 const corners = (pixels: number[], lens = PLAIN, env = {}) => f.ask(env, ["corners", [...lens, HALF, ...pixels]])[0];
 const angles = (...at: [number, number][]) => at.flatMap(([x, y]) => [720 + 800 * rad(x), 540 + 800 * rad(y)]);
+
+test("two turns, one after the other, are one", () => {
+  const s = new Swing();
+  near(s.numbers("after", [0, 0.3, 0, 0, 0.2, 0]).slice(0, 4), [0, 0.5, 0, 0.5], 1e-6, "round the same axis");
+  near(s.numbers("after", [0, 0, 0, 0.1, 0.2, 0.3]).slice(0, 3), [0.1, 0.2, 0.3], 1e-6, "with none");
+  near(s.numbers("after", [0, 2, 0, 0, -2, 0]), [0, 0, 0, 0, 0], 1e-6, "there and back");
+  for (const [by, turn] of [[[0.5, 0, 0], [0, 0.7, 0]], [[1, -2, 0.5], [0.3, 1.1, -2]], [[0, 0, 3], [0, 0, 2]], [[1e-10, 0, 0], [0, 1, 0]]]) {
+    const [, , , size, off] = s.numbers("after", [...by, ...turn]);
+    assert.ok(off < 1e-8, `${by} after ${turn}: ${off} off`);
+    assert.ok(size > 0.5 && size < 2 * Math.PI, `${size} radians`);
+  }
+});
 
 test("corners that no sheet can have give no pose", () => {
   for (const [why, pixels, lens] of [

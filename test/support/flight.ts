@@ -1,5 +1,5 @@
 // The flight tests' driver (flight.c): commands in, numbers out.
-import { ask, buildFlight, places } from "./unit.ts";
+import { ask, buildFlight, buildSwing, places } from "./unit.ts";
 
 export type Lens = [fx: number, fy: number, cx: number, cy: number, k1: number, k2: number];
 /** A 1440 x 1080 picture of a wide lens, about what a DJI O4 shows. */
@@ -17,9 +17,9 @@ export function pagePose([fx, fy]: Lens, [w, h]: [number, number], place: number
 }
 
 type Cmd = [string, ...(number[] | string)[]];
-export class Flight {
+class Driver {
   readonly bin: string;
-  constructor() { this.bin = buildFlight(); }
+  constructor(bin: string) { this.bin = bin; }
   /** The answers to commands, each a name and its fields. */
   ask(...cmds: Cmd[]): string[];
   ask(env: Record<string, string>, ...cmds: Cmd[]): string[];
@@ -27,14 +27,19 @@ export class Flight {
     const [env, cmds] = Array.isArray(first) ? [{}, [first, ...more]] : [first, more];
     return ask(this.bin, env, ...cmds.map(([name, ...fields]) => [name, ...fields.map((f) => typeof f === "string" ? f : f.join(" "))]));
   }
-  /** The marker of a gate, "circle medium green right". */
-  marker(gate: string): number { return this.numbers("number", places(gate))[0]; }
   numbers(...cmd: Cmd): number[] {
     const [said] = this.ask(cmd);
     if (!/^[-0-9. e+]+$/.test(said)) throw new Error(`${cmd[0]}: ${said}`);
     return said.split(" ").map(Number);
   }
 }
+export class Flight extends Driver {
+  constructor() { super(buildFlight()); }
+  /** The marker of a gate, "circle medium green right". */
+  marker(gate: string): number { return this.numbers("number", places(gate))[0]; }
+}
+/** The driver of swing.c: how the camera turned. */
+export class Swing extends Driver { constructor() { super(buildSwing()); } }
 
 export function near(got: number[], want: number[], off: number, what = ""): void {
   if (got.length !== want.length || got.some((v, i) => !(Math.abs(v - want[i]) <= off))) throw new Error(`${what} got ${got.join(" ")}, want ${want.join(" ")} within ${off}`);

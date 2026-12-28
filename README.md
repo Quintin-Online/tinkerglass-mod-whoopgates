@@ -132,7 +132,7 @@ TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same u
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (2882 of 2884, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (3105 of 3107, counted with gcov).
 
 | Source | What it does |
 |---|---|
@@ -141,7 +141,7 @@ The host tests reach 99.9 % of the lines in `src/` (2882 of 2884, counted with g
 | `src/screens/` | `gates/`: the Design gates and Print gates screens; `lens/`: what Calibrate lens draws; `shared/`: messages, and the way back to the tinkerglass menu |
 | `src/course/` | the gates, and the number of the AprilTag that stands for each |
 | `src/lens/` | the lens: its model, the calibration, the saved file |
-| `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand |
+| `src/see/` | `picture/`: the picture on the panel; `markers/`: the AprilTags in it and how they stand; `swing/`: how the camera turned, from the whole picture |
 | `src/draw/` | the gates' shapes and their glow, characters and words, the finish's flags |
 | `src/fly/` | `follow/`: following the AprilTags; `display/`: the overlay, `layer/` it is on, and what is `drawn/`: the gates, their numbers and the times; `run/`: its pace, its priority, its clocks, its cost and its switch |
 | `src/race/` | the race, its switches and what is told of it; `passes/`: whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; `track/`: the race track and its file; `laps/`: the laps over it and their times |

@@ -47,6 +47,8 @@ export const buildProgram = (name: "setup" | "calibrate" | "fly" | "sheets") => 
 export const buildDriver = () => build("driver", join(HERE, "driver.c"));
 /** The driver of the flight tests, with the simulated camera. */
 export const buildFlight = () => build("flight", join(HERE, "flight.c"), ["../camera/view.c", "../camera/noise.c", "looked.c"].map((f) => join(HERE, f)));
+/** The driver of the tests of how the camera turned, in a made-up room. */
+export const buildSwing = () => build("swing", join(HERE, "swing.c"), [join(HERE, "../camera/noise.c")]);
 
 /** The folder with the stand-in for DJI's display library, for LD_LIBRARY_PATH; without: a call it does not have. */
 export const buildDisplay = (without = "COMPLETE") => dirname(library("libduml_hal.so", ["-I", SRC, "-D" + without], [join(ANDROID, "duml_hal.c")], [ANDROID, SRC]));
