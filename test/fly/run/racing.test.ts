@@ -77,6 +77,26 @@ test("a track that cannot be saved is flown all the same, and is not learned aga
   } finally { chmodSync(g.data, 0o755); }
 });
 
+test("when Learn track cannot be switched off it is taken as off all the same, and the log says so", { skip: process.getuid?.() === 0 && "root writes anything" }, () => {
+  const g = goggles({ learn: 1, race: "Practice" }), config = join(g.root, device.paths.config);
+  chmodSync(config, 0o555);
+  chmodSync(g.conf, 0o444);
+  try {
+    const said = g.ask(switched(1, 1, 0), fly(10000, A, B, A), see(17400), switched(0, 1, 0), ["racing_wait", [700]], see(18000), shows(18100));
+    assert.equal(said[3], "seen");
+    assert.match(said.at(-1)!, /LAP 1.*NEXT 2/, "nor is another track learned after the next look at the switches");
+    assert.equal(g.settings(), "learn=1\nrace=Practice\n");
+    const log = textOf(join(g.root, device.paths.log, device.files.log));
+    assert.match(log, /Learn track cannot be switched off: Permission denied/);
+    assert.match(log, /the track is learned: 2 gates/);
+  } finally { chmodSync(config, 0o755); chmodSync(g.conf, 0o644); }
+});
+
+test("the switches are heard without a picture too", () => {
+  const g = goggles({ race: "Practice" }, [A, B]);
+  assert.deepEqual(g.ask(switched(0, 1, 0), ["racing_set", [], g.conf, "race=Off"], ["racing_switched", [0, 0, 0, 0, 1000, 1]], shows(1000)).slice(2), ["seen", "no numbers / no board"]);
+});
+
 test("Race or Gate numbers without a track needs one, and leaves Learn track to the pilot", () => {
   for (const [on, race, numbers, shown] of [[{ race: "Practice" }, 1, 0, "[NO TRACK]|"], [{ race: "3 laps" }, 3, 0, "[NO TRACK]|"], [{ numbers: 1 }, 0, 1, "no board"]] as const) {
     const g = goggles(on), before = g.settings();
@@ -199,6 +219,36 @@ test("when Learn track cannot be switched off, the track learned stays all the s
   } finally { chmodSync(config, 0o755); }
 });
 
+/** What the log says of the markers. */
+const markers = (root: string) => textOf(join(root, device.paths.log, device.files.log)).split("\n").flatMap((l) => / (AprilTag .*)/.exec(l)?.[1] ?? []);
+
+test("ten sights are one line of the log, not one and an empty one", () => {
+  const g = goggles({ debug: 1 });
+  g.ask(switched(0, 0, 0), ["racing_near", [10000, A, 610, 1500, 1140]], see(11000));
+  const rows = markers(g.root).slice(1);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].split(" mm: ")[1].split(", ").length, 10);
+});
+
+test("sights with numbers too long for a line are cut off, not written past its room", () => {
+  const g = goggles({ debug: 1 });
+  assert.equal(g.ask(switched(0, 0, 0), ["racing_near", [10000, A, 1e60, 1700, 1300]], ["racing_near", [10220, A, 610, 1300, 1220]], see(11000), shows(11000)).at(-1), "no numbers / no board");
+  const rows = markers(g.root).slice(1);
+  assert.ok(rows.length >= 1 && rows.every((r) => r.length < 460), rows.map((r) => r.length).join());
+});
+
+test("when the flight begins anew, what was seen before it is not told of", () => {
+  const g = goggles();
+  g.ask(switched(0, 0, 0), ["racing_near", [10000, A]], ["racing_begin"], see(12000));
+  assert.deepEqual(markers(g.root), []);
+});
+
+test("a track just learned is not learned again while the switches cannot be read yet", () => {
+  const g = goggles({ learn: 1, race: "Practice" });
+  const said = f.ask({ TG_ROOT: g.root, TG_CURRENT_DIR: "/current", SEARCH_HOLDS: "60" }, ["racing", [0], g.data], switched(1, 1, 0), fly(10000, A, B, A), ...Array.from({ length: 60 }, (_, i): Cmd[] => [see(17400 + i), ["racing_wait", [3]]]).flat(), switched(0, 1, 0), shows(18000), ["racing_close"]);
+  assert.match(said.at(-2)!, /LAP 1.*NEXT 2/);
+});
+
 test("with Debug log the log says where the drone was seen last, for a gate it was not told to fly through", () => {
   const said = (debug: number, ...cmds: Cmd[]) => {
     const g = goggles({ debug });
@@ -209,6 +259,8 @@ test("with Debug log the log says where the drone was seen last, for a gate it w
   const [told, ...rows] = said(1, ...beside);
   assert.equal(told, not);
   const sights = rows.flatMap((r) => r.replace(`AprilTag ${A} was seen, ms before and mm: `, "").split(", "));
+  const before = sights.map((s) => Number(s.split(" ")[0]));
+  assert.ok(before[0] === 0 && before.every((ms, i) => !i || ms > before[i - 1]), `${before}`);
   assert.deepEqual(sights, Array.from({ length: 26 }, (_, i) => `${i * 20} -610 -460 ${-1400 - i * 40}`), "all that say how it flew");
   assert.deepEqual(said(0, ...beside), [not]);
   assert.equal(said(1, fly(10000, A), see(11400)).length, 1, "nothing more of a gate flown through");

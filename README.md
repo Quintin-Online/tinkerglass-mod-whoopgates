@@ -109,14 +109,17 @@ What is not perfect yet is in the [Backlog](#backlog).
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
 | Following and drawing in real time, two of three searches at half the picture's size | host-tested; **validated on hardware** with both drones: see Flight results |
 | AprilTags of the family tag36h10 | host-tested; **validated on hardware** with both drones: see Flight results |
-| Learning a track, laps, their times and the gates' numbers | host-tested, the laps also on two flight recordings; not flown yet |
-| Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; not flown yet. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
+| Learning a track, laps, their times, the finish and the gates' numbers | host-tested; **validated on hardware** with a DJI O4 Wide: a race of ten laps over three gates |
+| Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; **validated on hardware** with a DJI O4 Wide: of 42 passes 35 were told as flown through and 7 as not known, at least one of which was flown through. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
+| The last races below the lap, the track in the status on the mod's page, refusing a picture outside the goggles' memory | host-tested; not flown yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
 ## Backlog
 
-- A gate now and then takes a wrong tilt and looks too small for up to half a second, or is missing for a moment.
+- A gate now and then has a wrong tilt for a moment: in 1.7 % of the pictures of a flight with a DJI O4 Wide, for up to 0.4 s.
 - On analog, small gates far away shake now and then.
+- A gate that was flown through is now and then not told as such. When it is the first gate, that lap is no best one.
+- A missed gate is not always told.
 
 ## Developing
 
@@ -131,10 +134,11 @@ pnpm tg dev build --only=whoopgates     # compile for the goggles; regenerates g
 export NODE_OPTIONS="--import $PWD/node_modules/tsx/dist/loader.mjs"   # only where node cannot run TypeScript itself
 node --test "mods-external/whoopgates/test/**/*.test.ts"        # host tests (Linux, a C compiler)
 TG_ASAN=1 node --test "mods-external/whoopgates/test/**/*.test.ts"  # the same under ASan and UBSan
+TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"  # those with threads, under ThreadSanitizer
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3279 of 3281, counted with gcov).
+The host tests reach 99.9 % of the lines in `src/` (3279 of 3281, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|

@@ -34,7 +34,7 @@ static void tell_sights(int number, const wg_trail *from_these) {
     for (int from = 0; from < n; from += IN_A_LINE) {
         char text[IN_A_LINE * 40];
         int len = 0;
-        for (int i = from; i < n && i < from + IN_A_LINE; i++)
+        for (int i = from; i < n && i < from + IN_A_LINE && len < (int)sizeof text; i++)       /* it is cut off when the numbers are too long */
             len += snprintf(text + len, sizeof text - (size_t)len, "%s%d %.0f %.0f %.0f", i > from ? ", " : "", (int)(seen[0]->ms - seen[i]->ms), seen[i]->at[0], seen[i]->at[1], seen[i]->at[2]);
         tgc_log('I', WG_APP, "AprilTag %d was seen, ms before and mm: %s", number, text);
     }
