@@ -29,6 +29,12 @@ test("it is written only when something in it is new: it is on flash, and said f
 
 test("the log is told of another value, not of another detail", () => assert.deepEqual(say(["On", "a"], ["On", "b"], ["No picture", "b"], ["On", "b"]).log, ["On", "No picture", "On"]));
 
+test("a text that is too long is cut off, not written past its room", () => {
+  const { file } = say(["On", "x".repeat(2000)]);
+  assert.equal(file.length, 511);
+  assert.match(file, /tone=green\nvalue=On\ndetail=x+$/);
+});
+
 test("it counts while this program runs, or stays after its end", () => {
   assert.match(say(["On", "a"]).file, /^pid=\d+\n(start=\d+\n)?tone=green\nvalue=On\ndetail=a\nshort=On\n$/);
   const ended = say(["Not enough memory", "See the log", 1]);
