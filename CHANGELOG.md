@@ -9,6 +9,7 @@
 - When the drone turns fast, the gates stay at their AprilTags, and when it turns away they leave the picture with them. In a flight with a DJI O4 Wide, replayed with and without this: when an AprilTag could be read again, its gate was up to 3.4° away from it nine times out of ten, before up to 18.5°.
 - A gate no longer turns over because of one blurred picture of its AprilTag.
 - With Debug log on, the log also says how long it takes to measure how the camera turned, and how often that is not known.
+- Show gates and Calibrate lens only read a picture when all of it is in the goggles' memory. For another one there is no picture, and the log says where it was.
 - Some source files moved into folders of their own.
 
 # 0.2.4

@@ -56,7 +56,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 ## What it does on the goggles
 
 - It adds **no code to the stock UI**, hooks nothing of DJI's and opens **no network connection**. AirDrop, which this mod requires together with Network, sends the PDF.
-- Calibrate lens and Show gates **only read** the video, from the display's memory (`/dev/mem`, opened for reading only), and what the display shows, from `/proc/display`.
+- Calibrate lens and Show gates **only read** the video, from the display's memory (`/dev/mem`, opened for reading only), and what the display shows, from `/proc/display`. A picture is only read when all of it is in the goggles' memory, as `/proc/iomem` has it.
 - Show gates (the program `fly`) draws on the overlay layer (GFX1) with DJI's display library (`/dev/ion0`, `/dev/dji_display`). DJI's AR service owns that layer: Show gates stops it (the property `dji.arhome_service`),
   and starts it again when it ends, also after a crash. If the program is killed, the next run of Show gates or a restart of the goggles does.
 - DJI's menus are on top of the gates. Once Show gates has been switched off, DJI moves its menus down a layer; switched on again, the gates are then on top of the menus, until the goggles restart.

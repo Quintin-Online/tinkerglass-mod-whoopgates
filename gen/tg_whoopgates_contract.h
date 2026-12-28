@@ -58,6 +58,8 @@
 #define TG_DISPLAY_REGCFG "/proc/display/regcfg"
 #define TG_DISPLAY_PLANE "/proc/display/plane"
 
+#define TG_MEMORY_RANGES "/proc/iomem"
+
 #define TG_PAGE_ANSWERS_COUNT 6
 #define TG_PAGE_ANSWERS { "saved", "no card", "full", "failed", "no memory", "wrong" }
 #define TG_PAGE_WAIT_MS 10000

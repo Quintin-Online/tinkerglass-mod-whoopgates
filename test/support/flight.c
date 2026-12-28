@@ -58,6 +58,7 @@
 #include "see/picture/panel.h"
 #include "see/markers/pose.h"
 #include "see/picture/half.h"
+#include "see/picture/memory.h"
 #include "see/picture/small.h"
 #include "see/picture/torn.h"
 #include "see/swing/swing.h"
@@ -591,6 +592,12 @@ static void on_video(void) {
     else printf("%d %d %d %d %d %llx %d %d", v.panel_w, v.panel_h, v.w, v.h, v.stride, (unsigned long long)v.address, v.dx, v.dy);
 }
 
+/* a file with the text of /proc/iomem; an address and how many bytes, in words, hexadecimal: how many parts, whether it holds them */
+static void on_memory(void) {
+    wg_memory m;
+    wg_memory_parse(whole(words[1]), &m);
+    printf("%d %d", m.n, wg_memory_holds(&m, strtoull(words[2], NULL, 16), strtoull(words[3], NULL, 16)));
+}
 /* what the panel under TG_ROOT shows in x, y, w, h (none: all of it): the sum of each row's bytes */
 static void on_panel(void) {
     wg_panel *p = wg_panel_open();
@@ -1512,6 +1519,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "pane_show", on_pane_show },
     { "pane_close", on_pane_close },
     { "video", on_video },
+    { "memory", on_memory },
     { "panel", on_panel },
     { "panel_later", on_panel_later },
     { "torn", on_torn },

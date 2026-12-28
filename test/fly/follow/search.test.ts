@@ -46,7 +46,9 @@ test("without a thread or memory for it there is no search, and the log says so 
     return readFileSync(join(root, device.paths.log, device.files.log), "utf8").trim().split("\n").map((l) => /\] (.*)/.exec(l)![1]);
   };
   for (const env of [{ FAULT_THREAD: "1" }, { FAULT_FINDER: "1" }]) assert.deepEqual(why(goggles(100), env), ["cannot search the picture: no memory or no thread"]);
-  const none = why(mkdtempSync(join(TMP, "none-")));
+  const no_memory = mkdtempSync(join(TMP, "none-"));
+  putVideo(no_memory, { on: false });
+  const none = why(no_memory);
   assert.ok(none.length === 1 && /cannot open the panel's memory/.test(none[0]), none.join());
 });
 

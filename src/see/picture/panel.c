@@ -12,6 +12,7 @@
 #include "app.h"
 #include "see/picture/half.h"
 #include "see/picture/lines.h"
+#include "see/picture/memory.h"
 #include "see/picture/small.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
@@ -22,6 +23,8 @@
 #define LAYERS_MS WG_NO_PICTURE_MS      /* which layers are on is asked so often; where the picture is, each time */
 
 struct wg_panel {
+    wg_memory ranges;
+    int refused;                /* the log was told of a picture outside them */
     int memory, next;
     struct { uint64_t from; size_t size; const uint8_t *at; } map[MAPS];
     char regcfg[TEXT], plane[TEXT];
@@ -62,17 +65,40 @@ int wg_video_parse(const char *regcfg, const char *plane, wg_video *v) {
     return 0;
 }
 
+/* 0, or -1: it is not known what is memory. */
+static int ranges_read(wg_memory *out) {
+    char path[TGC_PATH_MAX];
+    static char text[TEXT];
+    if (tgc_read(tgc_path(path, sizeof path, TG_MEMORY_RANGES), text, sizeof text) >= 0) wg_memory_parse(text, out);
+    return out->n ? 0 : -1;
+}
+
 wg_panel *wg_panel_open(void) {
     char path[TGC_PATH_MAX];
+    wg_memory ranges = { 0 };
+    if (ranges_read(&ranges) < 0) {
+        tgc_log('E', WG_APP, "the picture is not read: it is not known what is memory (%s)", TG_MEMORY_RANGES);
+        return NULL;
+    }
     int memory = open(tgc_path(path, sizeof path, TG_PATH_DEV_MEM), O_RDONLY | O_CLOEXEC);
     if (memory < 0) {
         tgc_log('E', WG_APP, "cannot open the panel's memory: %s", strerror(errno));
         return NULL;
     }
     wg_panel *p = calloc(1, sizeof *p);
-    if (p) p->memory = memory;
-    else close(memory);
+    if (!p) { close(memory); return NULL; }
+    p->memory = memory;
+    p->ranges = ranges;
     return p;
+}
+
+static uint64_t bytes(const wg_video *v) { return (uint64_t)v->stride * (uint64_t)v->h; }
+
+/* Whether the picture may be read: all of it is memory. */
+static int in_memory(wg_panel *p, const wg_video *v) {
+    if (wg_memory_holds(&p->ranges, v->address, bytes(v))) return 1;
+    if (!p->refused++) tgc_log('E', WG_APP, "the picture is not in the goggles' memory: %llx to %llx", (unsigned long long)v->address, (unsigned long long)(v->address + bytes(v) - 1));
+    return 0;
 }
 
 int wg_panel_look(wg_panel *p, wg_video *v) {
@@ -84,7 +110,7 @@ int wg_panel_look(wg_panel *p, wg_video *v) {
         if (tgc_read(tgc_path(path, sizeof path, TG_DISPLAY_PLANE), p->plane, TEXT) < 0) return -1;
         p->asked = now;
     }
-    return wg_video_parse(p->regcfg, p->plane, v);
+    return wg_video_parse(p->regcfg, p->plane, v) == 0 && in_memory(p, v) ? 0 : -1;
 }
 
 int wg_panel_place(wg_panel *p) {
@@ -116,7 +142,7 @@ static const uint8_t *mapped(wg_panel *p, uint64_t from, size_t size) {
 /* The memory of w x h pixels from x, y on, of which one of so many rows is to be read, as it is now. NULL: it cannot be read. */
 static const uint8_t *fresh(wg_panel *p, const wg_video *v, int x, int y, int w, int h, int every) {
     if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > v->w || y + h > v->h) return NULL;
-    size_t in = (size_t)(v->address % PAGE), size = in + (size_t)v->stride * (size_t)v->h, stride = (size_t)v->stride;
+    size_t in = (size_t)(v->address % PAGE), size = in + (size_t)bytes(v), stride = (size_t)v->stride;
     const uint8_t *at = mapped(p, v->address - in, (size + PAGE - 1) / PAGE * PAGE);
     if (!at) return NULL;
     at += in + (size_t)y * stride + (size_t)x;

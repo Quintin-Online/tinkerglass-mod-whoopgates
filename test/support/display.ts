@@ -22,12 +22,24 @@ export function displayTexts(some: Partial<Layer>): { regcfg: string; plane: str
   };
 }
 
+/** /proc/iomem of the goggles (01.00.1600, 2026-12-28), cut down. */
+export const IOMEM = `00000000-3b9fffff : System RAM
+  00080000-00edffff : Kernel code
+  01e00000-029fffff : Crash kernel
+  1fed0000-3b9fffff : reserved
+f0586000-f0586fff : ff211000.illegal_address_monitor illegal_address_monitor@ff211000
+f3000000-f3057fff : f3000000.e3t-camera raw_fe_base
+f9000000-f9007fff : usb@f9000000
+  f9000000-f9007fff : xhci-hcd.3.auto usb@f9000000
+ff211000-ff211fff : ff211000.illegal_address_monitor illegal_address_monitor@ff211000
+`;
+
 /** Makes the goggles below root show a picture, w x h bytes; without one there is no memory to read. */
 export function putVideo(root: string, some: Partial<Layer>, picture?: Buffer): void {
   const l = { address: 0x23a00000, w: 1440, h: 1080, stride: 1536, ...some }, { regcfg, plane } = displayTexts(l);
   mkdirSync(join(root, "dev"), { recursive: true });
   if (picture) putMemory(join(root, "dev/mem"), l, picture);
-  for (const [path, text] of [[contract.display.regcfg, regcfg], [contract.display.plane, plane]]) {
+  for (const [path, text] of [[contract.memory.ranges, IOMEM], [contract.display.regcfg, regcfg], [contract.display.plane, plane]]) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path) + ".part", text);
     renameSync(join(root, path) + ".part", join(root, path));
