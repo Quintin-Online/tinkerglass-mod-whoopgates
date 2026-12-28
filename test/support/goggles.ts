@@ -1,10 +1,11 @@
 // The program on a fake goggles tree, driven button by button as the platform's tg ui does (docs/dev.md, Driving the UI).
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import device from "../../../../contract/device.json" with { type: "json" };
 import contract from "../../contract.json" with { type: "json" };
+import { textOf } from "./files.ts";
 import { PLATFORM } from "./unit.ts";
 
 export async function until<T>(what: string, f: () => T | undefined | false | null): Promise<T> {
@@ -31,7 +32,7 @@ export class Goggles {
     running.push(this);
   }
   press(...keys: string[]) { this.child.stdin!.write(keys.map((k) => k + "\n").join("")); }
-  screen(): string { return existsSync(this.state) ? readFileSync(this.state, "utf8") : ""; }
+  screen(): string { return textOf(this.state); }
   async shows(what: string) {
     try { await until(what, () => this.screen().includes(what)); } catch (e) { throw new Error(`${(e as Error).message} in ${this.screen()}`); }
   }

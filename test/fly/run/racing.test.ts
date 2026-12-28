@@ -1,11 +1,12 @@
 // racing.c and desk.c: the race while the gates are shown, with its switches and its saved track.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import device from "../../../../../contract/device.json" with { type: "json" };
 import { hostC } from "../../../../../host/testing.ts";
 import { tmpDir } from "../../../../../host/leftovers.ts";
 import contract from "../../../contract.json" with { type: "json" };
+import { textOf } from "../../support/files.ts";
 import { Flight } from "../../support/flight.ts";
 import { putSchema } from "../../support/unit.ts";
 
@@ -27,7 +28,7 @@ function goggles(on: { learn?: number; race?: string; numbers?: number; debug?: 
   if (track) writeFileSync(file, track.join(" ") + "\n");
   const env = { TG_ROOT: root, ...putSchema(root) };
   return { root, data, conf, ask: (...cmds: Cmd[]) => f.ask(env, ["racing", [on.debug ?? 0], data], ...cmds, ["racing_close"]).slice(1, -1),
-           saved: () => existsSync(file) ? readFileSync(file, "utf8") : "", settings: () => readFileSync(conf, "utf8") };
+           saved: () => textOf(file), settings: () => readFileSync(conf, "utf8") };
 }
 /** race: 1 for Practice, or its number of laps */
 const switched = (learn: number, race: number, numbers: number): Cmd => ["racing_switched", [learn, Number(race > 0), race > 1 ? race : 0, numbers]];

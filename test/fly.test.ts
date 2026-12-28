@@ -9,6 +9,7 @@ import { linuxC } from "../../../host/testing.ts";
 import { tmpDir } from "../../../host/leftovers.ts";
 import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
+import { contentOf, textOf } from "./support/files.ts";
 import { Flight } from "./support/flight.ts";
 import { allOff, Goggles, until } from "./support/goggles.ts";
 import { buildDisplay, buildProgram, putAr, putBoot, putSchema, putSetting } from "./support/unit.ts";
@@ -49,12 +50,11 @@ function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
     o.before?.(run);
   }
   const g = new Goggles(bin, TMP, { TG_DATA_DIR: data, TG_RUN_DIR: run, WG_PANE: join(root, "pane"), HAL_CALLS: join(root, "calls"), LD_LIBRARY_PATH: o.pane === false ? "/nowhere" : display, ...o.clock === undefined ? {} : { CLOCK: clock }, ...o.env }, args, root);
-  const read = (p: string) => existsSync(p) ? readFileSync(p, "utf8") : "";
   let passed = o.clock ?? 0;
   /** So long passes for the program, which then waits on. */
-  const pass = async (ms: number) => { writeFileSync(clock, String(passed += ms)); await until("the program's next wait", () => Number(read(clock + ".waited")) > passed); };
-  return { g, clock, pass, pane: join(root, "pane"), calls: () => read(join(root, "calls")).split("\n"), ar: () => read(join(root, "props/dji.arhome_service")), status: () => read(join(run, contract.fly.status)), state: join(run, contract.fly.state),
-           log: () => read(join(root, device.paths.log, device.files.log)) };
+  const pass = async (ms: number) => { writeFileSync(clock, String(passed += ms)); await until("the program's next wait", () => Number(textOf(clock + ".waited")) > passed); };
+  return { g, clock, pass, pane: join(root, "pane"), calls: () => textOf(join(root, "calls")).split("\n"), ar: () => textOf(join(root, "props/dji.arhome_service")), status: () => textOf(join(run, contract.fly.status)), state: join(run, contract.fly.state),
+           log: () => textOf(join(root, device.paths.log, device.files.log)) };
 }
 /** The cores' time so far: a hundred ticks a turn, 30 of them idle. */
 const putCores = (root: string, turn: number) => {
@@ -63,8 +63,8 @@ const putCores = (root: string, turn: number) => {
 };
 /** How many solid green pixels the overlay has, left and right of the marker. */
 function green(pane: string) {
-  if (!existsSync(pane)) return null;
-  const px = readFileSync(pane), n = [0, 0];
+  const px = contentOf(pane), n = [0, 0];
+  if (!px) return null;
   for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 240 && px[i + 1] > px[i] + 60 && px[i + 1] > px[i + 2] + 60) n[i / 4 % 1920 < 960 ? 0 : 1]++;
   return n;
 }
@@ -142,8 +142,8 @@ test("a picture of another size begins anew: what was seen before is not told of
 
 /** How many pixels of a part of the overlay are drawn on, and how many of them white. */
 function drawn(pane: string, [x0, y0, x1, y1]: number[]) {
-  if (!existsSync(pane)) return null;
-  const px = readFileSync(pane);
+  const px = contentOf(pane);
+  if (!px) return null;
   let n = 0, white = 0;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const at = 4 * (y * 1920 + x); if (px[at + 3]) { n++; white += Number(px[at] === 255 && px[at + 1] === 255 && px[at + 2] === 255); } }
   return { n, white };
@@ -236,7 +236,7 @@ function searches(log: string) {
 
 /** Searches as slow as on the goggles, so that each is counted before the next is done, and what waits for ten more of them. */
 function slowSearches(name: string) {
-  const file = join(TMP, name), begun = () => existsSync(file) ? readFileSync(file, "utf8").split("\n").length - 1 : 0;
+  const file = join(TMP, name), begun = () => textOf(file).split("\n").length - 1;
   return { env: { SEARCHED: file, SEARCH_TAKES: "40" }, ten: async () => { const before = begun(); await until("ten searches", () => begun() >= before + 10); } };
 }
 
@@ -322,7 +322,7 @@ test("it rests after every picture, so that it never keeps a core to itself", as
 });
 
 test("the whole picture is searched at half its size, and every third time at its full one, from the first on", async () => {
-  const searched = join(TMP, "searched"), p = fly({ env: { SEARCHED: searched } }), widths = () => existsSync(searched) ? readFileSync(searched, "utf8").trimEnd().split("\n").map(Number) : [];
+  const searched = join(TMP, "searched"), p = fly({ env: { SEARCHED: searched } }), widths = () => textOf(searched).split("\n").slice(0, -1).map(Number);
   await until("seven searches", () => widths().length >= 7);
   assert.deepEqual(widths().slice(0, 7), [1440, 720, 720, 1440, 720, 720, 1440]);
 });
@@ -456,7 +456,7 @@ test("another panel mode gets another overlay, while DJI's AR service stays stop
   const p = fly();
   await until("the gate", () => green(p.pane));
   putVideo(p.g.root, { panel: [1600, 1200], x: 80 });
-  await until("the new overlay", () => existsSync(p.pane) && readFileSync(p.pane).length === 1600 * 1200 * 4);
+  await until("the new overlay", () => contentOf(p.pane)?.length === 1600 * 1200 * 4);
   const props = p.calls();
   assert.deepEqual(["initialize", "ar 0", "ar 1"].map((c) => props.filter((x) => x === c).length), [1, 1, 0]);
   p.g.stop();

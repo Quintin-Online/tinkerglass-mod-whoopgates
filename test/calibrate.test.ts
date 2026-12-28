@@ -8,6 +8,7 @@ import { linuxC } from "../../../host/testing.ts";
 import { tmpDir } from "../../../host/leftovers.ts";
 import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
+import { textOf } from "./support/files.ts";
 import { Flight, type Lens, near, pagePose, ROUND } from "./support/flight.ts";
 import { allOff, Goggles, until } from "./support/goggles.ts";
 import { buildProgram } from "./support/unit.ts";
@@ -40,7 +41,7 @@ function calibrate(memory = true, env: Record<string, string> = {}) {
 }
 const log = (g: Goggles) => {
   const file = join(g.root, device.paths.log, device.files.log);
-  return existsSync(file) ? readFileSync(file, "utf8").trimEnd().split("\n") : [];
+  return textOf(file).split("\n").slice(0, -1);
 };
 /** The text over the live picture, which the log has too. */
 const says = (g: Goggles, text: string) => until(text, () => log(g).at(-1)?.includes(text));

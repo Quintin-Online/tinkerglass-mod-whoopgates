@@ -10,6 +10,7 @@ import { tmpDir } from "../../../host/leftovers.ts";
 import contract from "../contract.json" with { type: "json" };
 import mod from "../mod.json" with { type: "json" };
 import { type Gate, save } from "../web/gates.ts";
+import { textOf } from "./support/files.ts";
 import { allOff, Goggles, putCard, until } from "./support/goggles.ts";
 import { buildDriver, buildProgram, sheets } from "./support/unit.ts";
 
@@ -38,7 +39,7 @@ function goggles(env: Record<string, string> = {}, slot = card) {
       assert.equal(mod.menu[index].run, "sheets");
       const g = there.program = new Goggles(bin, TMP, { TG_RUN_ROOT: run, TG_RUN_DIR: "/run/" + mod.id, ...env }, [], root);
       const ready = join(run, mod.id, device.files.app_ready);
-      return { pid: Number(await until("the program to be ready", () => existsSync(ready) && readFileSync(ready, "utf8").trim())) };
+      return { pid: Number(await until("the program to be ready", () => textOf(ready).trim())) };
     },
     stream: {
       open: async () => { there.socket = connect(join(run, mod.id, device.files.stream_socket)); await new Promise((ok, no) => there.socket!.once("connect", ok).once("error", no)); },
