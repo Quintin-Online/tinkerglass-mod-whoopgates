@@ -142,7 +142,7 @@ On DJI Goggles 3, except where Goggles N3 is named.
 | Learning that begins by itself when a game is chosen and no track is saved | host-tested; **validated on hardware** on DJI Goggles N3 with analog: it began when a game was chosen, and the track of three gates was learned |
 | The gates, their numbers and the words over the picture behind the open tinkerglass menu | host-tested; **validated on hardware** with a DJI O4 Wide: in a recording nothing of them is drawn where the menu is, up to the picture in which the mod sees that it is closed |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
-| DJI Goggles N3 | **validated on hardware** with analog: the lens calibrated, and in one flight indoors a track of three gates learned, two races of three laps, one game of Time Attack and one of Chase the Gates; with a DJI O4 Wide, at 30 pictures a second: the lens calibrated and three gates drawn above their AprilTags |
+| DJI Goggles N3 | **validated on hardware** with analog: the lens calibrated, and in one flight indoors a track of three gates learned, two races of three laps, one game of Time Attack and one of Chase the Gates; with a DJI O4 Wide: the lens calibrated and three gates drawn above their AprilTags |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
 ## Backlog
