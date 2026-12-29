@@ -25,24 +25,32 @@ With Show gates on, choose a **Game** in the menu, for a race also how many **La
 
 ![The menu of Whoop Gates: Game on Race with its Laps, on Time Attack, and on Chase the Gates with Gate numbers and Learn track below](docs/screenshots/menu.jpg)
 
-Without a saved track the goggles learn it first. LEARNING TRACK is told for three seconds: fly through all gates once, and then through the first one again. Then TRACK READY is told for three seconds with the number of gates, and the track is saved. After that a race or Practice begins when you next fly through the first gate, the other games with 3, 2, 1, GO.
+| Game | How it starts | What ends it | To play again |
+|---|---|---|---|
+| **Race** | through the first gate | its last lap | through the first gate: the clock runs at once |
+| **Practice** | through the first gate | nothing | the laps go on |
+| **Time Attack** | 3, 2, 1, GO when the menu is closed | 60 seconds | through the first gate, from five seconds after the end: 3, 2, 1, GO |
+| **Chase the Gates** | 3, 2, 1, GO when the menu is closed | 60 seconds | the same as Time Attack |
+
+After a crash, or without a picture, the clock of Time Attack and Chase the Gates runs on. A race without a gate for 30 seconds is over; in Practice only that lap is dropped. Then the first gate begins anew.
+
+Without a saved track the goggles learn it first. LEARNING TRACK is told for three seconds: fly through all gates once, and then through the first one again. Then TRACK READY is told for three seconds with the number of gates, and the track is saved: the game can begin.
 When the picture is lost while a track is learned, begin again at the first gate.
 For another track, for example after moving the gates, switch **Learn track** on: it tells you the same, and switches itself off. Until the new track is complete the old one stays saved.
 The status on the mod's page says how many gates the track has, that it is being learned, or, with **Gate numbers** on, that there is none yet.
 
-- A race starts when you fly through the first gate, and ends there after its last lap: the clock stops at the whole time. Through the first gate again the next race starts. Practice has no end.
+- A race ends at the first gate: the clock stops at the whole time.
 - When the first gate is the finish, two chequered flags stand above it instead of its number, also with Gate numbers off.
-- Without a gate for 30 seconds, after a crash for example, the race is over.
 - Beside the picture you see the lap, its time and the next gate, your last lap, the best one and the best three in a row. In a 16:9 picture they are over its edges.
 - A new best lap is told below them for three seconds.
 - When the next race starts, the races flown to the end stay below the lap, each with its whole time and best lap: the last three beside a 4:3 picture, the last one over a 16:9 picture. They start at race 1 again with another track or number of laps, or after another Game was chosen or Show gates was off.
 - **Gate numbers** shows each gate's place in the track above it, also with Game off. The printed sheets have no numbers: the order you fly them in is what counts.
 - A missed gate is told, and is to be flown before the race goes on: go back, or start a new lap at the first gate.
-- **Time Attack** is played over the saved track too: close the menu, and after 3, 2, 1, GO fly through as many gates as you can in 60 seconds, in any order. On the left is the time that is left, on the right your gates and the record.
+- **Time Attack**: fly through as many gates of the track as you can, in any order. On the left is the time that is left, on the right your gates and the record.
 - **Chase the Gates** is the same, but only the gate that is told on the left counts, and its number is bright. Below it is the one after it. The goggles choose them by chance, never the same one twice in a row.
 - In both games:
   - A gate flown before the time is up counts, also when it is told only just after.
-  - The result stays until the next game. From five seconds after the time is up, fly through the first gate and it begins with 3, 2, 1, GO again; there is no need for the menu.
+  - The result stays until the next game.
   - Your last three games stay on the left, each with its gates, the best of them in green; over a 16:9 picture only the last one. They start at game 1 again with another game or track, or after Show gates was off.
   - Opening the menu ends a game, and closing it begins the next one. So does any other window of tinkerglass, such as the quick bar. A game that is not played to the end is not in the list.
   - A new record is told for three seconds and kept, one for each game. They are gone when you learn another track.
