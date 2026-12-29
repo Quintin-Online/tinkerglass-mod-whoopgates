@@ -1,11 +1,12 @@
 # Whoop Gates (`whoopgates`)
 
-A [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) mod for DJI Goggles 3: virtual AR racing gates for
+A [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) mod for DJI Goggles 3 and Goggles N3: virtual AR racing gates for
 tiny whoops. Each gate has a printed AprilTag, which says what the gate looks like; put it up in the room, and the gate appears beside, above or below it in the goggles.
 
 ![Two gates beside their AprilTags, in the goggles' recording of a DJI O4 camera](docs/screenshots/gate.jpg)
 
 **Status: beta.** Flown on DJI Goggles 3 (firmware `01.00.1600`) with a BETAFPV Air65 II Brushless Whoop - Freestyle (analog) and a BETAFPV Meteor65 Pro II Drone HD with DJI O4 Wide (digital).
+Validated on DJI Goggles N3 (firmware `01.00.0900`) with both analog and digital: the same Air65 II and a Flywoo FlyLens 85 with DJI O4 Wide. See [What is and is not validated](#what-is-and-is-not-validated).
 The O4 Wide shows the gates sooner and more often: see [Flight results](#flight-results).
 
 ## Using it
@@ -101,7 +102,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 
 ## Flight results
 
-Proved on the goggles with both drones, analog and digital: one flight with each, indoors, four races of three laps over the same three small gates above their AprilTags, with the times on show. Measured from the goggles' recordings, the pictures a second and the search from the mod's log.
+Proved on DJI Goggles 3 with both drones, analog and digital: one flight with each, indoors, four races of three laps over the same three small gates above their AprilTags, with the times on show. Measured from the goggles' recordings, the pictures a second and the search from the mod's log.
 
 | Measured in one flight each | DJI O4 Wide | Analog |
 |---|---|---|
@@ -115,6 +116,8 @@ Proved on the goggles with both drones, analog and digital: one flight with each
 What is not perfect yet is in the [Backlog](#backlog).
 
 ## What is and is not validated
+
+On DJI Goggles 3, except where Goggles N3 is named.
 
 | What | How far |
 |---|---|
@@ -136,9 +139,10 @@ What is not perfect yet is in the [Backlog](#backlog).
 | The last three races below the lap, the number of gates in the status on the mod's page | host-tested; **validated on hardware**: the races with both drones, the status with analog |
 | Time Attack and Chase the Gates with their countdown and records, playing again through the first gate, the last games on the left, a new best lap being told, LEARNING TRACK and TRACK READY | host-tested; **validated on hardware** with both drones: with each, three games of Time Attack one after the other, and three of Chase the Gates; in Time Attack 17, 20 and 19 gates were counted with analog, 13, 12 and 16 with a DJI O4 Wide, as many as the log says were flown through |
 | The time in amber and red, and GAME OVER | host-tested; **validated on hardware** with a DJI O4 Wide: in a recording of three games of Chase the Gates the time turns amber at 10 seconds and red at 5, and GAME OVER is there for a second |
-| Learning that begins by itself when a game is chosen and no track is saved | host-tested; not flown yet |
+| Learning that begins by itself when a game is chosen and no track is saved | host-tested; **validated on hardware** on DJI Goggles N3 with analog: it began when a game was chosen, and the track of three gates was learned |
 | The gates, their numbers and the words over the picture behind the open tinkerglass menu | host-tested; **validated on hardware** with a DJI O4 Wide: in a recording nothing of them is drawn where the menu is, up to the picture in which the mod sees that it is closed |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
+| DJI Goggles N3 | **validated on hardware** with both analog and digital: the lens calibrated and three gates drawn above their AprilTags; with analog also a track learned, two races of three laps, one game of Time Attack and one of Chase the Gates |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
 ## Backlog
