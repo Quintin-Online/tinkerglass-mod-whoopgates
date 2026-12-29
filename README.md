@@ -32,7 +32,7 @@ With Show gates on, choose a **Game** in the menu, for a race also how many **La
 | **Time Attack** | 3, 2, 1, GO when the menu is closed | 60 seconds | through the first gate, from five seconds after the end: 3, 2, 1, GO |
 | **Chase the Gates** | 3, 2, 1, GO when the menu is closed | 60 seconds | the same as Time Attack |
 
-After a crash, or without a picture, the clock of Time Attack and Chase the Gates runs on. A race without a gate for 30 seconds is over; in Practice only that lap is dropped. Then the first gate begins anew.
+When the drone crashes or its picture is lost, the clock of Time Attack and Chase the Gates runs on. A race without a gate for 30 seconds is over; in Practice only that lap is dropped. Then the first gate begins anew.
 
 Without a saved track the goggles learn it first. LEARNING TRACK is told for three seconds: fly through all gates once, and then through the first one again. Then TRACK READY is told for three seconds with the number of gates, and the track is saved: the game can begin.
 When the picture is lost while a track is learned, begin again at the first gate.
@@ -81,7 +81,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 - Calibrate lens and Show gates **only read** the video, from the display's memory (`/dev/mem`, opened for reading only), and what the display shows, from `/proc/display`. A picture is only read when all of it is in the goggles' memory, as `/proc/iomem` has it.
 - Show gates looks ten times a second at the mod's settings, and in tinkerglass's own file whether one of its windows is open, and where.
 - Show gates (the program `fly`) draws on the overlay layer (GFX1) with DJI's display library (`/dev/ion0`, `/dev/dji_display`). DJI's AR service owns that layer: Show gates stops it (the property `dji.arhome_service`),
-  and starts it again when it ends, also after a crash. If the program is killed, the next run of Show gates or a restart of the goggles does.
+  and starts it again when it ends, also when the program itself crashes. If the program is killed, the next run of Show gates or a restart of the goggles does.
 - DJI's menus are on top of the gates. Once Show gates has been switched off, DJI moves its menus down a layer; switched on again, the gates are then on top of the menus, until the goggles restart. Over an open window of tinkerglass, its menu for example, no gates, numbers or words are drawn.
 - While the picture has another shape than the lens was calibrated for, a video from the Album for example, Show gates waits without gates. DJI's AR service stays stopped meanwhile.
 - It cannot be on together with another mod that draws over the video (OverLap, PC Display).
