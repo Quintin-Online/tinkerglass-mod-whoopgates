@@ -11,6 +11,11 @@ test("the manifest is a valid mod with the ID and name the owner chose", () => {
   assert.deepEqual([m.id, m.name], ["whoopgates", "Whoop Gates"]);
 });
 
+test("it installs on the Goggles 3 and the Goggles N3, each with the firmware it was tried on", () => {
+  const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
+  assert.deepEqual(m.platforms, { zv902: "1.0.1600", zv300: "1.0.900" });
+});
+
 test("the page has Show gates first, then what is set up once, the status, and the choices, all off by default", () => {
   const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))), shown = (m.menu ?? []).filter((e) => e.kind !== "hidden");
   assert.deepEqual(shown.sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0)).map((e) => e.label), ["Show gates", "Design gates", "Calibrate lens"]);

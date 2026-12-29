@@ -1,3 +1,7 @@
+# 0.2.6
+
+- The mod can be installed on DJI Goggles N3 with firmware 01.00.0900 too.
+
 # 0.2.5
 
 - Racing: the goggles learn a track that is flown once, by themselves when a game is chosen and no track is saved, or with Learn track. LEARNING TRACK, and TRACK READY with the number of gates, are told over the picture for three seconds. Game times the laps over the track, Gate numbers shows each gate's place in it. A race of 3, 5 or 10 laps ends at the first gate, which then has chequered flags above it, with its whole time; Practice has no end.
