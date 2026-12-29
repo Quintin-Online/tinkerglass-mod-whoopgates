@@ -12,8 +12,8 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "app.h"
-#include "fly/display/ar.h"
+#include "config/setting.h"
+#include "fly/display/layer/ar.h"
 #include "fly/display/overlay.h"
 #include "fly/follow/flight.h"
 #include "fly/follow/follow.h"
@@ -23,11 +23,14 @@
 #include "fly/run/first.h"
 #include "fly/run/others.h"
 #include "fly/run/pace.h"
+#include "fly/run/racing.h"
+#include "fly/run/status.h"
 #include "fly/run/switch.h"
 #include "lens/keep.h"
+#include "log/log.h"
 #include "screens/shared/notice.h"
 #include "see/picture/panel.h"
-#include "tg_status.h"
+#include "see/swing/swing.h"
 #include "tgc.h"
 
 #define CRASH_S 2
@@ -48,21 +51,9 @@ static int folders_find(folders *f) {
     return 0;
 }
 
-/* What Home and the mod's page say. ended: it stays when this program is gone. */
-static void say(const folders *f, const char *tone, const char *value, const char *detail, int ended) {
-    static const char *last;
-    char text[512];
-    if (last == value) return;                  /* the folder is on flash: only what is new */
-    last = value;
-    if (!ended) tgc_log('I', WG_APP, "Show gates: %s", value);
-    int n = ended ? 0 : tg_status_self(text, sizeof text);
-    snprintf(text + n, sizeof text - (size_t)n, "tone=%s\nvalue=%s\ndetail=%s\nshort=%s\n", tone, value, detail, value);
-    tg_status_store(f->status, text);
-}
-
 static int fails(const folders *f, const char *why, const char *do_this) {
-    tgc_log('E', WG_APP, "gates are not shown: %s", why);
-    say(f, "red", why, do_this, 1);
+    wg_log_error("gates are not shown: %s", why);
+    wg_status_say(f->status, "amber", why, do_this, 1);        /* not red: that looks like a crash */
     return 1;
 }
 
@@ -83,6 +74,8 @@ typedef struct {
     double lens_size[2];
     int no_lens;                /* none to show the gates with */
     wg_flight flight;
+    wg_swing swing;
+    wg_racing racing;
     wg_panel *panel;
     wg_finder *finder;
     wg_search *search;
@@ -95,6 +88,7 @@ typedef struct {
 static void give_back(work *w) {
     wg_overlay_close(&w->overlay);
     wg_ar_start();
+    wg_racing_close(&w->racing, tgc_mono_ms());
 }
 
 /* What is needed back most, then the crash takes its way; the alarm ends a process that hangs on it. */
@@ -111,29 +105,26 @@ static int fit(work *w, const folders *f, const wg_video *v) {
     wg_lens lens;
     if (wg_lens_scale(&w->lens, w->lens_size[0], w->lens_size[1], v->w, v->h, &lens) < 0) return -1;
     wg_flight_begin(&w->flight, &lens, v->w, v->h);
+    wg_swing_begin(&w->swing, &lens, v->w, v->h);
+    wg_racing_begin(&w->racing);
     free(w->room);
     w->room = malloc((size_t)v->w * (size_t)v->h);
     if (!w->room) return fails(f, "Not enough memory", "See the log");
     return wg_overlay_fit(&w->overlay, v->panel_w, v->panel_h) < 0 ? fails(f, "The overlay cannot be shown", "Is OverLap or PC Display on? See the log") : 0;
 }
 
-/* The setting Debug log, as the console saves it (docs/mods.md, config: a bool is 1 or 0). */
-static int debug_log(void) {
-    char on[TGC_CFG_VALUE];
-    return tgc_cfg_get(WG_APP, "debug", on, sizeof on) >= 0 && !strcmp(on, "1");
-}
-
 /* What drawing the gates needs. 0, or what main returns; ar_ours: ar.h */
 static int get_ready(const folders *f, work *w, int ar_ours) {
     if (wg_ar_stop(AR_WAIT_MS, ar_ours, &stop) < 0 && !stop) return fails(f, "The overlay cannot be shown", "DJI's AR service does not stop. See the log");
-    w->cost.debug = debug_log();
+    w->cost.debug = wg_setting("debug");
     const int found = wg_lens_load(f->data, w->lens_size, &w->lens);
     w->no_lens = found <= 0;
     if (w->no_lens) return fails(f, lens_first(found), "Open Calibrate lens");
     w->panel = wg_panel_open();
     w->finder = wg_finder_open(1);
     w->search = wg_search_begin();
-    return w->panel && w->finder && w->search ? 0 : fails(f, "The picture cannot be read", "See the log");
+    if (!w->panel || !w->finder || !w->search) return fails(f, "The picture cannot be read", "See the log");
+    return wg_racing_open(&w->racing, f->data, w->cost.debug) < 0 ? fails(f, "Not enough memory", "See the log") : 0;
 }
 
 /* seen: v is what the panel shows; fits: as fit(); before: the picture drawn over last */
@@ -153,8 +144,9 @@ static int same_size(const wg_video *a, const wg_video *b) {
 
 /* No gates for now. Not the end: DJI's UI may not take its AR service starting now */
 static void wait_without(const folders *f, work *w, const char *value, const char *detail) {
-    wg_overlay_draw(&w->overlay, &w->flight, NULL, &w->cost);
-    say(f, "amber", value, detail, 0);
+    wg_racing_lost(&w->racing, &w->flight, tgc_mono_ms());
+    wg_overlay_clear(&w->overlay, &w->cost);
+    wg_status_say(f->status, "amber", value, detail, 0);
     tgc_sleep_ms(WG_NO_PICTURE_MS);
 }
 
@@ -165,19 +157,38 @@ static void take_search(work *w, const wg_video *v, int64_t now) {
     if (s.w == v->w && s.h == v->h) wg_flight_hint(&w->flight, s.mark, s.n, now);
 }
 
+static void draw_all(work *w, const wg_video *v, int64_t now) {
+    wg_board board;
+    wg_signs signs;
+    wg_told heading;
+    const wg_shown_race race = { .signs = wg_racing_signs(&w->racing, now, &signs) ? &signs : NULL, .board = wg_racing_board(&w->racing, now, &board) ? &board : NULL, .heading = wg_racing_heading(&w->racing, now, &heading) ? &heading : NULL, .menu = wg_racing_menu(&w->racing), .calls = wg_racing_calls(&w->racing, now) };
+    wg_overlay_draw(&w->overlay, &w->flight, v, &race, &w->cost);
+}
+
+/* There is a picture to draw over. */
+static void say_on(const folders *f, const wg_racing *r) {
+    char track[48];
+    const int gates = wg_racing_gates(r);
+    snprintf(track, sizeof track, "Track with %d gate%s", gates, gates == 1 ? "" : "s");
+    if (wg_racing_needs_track(r)) wg_status_say(f->status, "amber", "No track yet", "Switch Learn track on and fly the track once", 0);
+    else if (wg_racing_learning(r)) wg_status_say(f->status, "green", "Learning the track", "Fly through all gates once, then through the first one again", 0);
+    else wg_status_say(f->status, "green", "On", gates ? track : "Looking for the gates' AprilTags", 0);
+}
+
 static void draw_over(const folders *f, work *w, const wg_video *v, int64_t now) {
     const wg_round began = wg_cost_begin(&w->cost);
     w->cost.pictures++;
-    say(f, "green", "On", "Looking for the gates' AprilTags", 0);
     take_search(w, v, now);
-    wg_follow(&w->flight, w->panel, v, w->finder, w->room, now, &w->cost);
-    wg_overlay_draw(&w->overlay, &w->flight, v, &w->cost);
+    wg_follow(&w->flight, &w->swing, w->panel, v, w->finder, w->room, now, &w->cost);
+    wg_racing_see(&w->racing, &w->flight, now);
+    say_on(f, &w->racing);
+    draw_all(w, v, now);
     wg_cost_end(&w->cost, &began, w->overlay.shown);
 }
 
 /* A picture of another size than the last, or the first. 0, or what main returns */
 static int resized(const folders *f, work *w, view *p) {
-    tgc_log('I', WG_APP, "picture %d x %d on a panel of %d x %d", p->v.w, p->v.h, p->v.panel_w, p->v.panel_h);
+    wg_log_info("picture %d x %d on a panel of %d x %d", p->v.w, p->v.h, p->v.panel_w, p->v.panel_h);
     p->fits = fit(w, f, &p->v);
     return p->fits > 0 ? p->fits : 0;
 }
@@ -193,7 +204,7 @@ static int next(const folders *f, work *w, view *p) {
     const int failed = same_size(&p->v, &p->before) ? 0 : resized(f, w, p);
     if (failed) return failed;
     p->before = p->v;
-    if (p->fits < 0) wait_without(f, w, "Waiting", "The lens is for a picture of another shape");       /* a video from the Album, or another camera */
+    if (p->fits < 0) wait_without(f, w, "Another picture shape", "Calibrate the lens for it, or switch the camera back");       /* a video from the Album, or another camera */
     else {
         draw_over(f, w, &p->v, now);
         wg_rest();
@@ -218,7 +229,7 @@ int main(int argc, char **argv) {
     folders f;
     static work w;
     if (argc != 2 || strcmp(argv[1], "toggle") || folders_find(&f) < 0) {
-        tgc_log('E', WG_APP, "Show gates is started from the console");
+        wg_log_error("Show gates is started from the console");
         return 1;
     }
     const pid_t other = wg_switch_running(f.state);
@@ -229,7 +240,7 @@ int main(int argc, char **argv) {
     sigaction(SIGHUP, &on, NULL);
     for (int i = 0; i < (int)(sizeof CRASHES / sizeof *CRASHES); i++) signal(CRASHES[i], on_crash);
     const int killed = wg_switch_killed(f.state);
-    if (wg_switch_on(f.state) < 0) tgc_log('W', WG_APP, "the switch cannot show that the gates are on");
+    if (wg_switch_on(f.state) < 0) wg_log_warning("the switch cannot show that the gates are on");
     int result = show_gates(&f, &w, killed);
     give_back(&w);
     if (w.no_lens) tell_lens(&f);

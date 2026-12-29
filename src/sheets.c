@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "app.h"
+#include "log/log.h"
 #include "print/card.h"
 #include "print/request.h"
 #include "print/save.h"
@@ -22,7 +23,7 @@ static const char *const answers[] = TG_PAGE_ANSWERS;
 _Static_assert(TG_PAGE_ANSWERS_COUNT == WRONG + 1, "an answer for all there is to say");
 
 static int fails(const char *what) {
-    tgc_log('E', WG_APP, "sheets for the web app: %s: %s", what, strerror(errno));
+    wg_log_error("sheets for the web app: %s: %s", what, strerror(errno));
     return -1;
 }
 
@@ -56,7 +57,7 @@ static int hear(int fd, char *text, size_t max) {
 static void say(int fd, int did, const char *file) {
     char line[64];
     const int n = snprintf(line, sizeof line, did == WG_CARD_SAVED ? "%s %s\n" : "%s\n", answers[did], file);
-    tgc_log(did == WG_CARD_SAVED ? 'I' : 'W', WG_APP, "sheets for the web app: %.*s", n - 1, line);
+    (did == WG_CARD_SAVED ? wg_log_info : wg_log_warning)("sheets for the web app: %.*s", n - 1, line);
     send(fd, line, (size_t)n, MSG_NOSIGNAL);
 }
 
@@ -67,13 +68,13 @@ int main(void) {
     const char *run = getenv("TG_RUN_DIR");
     int paper;
     if (!run) {
-        tgc_log('E', WG_APP, "no TG_RUN_DIR: start it from the web app");
+        wg_log_error("no TG_RUN_DIR: start it from the web app");
         return 1;
     }
     const int fd = page(run);
     if (fd < 0) return 1;
     if (hear(fd, text, sizeof text) < 0) {
-        tgc_log('W', WG_APP, "sheets for the web app: the page went away");
+        wg_log_warning("sheets for the web app: the page went away");
         return 1;
     }
     say(fd, wg_request_read(text, &course, &paper) < 0 ? WRONG : wg_sheets_save(&course, paper, file), file);

@@ -6,34 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "lens/equations.h"
+
 #define ROUNDS 25
-#define TINY 1e-12              /* a pivot this small beside its number's own size: not told by the errors */
-
-/* a = its lower triangle times that turned over, in place; -1: not possible */
-static int split(double *a, int n) {
-    for (int i = 0; i < n; i++) {
-        double own = a[i * n + i];
-        for (int j = 0; j <= i; j++) {
-            double s = a[i * n + j];
-            for (int k = 0; k < j; k++) s -= a[i * n + k] * a[j * n + k];
-            if (i != j) a[i * n + j] = s / a[j * n + j];
-            else if (s > own * TINY && s > 0) a[i * n + i] = sqrt(s);
-            else return -1;
-        }
-    }
-    return 0;
-}
-
-static void solve(const double *l, int n, double *b) {
-    for (int i = 0; i < n; i++) {
-        for (int k = 0; k < i; k++) b[i] -= l[i * n + k] * b[k];
-        b[i] /= l[i * n + i];
-    }
-    for (int i = n; i-- > 0;) {
-        for (int k = i + 1; k < n; k++) b[i] -= l[k * n + i] * b[k];
-        b[i] /= l[i * n + i];
-    }
-}
 
 static double squares(const double *e, int m) {
     double s = 0;
@@ -87,9 +62,9 @@ static int try_step(const work *w, const double *p, double damp) {
     const int n = w->n;
     memcpy(w->l, w->jj, sizeof *w->l * (size_t)n * (size_t)n);
     for (int i = 0; i < n; i++) w->l[i * n + i] *= 1 + damp;
-    if (split(w->l, n) < 0) return -1;
+    if (wg_equations_split(w->l, n) < 0) return -1;
     for (int i = 0; i < n; i++) w->step[i] = -w->je[i];
-    solve(w->l, n, w->step);
+    wg_equations_solve(w->l, n, w->step);
     for (int i = 0; i < n; i++) w->next[i] = p[i] + w->step[i];
     w->f(w->next, w->e2, w->about);
     return 0;
@@ -115,13 +90,8 @@ static int go_on(const work *w, double *p, double *best, double *damp) {
 static int spreads(const work *w, double *p, double best, double *out) {
     const int n = w->n, m = w->m;
     slopes(w, p);
-    if (split(w->jj, n) < 0) return -1;
-    for (int i = 0; i < n; i++) {
-        memset(w->step, 0, sizeof *w->step * (size_t)n);
-        w->step[i] = 1;
-        solve(w->jj, n, w->step);
-        out[i] = sqrt(w->step[i] * best / (m > n ? m - n : 1));
-    }
+    if (wg_equations_split(w->jj, n) < 0) return -1;
+    for (int i = 0; i < n; i++) out[i] = sqrt(wg_equations_unsure(w->jj, n, i, w->step) * best / (m > n ? m - n : 1));
     return 0;
 }
 

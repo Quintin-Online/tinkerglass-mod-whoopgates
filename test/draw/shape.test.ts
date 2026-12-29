@@ -49,6 +49,15 @@ test("the opening is the size's, inside the tube", () => {
   });
 });
 
+test("the opening's middle is the middle of its line, and its edge the tube's inner side", () => {
+  for (const shape of G.shapes) for (const [i, size] of G.sizes.entries()) for (const side of G.sides) {
+    const o = outline(shape, size, side), [x, y, half] = f.numbers("opening", [G.shapes.indexOf(shape), i, 0, G.sides.indexOf(side)]);
+    assert.equal(half, G.openings_mm[i] / 2);
+    assert.ok(Math.abs(x - (o.left + o.right) / 2) < 0.01, `${shape} ${size} ${side}: x ${x}`);
+    assert.ok(Math.abs(y - (o.top + half + G.tube_mm)) < 0.01, `${shape} ${size} ${side}: y ${y}, top ${o.top}`);
+  }
+});
+
 test("each name has its own outline: a circle is round, the others have their number of corners", () => {
   const corners = (shape: string) => {
     const { at, left, right, top, bottom } = outline(shape, "large", "left"), n = at.length;

@@ -18,7 +18,7 @@ static void word(char *out, size_t n, int pick, int place) {
 
 static void show_list(wg_gates *g) {
     wg_course *c = &g->course;
-    snprintf(g->title, sizeof g->title, "Gates");
+    snprintf(g->title, sizeof g->title, "Design gates");
     snprintf(g->value[ROW_COUNT], sizeof g->value[0], "%d", c->n);
     g->rows[ROW_COUNT] = (tg_ui_item){ .label = "Number of gates", .value = g->value[ROW_COUNT], .kind = TG_ITEM_CHOICE };
     for (int i = 0; i < c->n; i++) {

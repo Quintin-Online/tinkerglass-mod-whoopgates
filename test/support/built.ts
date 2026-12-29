@@ -9,10 +9,13 @@ import { ccSanitized } from "../../../../host/testing.ts";
 const KEEP_MS = 3 * 24 * 3600 * 1000;
 const wait = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 let compiler = "";
+/** With TG_TSAN=1 ThreadSanitizer is in all of it: a program ends with an error when two of its threads use something at a time without a lock. */
+const threads = () => process.env.TG_TSAN === "1" ? ["-fsanitize=thread", "-g"] : [];
 
-/** src compiled with these flags as name; inputs: the folders with all that the compiler reads for it. Returns its path,
+/** src compiled with its flags as name; inputs: the folders with all that the compiler reads for it. Returns its path,
  *  alone in a folder named after the content of all that. */
-export function built(name: string, src: string, flags: string[], inputs: string[], cache = join(tmpdir(), "whoopgates-built")): string {
+export function built(name: string, src: string, its: string[], inputs: string[], cache = join(tmpdir(), "whoopgates-built")): string {
+  const flags = [...threads(), ...its];
   compiler ||= execFileSync("cc", ["--version"], { encoding: "utf8" });
   const of = createHash("sha256").update(JSON.stringify([compiler, process.env.TG_ASAN, name, src, flags]));
   for (const dir of inputs) for (const f of globSync("**/*.*", { cwd: dir }).sort()) {

@@ -57,3 +57,9 @@ test("every gate has its picture: its own outline and colour, and the AprilTag o
   assert.equal(new Set(shapes.map((shape) => picture({ ...all[0], shape }).path)).size, shapes.length);
   assert.throws(() => picture({ ...all[0], shape: "heart" }), /no picture of a heart/);
 });
+
+test("it says how to play, with every game of the menu by its name", () => {
+  const how = /<details[^>]*>(.*?)<\/details>/s.exec(html)?.[1] ?? "";
+  assert.match(how, /<summary[^>]*>How to play<\/summary>/);
+  for (const name of ["Show gates", "Learn track", "Game", ...mod.config.game.options.filter((o) => o !== mod.config.game.default)]) assert.match(how, new RegExp(`<strong[^>]*>${name}</strong>`), name);
+});

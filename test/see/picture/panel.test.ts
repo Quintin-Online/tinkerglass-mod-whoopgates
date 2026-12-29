@@ -1,10 +1,12 @@
 // panel.c: the video layer from the display driver's own texts and memory, on a fake goggles tree.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import device from "../../../../../contract/device.json" with { type: "json" };
 import { linuxC } from "../../../../../host/testing.ts";
 import { tmpDir } from "../../../../../host/leftovers.ts";
 import contract from "../../../contract.json" with { type: "json" };
+import { textOf } from "../../support/files.ts";
 import { Flight } from "../../support/flight.ts";
 import { displayTexts, type Layer, putVideo } from "../../support/display.ts";
 
@@ -49,6 +51,19 @@ function panel(layer: Partial<Layer>, memory: boolean, part: number[] = []) {
 test("the brightness is read row by row, also from an address inside a memory page", () => {
   assert.equal(panel({}, true), "32 64 96 128");
   assert.equal(panel({ address: 0x23a00410 }, true), "32 64 96 128");
+});
+
+test("a turn is measured from a few rows of the picture, read from memory as the panel has them", () => {
+  const small = (layer: Partial<Layer>, env: Record<string, string> = {}) => {
+    const root = mkdtempSync(join(TMP, "small-")), l = { w: 1440, h: 1080, stride: 1536, ...layer };
+    // a row's tenth, and 100 more in the second sixteen columns
+    putVideo(root, l, Buffer.concat(Array.from({ length: l.h }, (_, y) => Buffer.alloc(l.w, y / 10).fill(100 + y / 10, 16, 32))));
+    return f.ask({ TG_ROOT: root, ...env }, ["panel_small"])[0];
+  };
+  assert.equal(small({}), "66 0 100 104", "rows 8 to 1048");
+  assert.equal(small({ stride: 1440, address: 0x23a00410 }), "66 0 100 104");
+  assert.equal(small({}, { FAULT_MMAP: "1" }), "unread");
+  assert.equal(small({ w: 80, h: 60, stride: 128 }), "unread", "too narrow");
 });
 
 test("a driver whose texts say something else, or that are missing, shows no picture", () => {
@@ -99,3 +114,35 @@ test("the whole picture is read at half its size, or not at all", () => {
 });
 
 test("without the memory there is nothing to open", () => assert.equal(panel({}, false), "closed"));
+
+const log = (root: string) => textOf(join(root, device.paths.log, device.files.log));
+/** Goggles whose memory list says this, or that have none, and a picture at an address. */
+function listed(iomem: string | null, address: number) {
+  const root = mkdtempSync(join(TMP, "listed-")), list = join(root, contract.memory.ranges);
+  mkdirSync(join(root, device.paths.log), { recursive: true });
+  putVideo(root, { w: 32, h: 4, stride: 64, address }, Buffer.alloc(128, 1));
+  if (iomem === null) rmSync(list); else writeFileSync(list, iomem);
+  return root;
+}
+
+test("a picture that is not in the goggles' memory is none, is never read, and the log says so once", () => {
+  const root = listed("00000000-0fffffff : System RAM\n", 0x23a00000), refused = / E whoopgates.*the picture is not in the goggles' memory: 23a00000 to 23a000ff/g;
+  assert.equal(f.ask({ TG_ROOT: root }, ["panel"])[0], "none");
+  assert.equal(log(root).match(refused)?.length, 1);
+  const again = listed("00000000-0fffffff : System RAM\n", 0x23a00000);
+  assert.equal(f.ask({ TG_ROOT: again }, ["panel_later", [1, 1], "/none"])[0], "none none none");
+  assert.equal(log(again).match(refused)?.length, 1);
+});
+
+test("a picture that only begins in the memory is none either", () => {
+  assert.equal(f.ask({ TG_ROOT: listed("00000000-23a000ff : System RAM\n", 0x23a00000) }, ["panel"])[0], "32 32 32 32");
+  assert.equal(f.ask({ TG_ROOT: listed("00000000-23a000fe : System RAM\n", 0x23a00000) }, ["panel"])[0], "none");
+});
+
+test("without the list of what is memory nothing is read, and the log says why", () => {
+  for (const iomem of [null, "", "f3000000-f3057fff : f3000000.e3t-camera raw_fe_base\n"]) {
+    const root = listed(iomem, 0x23a00000);
+    assert.equal(f.ask({ TG_ROOT: root }, ["panel"])[0], "closed", String(iomem));
+    assert.match(log(root), / E whoopgates.*it is not known what is memory/);
+  }
+});

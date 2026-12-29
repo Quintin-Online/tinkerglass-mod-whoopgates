@@ -9,9 +9,11 @@ import { linuxC } from "../../../host/testing.ts";
 import { tmpDir } from "../../../host/leftovers.ts";
 import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
+import { contentOf, textOf } from "./support/files.ts";
 import { Flight } from "./support/flight.ts";
-import { allOff, Goggles, until } from "./support/goggles.ts";
-import { buildDisplay, buildProgram, putAr, putBoot, putSetting } from "./support/unit.ts";
+import { allOff, Goggles, popupAt, until } from "./support/goggles.ts";
+import { room } from "./support/room.ts";
+import { buildDisplay, buildProgram, putAr, putBoot, putSchema, putSetting } from "./support/unit.ts";
 
 const { after, afterEach, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-fly-");
@@ -49,12 +51,11 @@ function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
     o.before?.(run);
   }
   const g = new Goggles(bin, TMP, { TG_DATA_DIR: data, TG_RUN_DIR: run, WG_PANE: join(root, "pane"), HAL_CALLS: join(root, "calls"), LD_LIBRARY_PATH: o.pane === false ? "/nowhere" : display, ...o.clock === undefined ? {} : { CLOCK: clock }, ...o.env }, args, root);
-  const read = (p: string) => existsSync(p) ? readFileSync(p, "utf8") : "";
   let passed = o.clock ?? 0;
   /** So long passes for the program, which then waits on. */
-  const pass = async (ms: number) => { writeFileSync(clock, String(passed += ms)); await until("the program's next wait", () => Number(read(clock + ".waited")) > passed); };
-  return { g, clock, pass, pane: join(root, "pane"), calls: () => read(join(root, "calls")).split("\n"), ar: () => read(join(root, "props/dji.arhome_service")), status: () => read(join(run, contract.fly.status)), state: join(run, contract.fly.state),
-           log: () => read(join(root, device.paths.log, device.files.log)) };
+  const pass = async (ms: number) => { writeFileSync(clock, String(passed += ms)); await until("the program's next wait", () => Number(textOf(clock + ".waited")) > passed); };
+  return { g, clock, pass, pane: join(root, "pane"), calls: () => textOf(join(root, "calls")).split("\n"), ar: () => textOf(join(root, "props/dji.arhome_service")), status: () => textOf(join(run, contract.fly.status)), state: join(run, contract.fly.state),
+           log: () => textOf(join(root, device.paths.log, device.files.log)) };
 }
 /** The cores' time so far: a hundred ticks a turn, 30 of them idle. */
 const putCores = (root: string, turn: number) => {
@@ -63,8 +64,8 @@ const putCores = (root: string, turn: number) => {
 };
 /** How many solid green pixels the overlay has, left and right of the marker. */
 function green(pane: string) {
-  if (!existsSync(pane)) return null;
-  const px = readFileSync(pane), n = [0, 0];
+  const px = contentOf(pane), n = [0, 0];
+  if (!px) return null;
   for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 240 && px[i + 1] > px[i] + 60 && px[i + 1] > px[i + 2] + 60) n[i / 4 % 1920 < 960 ? 0 : 1]++;
   return n;
 }
@@ -114,6 +115,125 @@ test("a place the display refuses is asked for again, and said once", async () =
   assert.equal(p.log().match(/ E whoopgates.*cannot be at place 2: -7/g)?.length, 1);
 });
 
+test("a gate whose AprilTag goes out of view near it is told in the log", async () => {
+  const file = join(TMP, "close"), flight = new Flight(), number = flight.marker("circle medium green right");
+  flight.ask(["marker_picture", [number, FOV, 0, 0, 0, 1000], file]);
+  const p = fly({ memory: readFileSync(file) });
+  await until("the gate", () => green(p.pane));
+  putVideo(p.g.root, {}, Buffer.alloc(1440 * 1080, 110));
+  await until("what the log says", () => p.log().includes(`AprilTag ${number} out of view near its gate: not known`));
+});
+
+test("a picture of another size begins anew: what was seen before is not told of", async () => {
+  const flight = new Flight(), [above, below] = ["circle small green above", "circle small green below"].map((g) => flight.marker(g));
+  /** Markers side by side, each in its half of the picture. */
+  const both = (name: string, left: boolean) => {
+    const [a, b] = [[above, -25], [below, 25]].map(([number, across], i) => { const file = join(TMP, name + i); flight.ask(["marker_picture", [number, FOV, 0, across, 0, 1200], file]); return readFileSync(file); });
+    return Buffer.from(b.map((v, i) => left && i % 1440 < 720 ? a[i] : v));
+  };
+  const p = fly({ memory: both("two", true) });
+  await until("both gates", () => { const n = green(p.pane); return n && n[0] > 200 && n[1] > 200; });
+  // in another place in memory: until the display tells of the new size, the picture before is still there
+  const other = { panel: [1600, 1200] as [number, number], address: 0x25a00000 };
+  putVideo(p.g.root, other, both("one", false));
+  await until("the picture on the other panel", () => p.log().includes("on a panel of 1600 x 1200"));
+  await until("its gate", () => /the overlay shows: 1600 x 1200/.test(p.log()));
+  putVideo(p.g.root, other, Buffer.alloc(1440 * 1080, 110));
+  await until("the second marker told", () => p.log().includes(`AprilTag ${below} out of view`));
+  assert.doesNotMatch(p.log(), new RegExp(`AprilTag (?!${below} )\\d+ out of view`));
+});
+
+/** How many pixels of a part of the overlay are drawn on, and how many of them white. */
+function drawn(pane: string, [x0, y0, x1, y1]: number[]) {
+  const px = contentOf(pane);
+  if (!px) return null;
+  let n = 0, white = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const at = 4 * (y * 1920 + x); if (px[at + 3]) { n++; white += Number(px[at] === 255 && px[at + 1] === 255 && px[at + 2] === 255); } }
+  return { n, white };
+}
+const LEFT_BAR = [0, 0, 240, 1080], RIGHT_BAR = [1680, 0, 1920, 1080], VIDEO = [240, 0, 1680, 1080];
+/** The switches of a race, and the track that is saved. */
+function racing(on: Record<string, number | string>, track: number[] = []): Setup {
+  return { env: { TG_CURRENT_DIR: "/current" }, before: (run) => {
+    const root = dirname(run);
+    putSchema(root);
+    mkdirSync(join(root, device.paths.config), { recursive: true });
+    writeFileSync(conf(root), Object.entries(on).map(([k, v]) => `${k}=${v}\n`).join(""));
+    if (track.length) writeFileSync(join(root, "data-dir", contract.store.track), track.join(" ") + "\n");
+  } };
+}
+const conf = (root: string) => join(root, device.paths.config, "whoopgates.conf");
+
+test("a race shows the times beside the picture, also without a gate, and takes them away again", async () => {
+  const p = fly({ ...racing({ game: "Practice" }, [7, 307]), memory: Buffer.alloc(1440 * 1080, 110) });
+  await until("the times", () => (drawn(p.pane, LEFT_BAR)?.white ?? 0) > 300);
+  assert.deepEqual([drawn(p.pane, VIDEO)!.n, drawn(p.pane, RIGHT_BAR)!.n], [0, 0], "none before the first lap, and nothing over the picture");
+  writeFileSync(conf(p.g.root), "game=Off\n");
+  await until("them gone", () => drawn(p.pane, LEFT_BAR)!.n === 0);
+  writeFileSync(conf(p.g.root), "game=Race\nlaps=3\n");
+  await until("them back", () => drawn(p.pane, LEFT_BAR)!.n > 0);
+  putVideo(p.g.root, { on: false });
+  await until("them gone with the picture", () => drawn(p.pane, LEFT_BAR)!.n === 0);
+});
+
+test("Time Attack calls out 3 in the middle of the picture once the menu is closed, with its time beside it", async () => {
+  const setup = racing({ game: "Time Attack" }, [7, 307]);
+  const p = fly({ ...setup, memory: Buffer.alloc(1440 * 1080, 110), before: (run) => { setup.before!(run); consoleOpen(run); } });
+  await until("the time", () => (drawn(p.pane, LEFT_BAR)?.white ?? 0) > 300);
+  assert.equal(drawn(p.pane, VIDEO)!.n, 0, "the menu is open");
+  rmSync(popup(p));
+  await until("the countdown", () => drawn(p.pane, [900, 480, 1020, 600])!.white > 1000);
+});
+
+test("Gate numbers puts a gate's number over the picture, only when it is on", async () => {
+  const number = new Flight().marker("circle medium green right");
+  const p = fly(racing({ numbers: 1 }, [number]));
+  await until("the number", () => (drawn(p.pane, VIDEO)?.white ?? 0) > 100);
+  assert.equal(drawn(p.pane, LEFT_BAR)!.n, 0);
+  writeFileSync(conf(p.g.root), "numbers=0\n");
+  await until("the gate alone", () => drawn(p.pane, VIDEO)!.white === 0 && green(p.pane)![1] > 500);
+});
+
+/** What Home and the mod's page say. */
+const said = (status: string) => ["tone", "value", "detail"].map((k) => new RegExp(`^${k}=(.*)$`, "m").exec(status)?.[1]);
+
+test("Gate numbers without a track: the status says what to do; a game learns it, and the status says how", async () => {
+  const p = fly(racing({ numbers: 1 }));
+  await until("the status", () => said(p.status())[1] === "No track yet");
+  assert.deepEqual(said(p.status()), ["amber", "No track yet", "Switch Learn track on and fly the track once"]);
+  assert.equal(readFileSync(conf(p.g.root), "utf8"), "numbers=1\n");
+  writeFileSync(conf(p.g.root), "game=Practice\n");
+  await until("the status again", () => said(p.status())[1] === "Learning the track");
+  assert.deepEqual(said(p.status()), ["green", "Learning the track", "Fly through all gates once, then through the first one again"]);
+  await until("the words over the picture and the box beside it", () => (drawn(p.pane, VIDEO)?.white ?? 0) > 1000 && drawn(p.pane, LEFT_BAR)!.white > 100);
+});
+
+test("with a track the status says how many gates it has", async () => {
+  for (const [track, detail] of [[[7, 307, 823], "Track with 3 gates"], [[7], "Track with 1 gate"]] as const) {
+    const p = fly(racing({}, [...track]));
+    await until("the status", () => said(p.status())[1] === "On");
+    assert.deepEqual(said(p.status()), ["green", "On", detail]);
+  }
+});
+
+test("a race is told that the picture is gone", async () => {
+  const file = join(TMP, "near"), flight = new Flight(), number = flight.marker("circle medium green right");
+  flight.ask(["marker_picture", [number, FOV, 0, 0, 0, 1000], file]);
+  const p = fly({ memory: readFileSync(file) });
+  await until("the gate", () => green(p.pane));
+  putVideo(p.g.root, { on: false });
+  await until("what the log says", () => p.log().includes(`AprilTag ${number} out of view near its gate`));
+});
+
+test("without memory for the race the gates are not shown, and Home says why", async () => {
+  const without = async (n: number) => {
+    const p = fly({ env: { FAULT_ALLOC: n + "+" }, before: (run) => putVideo(dirname(run), { on: false }) });
+    assert.equal(await p.g.ended(), 1, `without the ${n}th`);
+    return p.status().includes("Not enough memory") || without(n + 1);
+  };
+  assert.ok(await without(1));
+});
+
 /** What the log says of the searches at each size: how many there were, and how many found a tag. */
 function searches(log: string) {
   const [found, of, foundHalf, ofHalf] = / searches at full size: .*, tags in (\d+) of (\d+), rows .*; at half: .*, tags in (\d+) of (\d+)\n/.exec(log)!.slice(1).map(Number);
@@ -122,7 +242,7 @@ function searches(log: string) {
 
 /** Searches as slow as on the goggles, so that each is counted before the next is done, and what waits for ten more of them. */
 function slowSearches(name: string) {
-  const file = join(TMP, name), begun = () => existsSync(file) ? readFileSync(file, "utf8").split("\n").length - 1 : 0;
+  const file = join(TMP, name), begun = () => textOf(file).split("\n").length - 1;
   return { env: { SEARCHED: file, SEARCH_TAKES: "40" }, ten: async () => { const before = begun(); await until("ten searches", () => begun() >= before + 10); } };
 }
 
@@ -179,13 +299,13 @@ test("the search does not wait for all that other programs do", async () => {
   const p = fly();
   await until("the gate", () => green(p.pane));
   const pid = /pid=(\d+)/.exec(p.status())![1], nice = readdirSync(`/proc/${pid}/task`).map((t) => Number(readFileSync(`/proc/${pid}/task/${t}/stat`, "utf8").split(") ")[1].split(" ")[16]));   // proc(5): the 19th field
-  assert.deepEqual(nice, [getPriority(), getPriority()], "as the program that started it");
+  assert.deepEqual(nice, [getPriority(), getPriority(), getPriority()], "as the program that started it: the first thread, the search and the race's work with the storage");
 });
 
 test("following the gates comes before the goggles' other programs, the search does not", async () => {
   const file = join(TMP, "priority"), p = fly({ env: { PRIORITY: file } });
   await until("the gate", () => green(p.pane));
-  assert.equal(readFileSync(file, "utf8"), "thread 0 0 0 first\nreal time 1 0 1 first\n", "asked for once, for the first thread alone, after the search has begun, and as the least of the real-time ones");
+  assert.equal(readFileSync(file, "utf8"), "thread 0 0 0 first\nthread 0 0 0 first\nreal time 1 0 1 first\n", "asked for once, for the first thread alone, after the search has begun, and as the least of the real-time ones");
   assert.match(p.log(), /following the gates comes first/);
   assert.doesNotMatch(p.log(), /waits its turn/);
 });
@@ -193,7 +313,7 @@ test("following the gates comes before the goggles' other programs, the search d
 test("when it may not run in real time it asks to come before most", async () => {
   const file = join(TMP, "nice"), p = fly({ env: { PRIORITY: file, NO_REAL_TIME: "1" } });
   await until("the gate", () => green(p.pane));
-  assert.equal(readFileSync(file, "utf8"), "thread 0 0 0 first\nnice 1 0 -10 first\n");
+  assert.equal(readFileSync(file, "utf8"), "thread 0 0 0 first\nthread 0 0 0 first\nnice 1 0 -10 first\n");
   assert.match(p.log(), /following the gates is not real-time: Operation not permitted/);
   assert.doesNotMatch(p.log(), /comes first|waits its turn/);
 });
@@ -208,7 +328,7 @@ test("it rests after every picture, so that it never keeps a core to itself", as
 });
 
 test("the whole picture is searched at half its size, and every third time at its full one, from the first on", async () => {
-  const searched = join(TMP, "searched"), p = fly({ env: { SEARCHED: searched } }), widths = () => existsSync(searched) ? readFileSync(searched, "utf8").trimEnd().split("\n").map(Number) : [];
+  const searched = join(TMP, "searched"), p = fly({ env: { SEARCHED: searched } }), widths = () => textOf(searched).split("\n").slice(0, -1).map(Number);
   await until("seven searches", () => widths().length >= 7);
   assert.deepEqual(widths().slice(0, 7), [1440, 720, 720, 1440, 720, 720, 1440]);
 });
@@ -259,7 +379,7 @@ test("the switch again ends it, and the overlay with it", async () => {
   assert.equal(p.status(), "");
 });
 
-test("the mod's page says why it does not start", async () => {
+test("Home says why it does not start", async () => {
   for (const [o, why] of [[{ pane: false }, "The overlay cannot be shown"], [{ env: { AR_STUCK: "1" } }, "The overlay cannot be shown"],
                           [{ memory: null }, "The picture cannot be read"], [{ env: { FAULT_THREAD: "1" } }, "The picture cannot be read"], [{ env: { FAULT_FINDER: "1" } }, "The picture cannot be read"], [{ env: { FAULT_THREADS: "1" } }, "The picture cannot be read"]] as [Setup, string][]) {
     const p = fly({ clock: NO_WAIT, ...o });
@@ -284,7 +404,7 @@ test("without a calibrated lens it says so over the picture, with DJI's AR servi
 
 /** The console, or an app it has started, is open. */
 const popup = (p: { g: Goggles }) => join(p.g.root, device.paths.run, device.files.popup);
-const consoleOpen = (run: string) => { const at = join(run, "..", device.paths.run, device.files.popup); mkdirSync(dirname(at), { recursive: true }); writeFileSync(at, ""); };
+const consoleOpen = (run: string) => { const at = join(run, "..", device.paths.run, device.files.popup); mkdirSync(dirname(at), { recursive: true }); writeFileSync(at, "a frame"); };
 
 test("it says so only when the console is closed and has started no app", async () => {
   const p = fly({ lens: "", clock: 0, before: consoleOpen });
@@ -293,7 +413,7 @@ test("it says so only when the console is closed and has started no app", async 
   assert.equal(p.g.screen(), "", "the console is open");
   rmSync(popup(p));
   await p.pass(500);
-  writeFileSync(popup(p), "");
+  writeFileSync(popup(p), "a frame");
   await p.pass(2500);
   assert.equal(p.g.screen(), "", "an app is open");
   rmSync(popup(p));
@@ -311,7 +431,7 @@ test("it says nothing when the lens was calibrated meanwhile", async () => {
   assert.ok(!existsSync(p.state));
 });
 
-test("when it cannot say so over the picture, the mod's page and the log do", async () => {
+test("when it cannot say so over the picture, Home and the log do", async () => {
   const p = fly({ lens: "", clock: NO_WAIT, env: { TG_UI_FONTS: "/nowhere" } });
   assert.equal(await p.g.ended(), 1);
   assert.match(p.status(), /value=Calibrate the lens first\n/);
@@ -338,11 +458,34 @@ test("without a picture it waits for one", async () => {
   await until("its status", () => p.status().includes("value=On"));
 });
 
+/** How far to the right the solid green of the overlay is in the middle, pixels of the panel. */
+function greenAt(pane: string): number {
+  const px = contentOf(pane);
+  let n = 0, sum = 0;
+  for (let i = 0; px && i < px.length; i += 4) if (px[i + 3] > 240 && px[i + 1] > px[i] + 60 && px[i + 1] > px[i + 2] + 60) { n++; sum += i / 4 % 1920; }
+  return n ? sum / n : NaN;
+}
+
+test("when the camera turns and the marker cannot be read any more, its gate goes along with the room", async () => {
+  // each picture at a place of its own in memory, as the goggles have them: none is read half written
+  const sees = { fov: FOV, marker: new Flight().marker("circle medium green right"), mm: 2000 }, [ahead, aside, gone] = [room(TMP, sees, 0), room(TMP, sees, 12), room(TMP, sees, 12, false)], at = (n: number) => ({ address: 0x23a00000 + n * 0x200000 });
+  const reads = fly({ memory: aside });
+  await until("the gate where the marker is read", () => greenAt(reads.pane) > 0);
+  const there = greenAt(reads.pane);
+  reads.g.stop();
+  const p = fly({ memory: ahead });
+  await until("the gate, followed for some pictures", () => p.calls().filter((c) => c === "display_push_frame").length > 10 && greenAt(p.pane) > 0);
+  const before = greenAt(p.pane);
+  assert.ok(there - before > 100, `${before} and ${there}`);
+  putVideo(p.g.root, at(1), gone);
+  await until("the gate there too", () => Math.abs(greenAt(p.pane) - there) < 20);
+});
+
 test("another panel mode gets another overlay, while DJI's AR service stays stopped and its library loaded", async () => {
   const p = fly();
   await until("the gate", () => green(p.pane));
   putVideo(p.g.root, { panel: [1600, 1200], x: 80 });
-  await until("the new overlay", () => existsSync(p.pane) && readFileSync(p.pane).length === 1600 * 1200 * 4);
+  await until("the new overlay", () => contentOf(p.pane)?.length === 1600 * 1200 * 4);
   const props = p.calls();
   assert.deepEqual(["initialize", "ar 0", "ar 1"].map((c) => props.filter((x) => x === c).length), [1, 1, 0]);
   p.g.stop();
@@ -354,7 +497,7 @@ test("while a picture of another shape is shown, a video from the Album or anoth
   const p = fly();
   await until("the gate", () => green(p.pane));
   putVideo(p.g.root, { w: 1920, x: 0, stride: 1920 }, Buffer.alloc(1920 * 1080, 110));
-  await until("its status", () => /tone=amber\nvalue=Waiting\n/.test(p.status()));
+  await until("its status", () => /tone=amber\nvalue=Another picture shape\ndetail=Calibrate the lens for it, or switch the camera back\n/.test(p.status()));
   await until("no gate", () => green(p.pane)!.join() === "0,0");
   await sleep(300);
   assert.deepEqual([p.ar(), existsSync(p.state), p.calls().includes("ar 1"), p.calls().includes("display_release_plane")], ["0", true, false, false]);
@@ -365,7 +508,7 @@ test("while a picture of another shape is shown, a video from the Album or anoth
   assert.equal(await p.g.ended(), 0);
   assert.equal(p.ar(), "1");
   const told = p.log().split("\n").map((l) => /(DJI's AR service: .*|picture .* on a panel .*|Show gates: .*)/.exec(l)?.[1].replace(/\d+ ms/, "N ms")).filter(Boolean);
-  assert.deepEqual(told, ["DJI's AR service: stopped by us, in N ms", "picture 1440 x 1080 on a panel of 1920 x 1080", "Show gates: On", "picture 1920 x 1080 on a panel of 1920 x 1080", "Show gates: Waiting",
+  assert.deepEqual(told, ["DJI's AR service: stopped by us, in N ms", "picture 1440 x 1080 on a panel of 1920 x 1080", "Show gates: On", "picture 1920 x 1080 on a panel of 1920 x 1080", "Show gates: Another picture shape",
                           "picture 1440 x 1080 on a panel of 1920 x 1080", "Show gates: On", "DJI's AR service: started again"], "the log has each event, once");
 });
 
@@ -478,8 +621,20 @@ test("without memory it ends, and gives everything back", async () => {
     if (!p.g.over()) continue;
     ended++;
     assert.equal(await p.g.ended(), 1, `piece ${n}`);
-    assert.match(p.status(), /tone=red\nvalue=(The picture cannot be read|Not enough memory|The overlay cannot be shown)\n/, `piece ${n}`);
+    assert.match(p.status(), /tone=amber\nvalue=(The picture cannot be read|Not enough memory|The overlay cannot be shown)\n/, `piece ${n}`);
     assert.equal(readFileSync(join(p.g.root, "props/dji.arhome_service"), "utf8"), "1");
   }
   assert.ok(ended >= 6, String(ended));
+});
+
+test("a gate and its number are behind the tinkerglass menu, and there again when it is closed", async () => {
+  const number = new Flight().marker("circle medium green right"), p = fly(racing({ numbers: 1 }, [number]));
+  await until("the gate and its number", () => (green(p.pane)?.[1] ?? 0) > 500 && drawn(p.pane, VIDEO)!.white > 100);
+  const all = drawn(p.pane, VIDEO)!.n, menu = [960, 70, 1580, 1010], [x0, y0, x1, y1] = menu;
+  writeFileSync(popup(p), popupAt(x0, y0, x1 - x0, y1 - y0));
+  await until("nothing over the menu", () => drawn(p.pane, menu)!.n === 0);
+  const beside = drawn(p.pane, VIDEO)!.n;
+  assert.ok(beside < all, `${beside} of ${all}`);
+  rmSync(popup(p));
+  await until("them back", () => drawn(p.pane, menu)!.n > 500);
 });

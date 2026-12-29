@@ -6,7 +6,7 @@
 #include <string.h>
 #include <sys/resource.h>
 
-#include "app.h"
+#include "log/log.h"
 #include "tgc.h"
 
 #define NICE -10                /* setpriority(2): 0 is usual, less comes earlier */
@@ -21,9 +21,9 @@ static int real_time(void) {
 }
 
 void wg_come_first(void) {
-    if (real_time() == 0) { tgc_log('I', WG_APP, "following the gates comes first: real-time"); return; }
-    tgc_log('W', WG_APP, "following the gates is not real-time: %s", strerror(errno));
-    if (setpriority(PRIO_PROCESS, 0, NICE) < 0) tgc_log('W', WG_APP, "following the gates waits its turn: %s", strerror(errno));
+    if (real_time() == 0) { wg_log_info("following the gates comes first: real-time"); return; }
+    wg_log_warning("following the gates is not real-time: %s", strerror(errno));
+    if (setpriority(PRIO_PROCESS, 0, NICE) < 0) wg_log_warning("following the gates waits its turn: %s", strerror(errno));
 }
 
 void wg_rest(void) { tgc_sleep_ms(REST_MS); }

@@ -6,7 +6,7 @@
 #ifndef WHOOPGATES_DRONE_H
 #define WHOOPGATES_DRONE_H
 
-#include "draw/neon.h"
+#include "draw/canvas.h"
 
 /* todo: what wg_calibration_see says (lens/calibrate.h) */
 void wg_drone_draw(const wg_canvas *c, wg_box within, int todo);

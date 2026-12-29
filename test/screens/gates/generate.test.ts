@@ -12,7 +12,7 @@ import { buildDriver, buildProgram, sheets, TWO } from "../../support/unit.ts";
 const { after, afterEach, before, test } = linuxC;
 const TMP = tmpDir("whoopgates-generate-");
 const GATES = TWO.gates, KEYS = { u: "UP", d: "DOWN", l: "LEFT", r: "RIGHT", o: "OK", b: "BACK" };
-const SEND = ["DOWN", "OK"], SAVE = ["DOWN", "DOWN", "OK"];
+const SAVE = ["DOWN", "OK"];
 const card = join(TMP, "card"), folder = join(card, contract.card.folder);     // the goggles' card leads here
 let bin = "", driver = "", memory = "";
 before(() => {
@@ -38,12 +38,14 @@ async function start(env: Record<string, string> = {}, slot: string | null = car
   return g;
 }
 
-test("Save to microSD writes the sheets of the paper chosen, and says where", async () => {
+test("Save to microSD writes the sheets of the paper chosen, and says where and how to get them", async () => {
+  // AirDrop sends what is below DCIM, up to three folders deep (its README)
+  assert.match(contract.card.folder, /^DCIM\/[^/.][^/]*$/);
   const g = await start();
   g.press(...SAVE);
-  await g.shows(message("Print all pages at 100 % size", "Saved as DCIM/WhoopGates/gates-A4.pdf. Take the card out"));
+  await g.shows(message("Print all pages at 100 % size", "Saved as DCIM/WhoopGates/gates-A4.pdf. Take the card out and print the file from a computer, or download it with the AirDrop mod."));
   assert.equal(readFileSync(join(folder, "gates-A4.pdf"), "latin1"), sheets(driver, TMP, GATES, "A4"));
-  g.press("OK", "UP", "UP", "RIGHT", "DOWN", "DOWN", "OK");
+  g.press("OK", "UP", "RIGHT", ...SAVE);
   await g.shows("DCIM/WhoopGates/gates-Letter.pdf");
   assert.equal(readFileSync(join(folder, "gates-Letter.pdf"), "latin1"), sheets(driver, TMP, GATES, "Letter"));
   assert.deepEqual(readdirSync(folder).sort(), ["gates-A4.pdf", "gates-Letter.pdf"]);
@@ -61,12 +63,11 @@ test("the paper goes around its choices with Left, Right and OK", async () => {
 
 test("without a card it says so and writes nothing", async () => {
   const empty = mkdtempSync(join(TMP, "slot-"));          // the folder is there, but nothing is mounted on it
-  for (const slot of [empty, null])
-    for (const row of [SEND, SAVE]) {
-      const g = await start({}, slot);
-      g.press(...row);
-      await g.shows(message("Nothing to print yet", "No microSD card. Put one in and try again."));
-    }
+  for (const slot of [empty, null]) {
+    const g = await start({}, slot);
+    g.press(...SAVE);
+    await g.shows(message("Nothing to print yet", "No microSD card. Put one in and try again."));
+  }
   assert.deepEqual(readdirSync(empty), []);
 });
 
@@ -80,16 +81,6 @@ test("a card that is full or fails is told apart, and nothing is left behind", a
     assert.deepEqual(readdirSync(folder), ["gates-A4.pdf"]);
     assert.equal(readFileSync(join(folder, "gates-A4.pdf"), "utf8"), "the one before");
   }
-});
-
-test("Send over Wi-Fi puts the sheets where AirDrop sends from, and says to switch AirDrop on", async () => {
-  // the only folder AirDrop sends, and how deep, are in its README
-  assert.match(contract.card.folder, /^DCIM\/[^/.][^/]*$/);
-  const g = await start();
-  g.press("RIGHT", ...SEND);
-  await g.shows(message("Print all pages at 100 % size", "gates-Letter.pdf is ready. Switch Network on, then AirDrop"));
-  assert.match(g.screen(), /gates-Letter\.pdf/);
-  assert.equal(readFileSync(join(folder, "gates-Letter.pdf"), "latin1"), sheets(driver, TMP, GATES, "Letter"));
 });
 
 test("holding BACK leaves the console, also from a message", async () => {

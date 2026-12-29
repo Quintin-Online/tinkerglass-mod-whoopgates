@@ -5,8 +5,9 @@
 #include <string.h>
 #include <sys/resource.h>
 
-#include "app.h"
 #include "fly/run/clock.h"
+#include "log/log.h"
+#include "log/long_line.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -43,6 +44,11 @@ double wg_cost_part(wg_cost *c, int part, double from) {
     const double now = wg_cost_mark(c);
     c->part[part] += now - from;
     return now;
+}
+
+double wg_cost_turn(wg_cost *c, int known, double from) {
+    c->unturned += !known;
+    return wg_cost_part(c, WG_TURN, from);
 }
 
 void wg_cost_with_gate(wg_cost *c, const wg_round *took) {
@@ -93,42 +99,49 @@ static void cores(long long *idle, long long *all) {
 static double each(const wg_cost *c, int step) { return c->times[step] ? c->ms[step] / c->times[step] : 0; }
 
 /* How much of the cores' time nothing used since the last line, or nothing when it is not known. */
-static void tell_idle(const wg_cost *c, long long idle, long long all, char *out, size_t n) {
-    out[0] = 0;
-    if (c->all && all > c->all) snprintf(out, n, "; cores idle %.0f %%", 100.0 * (double)(idle - c->idle) / (double)(all - c->all));
+static void tell_idle(const wg_cost *c, long long idle, long long all, wg_long_line *l) {
+    if (c->all && all > c->all) wg_long_line_add(l, "; cores idle %.0f %%", 100.0 * (double)(idle - c->idle) / (double)(all - c->all));
 }
 
 /* How long this thread waited for a core since the last line, also between pictures, or nothing when it is not known. */
-static void tell_waited(const wg_cost *c, double waited, double seconds, char *out, size_t n) {
-    out[0] = 0;
-    if (c->waited >= 0 && waited >= 0) snprintf(out, n, "; waited for a core %.1f ms/s", (waited - c->waited) / seconds);
+static void tell_waited(const wg_cost *c, double waited, double seconds, wg_long_line *l) {
+    if (c->waited >= 0 && waited >= 0) wg_long_line_add(l, "; waited for a core %.1f ms/s", (waited - c->waited) / seconds);
 }
 
-static void tell_size(const wg_cost *c, int size, double seconds, char *out, size_t n) {
+static void tell_size(const wg_cost *c, int size, double seconds, wg_long_line *l) {
     const int k = c->search[size].n, some = k ? k : 1;
-    snprintf(out, n, "%.1f/s of %.0f ms, done after %.0f, copied in %.0f, tags in %d of %d", k / seconds, c->search[size].took / some, c->search[size].all / some, c->search[size].copy / some, c->search[size].found, k);
+    wg_long_line_add(l, "%.1f/s of %.0f ms, done after %.0f, copied in %.0f, tags in %d of %d", k / seconds, c->search[size].took / some, c->search[size].all / some, c->search[size].copy / some, c->search[size].found, k);
 }
 
 static void tell_search(const wg_cost *c, double seconds) {
-    char full[96], half[96];
-    tell_size(c, WG_FULL, seconds, full, sizeof full);
-    tell_size(c, WG_HALF, seconds, half, sizeof half);
-    tgc_log('I', WG_APP, "searches at full size: %s, rows of two pictures in %d, of these with tags %d; at half: %s", full, c->torn, c->torn_found, half);
+    wg_long_line l = { 0 };
+    wg_long_line_add(&l, "searches at full size: ");
+    tell_size(c, WG_FULL, seconds, &l);
+    wg_long_line_add(&l, ", rows of two pictures in %d, of these with tags %d; at half: ", c->torn, c->torn_found);
+    tell_size(c, WG_HALF, seconds, &l);
+    wg_log_info("%s", l.text);
 }
 
-static void tell_steps(const wg_cost *c, int gates, double seconds, const char *idle, const char *waited) {
-    tgc_log('I', WG_APP, "%.1f pictures/s, %d gates, AprilTags read %d of %d; ms: look %.2f, track %.2f, at most %.0f (%.0f of work: %d places, %d thousand pixels), draw %.2f, show %.2f, in all %.2f, %.2f of work%s%s",
+/* now: the counts of now. */
+static void tell_steps(const wg_cost *c, const wg_cost *now, int gates, double seconds) {
+    wg_long_line l = { 0 };
+    wg_long_line_add(&l, "%.1f pictures/s, %d gates, AprilTags read %d of %d; ms: look %.2f, track %.2f, at most %.0f (%.0f of work: %d places, %d thousand pixels), draw %.2f, show %.2f, in all %.2f, %.2f of work",
             c->pictures / seconds, gates, c->read, c->wanted, each(c, WG_LOOK), each(c, WG_TRACK), c->longest.ms, c->longest.busy, c->longest.places, c->longest.pixels / 1000,
-            each(c, WG_DRAW), each(c, WG_SHOW), each(c, WG_WHOLE), each(c, WG_WORK), idle, waited);
+            each(c, WG_DRAW), each(c, WG_SHOW), each(c, WG_WHOLE), each(c, WG_WORK));
+    tell_idle(c, now->idle, now->all, &l);
+    tell_waited(c, now->waited, seconds, &l);
+    wg_log_info("%s", l.text);
 }
 
 /* A line of its own: the log cuts a line at TG_LIMIT_LOG_LINE. */
 static void tell_gate(const wg_cost *c, double seconds) {
-    char waited[48] = "";
+    wg_long_line l = { 0 };
     const int k = c->gate.pictures;
     if (!k) return;
-    if (c->gate.known) snprintf(waited, sizeof waited, " %.2f waiting for a core,", c->gate.waited / c->gate.known);
-    tgc_log('I', WG_APP, "with a gate: %.1f pictures/s of %.2f ms, %.2f of work,%s %d longer than %d ms", k / seconds, c->gate.ms / k, c->gate.busy / k, waited, c->gate.late, LONG_MS);
+    wg_long_line_add(&l, "with a gate: %.1f pictures/s of %.2f ms, %.2f of work,", k / seconds, c->gate.ms / k, c->gate.busy / k);
+    if (c->gate.known) wg_long_line_add(&l, " %.2f waiting for a core,", c->gate.waited / c->gate.known);
+    wg_long_line_add(&l, " %d longer than %d ms", c->gate.late, LONG_MS);
+    wg_log_info("%s", l.text);
 }
 
 int wg_cost_due(const wg_cost *c, int64_t now) { return now - c->since >= (c->debug ? TG_FLY_DEBUG_LOG_MS : TG_FLY_LOG_MS); }
@@ -143,11 +156,13 @@ static void fetches(wg_cost *c) {
 
 /* What the work on them went into, and how often memory had to be fetched since the last line; now: the counts of now. */
 static void tell_parts(const wg_cost *c, const wg_cost *now) {
-    static const char *const NAMES[WG_PARTS] = { [WG_COPY_IN] = "copy in", [WG_READ] = "read", [WG_HOLD] = "hold", [WG_WIPE] = "wipe", [WG_TUBES] = "tubes", [WG_COPY_OUT] = "copy out", [WG_PUSH] = "push" };
-    char parts[160] = "";
+    static const char *const NAMES[WG_PARTS] = { [WG_TURN] = "turn", [WG_COPY_IN] = "copy in", [WG_READ] = "read", [WG_HOLD] = "hold", [WG_WIPE] = "wipe", [WG_TUBES] = "tubes", [WG_COPY_OUT] = "copy out", [WG_PUSH] = "push" };
+    wg_long_line l = { 0 };
     if (!c->gate.pictures) return;
-    for (int i = 0, n = 0; i < WG_PARTS; i++) n += snprintf(parts + n, sizeof parts - (size_t)n, "%s%s %.2f", i ? ", " : "", NAMES[i], c->gate.part[i] / c->gate.pictures);
-    tgc_log('I', WG_APP, "with a gate, ms of work: %s; memory fetched %ld times, %ld of them from storage", parts, now->fetched - c->fetched, now->stored - c->stored);
+    wg_long_line_add(&l, "with a gate, ms of work: ");
+    for (int i = 0; i < WG_PARTS; i++) wg_long_line_add(&l, "%s%s %.2f", i ? ", " : "", NAMES[i], c->gate.part[i] / c->gate.pictures);
+    wg_long_line_add(&l, "; memory fetched %ld times, %ld of them from storage", now->fetched - c->fetched, now->stored - c->stored);
+    wg_log_info("%s", l.text);
 }
 
 void wg_cost_tell(wg_cost *c, int gates) {
@@ -157,14 +172,12 @@ void wg_cost_tell(wg_cost *c, int gates) {
     cores(&next.idle, &next.all);
     fetches(&next);
     if (c->since) {
-        char idle[32], waited[48];
-        tell_idle(c, next.idle, next.all, idle, sizeof idle);
-        tell_waited(c, next.waited, seconds, waited, sizeof waited);
-        tell_steps(c, gates, seconds, idle, waited);
+        tell_steps(c, &next, gates, seconds);
         tell_search(c, seconds);
         if (c->debug) {
             tell_gate(c, seconds);
             tell_parts(c, &next);
+            if (c->pictures) wg_log_info("the camera's turn was not known in %d of %d pictures", c->unturned, c->pictures);
         }
     }
     memcpy(next.usual, c->usual, sizeof next.usual);

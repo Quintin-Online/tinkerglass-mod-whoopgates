@@ -97,7 +97,7 @@ static void piece(const wg_canvas *c, wg_box within, const wg_bead *a, const wg_
         const int x0 = (int)ceil(from), x1 = (int)to;
         if (x0 > x1) continue;
         draw_row(c->px + (size_t)y * (size_t)c->w, x0, x1, (float)((x0 - a->x) * ux + py * uy), (float)(py * ux - (x0 - a->x) * uy), &s);
-        memset(c->tiles + (size_t)(y / WG_TILE) * (size_t)WG_TILES(c->w) + x0 / WG_TILE, 1, (size_t)(x1 / WG_TILE - x0 / WG_TILE + 1));
+        wg_canvas_tell(c, y, x0, x1 + 1);
     }
 }
 
@@ -126,23 +126,4 @@ void wg_neon_tube(const wg_canvas *c, wg_box within, const wg_bead *bead, int n,
         double after = i + 2 < n || closed ? bend(a, b, bead + (i + 2) % n) : b->r * SEEN;
         piece(c, within, a, b, before, after, l);
     }
-}
-
-int wg_tiles_run(const uint8_t *a, const uint8_t *b, int w, int h, int *i, wg_box *out) {
-    const int wide = WG_TILES(w), n = wide * WG_TILES(h);
-    int k = *i;
-    while (k < n && !(a[k] | b[k])) k++;
-    if (k == n) return 0;
-    const int first = k, row = k / wide, end = (row + 1) * wide;
-    while (k < end && a[k] | b[k]) k++;
-    *i = k;
-    *out = (wg_box){ (first - row * wide) * WG_TILE, row * WG_TILE, (int)fmin((k - row * wide) * WG_TILE, w), (int)fmin((row + 1) * WG_TILE, h) };
-    return 1;
-}
-
-void wg_canvas_wipe(const wg_canvas *c) {
-    wg_box r;
-    for (int i = 0; wg_tiles_run(c->tiles, c->tiles, c->w, c->h, &i, &r);)
-        for (int y = r.y0; y < r.y1; y++) memset(c->px + (size_t)y * (size_t)c->w + r.x0, 0, (size_t)(r.x1 - r.x0) * sizeof *c->px);
-    memset(c->tiles, 0, (size_t)WG_TILES(c->w) * (size_t)WG_TILES(c->h));
 }

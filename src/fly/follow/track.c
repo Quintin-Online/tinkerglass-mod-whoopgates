@@ -4,6 +4,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "fly/follow/names.h"
+#include "fly/follow/tilt.h"
 #include "tg_whoopgates_contract.h"
 
 #define TRUST 0.6               /* how much of what a picture says beyond what was expected is taken */
@@ -18,40 +20,6 @@
 #define STILL_MS 200.0
 #define FADE_MOVE_MS 1200.0
 #define ONCE_MS 100             /* seen only once, how it moves is not known: it would stand still on the panel */
-/* Of two answers the one nearer to what was expected is taken, unless the other fits so many times better. A flat square from afar fits two tilts about
- * equally: in the same recording the tilt was over 20 degrees off in 7 % of the pictures, with 1.6 here in 18 %; flown three times as fast 9 % and 16 %. */
-#define ALIKE 10
-/* Nor when the other fits so many pixels better: before a gate the right tilt is a pixel or two off, and ten times that is a wrong one kept until the gate
- * swings round in front of the drone. In ten flights through a gate the tilt was over 20 degrees off in 2 pictures near it, without this in 42. */
-#define CLEARLY 1.0
-
-static double angle_of(const double turn[3]) { return sqrt(turn[0] * turn[0] + turn[1] * turn[1] + turn[2] * turn[2]); }
-
-/* The same turn, the other way round: axis times angle has more than one name for it. */
-static void other_name(const double turn[3], double angle, double out[3]) {
-    for (int i = 0; i < 3; i++) out[i] = turn[i] * (angle - 2 * M_PI) / angle;
-}
-
-/* turns, small or large, by the name nearest to another */
-static void nearest(double turn[3], const double to[3]) {
-    const double angle = angle_of(turn);
-    if (angle < 1e-6) return;
-    double other[3], a = 0, b = 0;
-    other_name(turn, angle, other);
-    for (int i = 0; i < 3; i++) {
-        a += (turn[i] - to[i]) * (turn[i] - to[i]);
-        b += (other[i] - to[i]) * (other[i] - to[i]);
-    }
-    if (b < a) memcpy(turn, other, sizeof other);
-}
-
-static double apart(const wg_pose *a, const wg_pose *b) {
-    double from[3], to[3], s = 0;
-    wg_turn(a->turn, (double[3]){ 0, 0, 1 }, from);
-    wg_turn(b->turn, (double[3]){ 0, 0, 1 }, to);
-    for (int i = 0; i < 3; i++) s += (from[i] - to[i]) * (from[i] - to[i]);
-    return s;
-}
 
 /* How long a speed that fades still counts in full. */
 static double lasts(double ms, double fade) { return fade * (1 - exp(-ms / fade)); }
@@ -80,13 +48,7 @@ static int within(const wg_track *t, int64_t ms, int once, wg_pose *out) {
 int wg_track_at(const wg_track *t, int64_t ms, wg_pose *out) { return within(t, ms, ONCE_MS, out); }
 int wg_track_near(const wg_track *t, int64_t ms, wg_pose *out) { return within(t, ms, AGAIN_MS, out); }
 
-/* up to half a turn, so that a drone rolling on and on does not wind it up */
-static void unwind(double turn[3]) {
-    const double angle = angle_of(turn);
-    if (angle > M_PI) other_name(turn, angle, turn);
-}
-
-void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], int64_t ms) {
+void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], int64_t ms, int tells_speed) {
     wg_pose want;
     if (ms - t->ms > AGAIN_MS || wg_track_near(t, ms, &want) < 0) {
         *t = (wg_track){ .known = 1, .ms = ms, .pose = found[0] };
@@ -95,10 +57,11 @@ void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], in
     double gone = (double)(ms - t->ms);
     if (gone <= 0) return;
     /* the second picture is the first to tell a movement: nothing is known yet to weigh it against */
-    double trust = t->moves ? TRUST : 1, trust_speed = t->moves ? TRUST_SPEED : 1;
-    int second = error[1] < error[0] * ALIKE && error[1] - error[0] < CLEARLY && apart(&found[1], &want) < apart(&found[0], &want);
-    wg_pose got = found[second];
-    nearest(got.turn, want.turn);
+    const double trust = t->moves ? TRUST : 1, trust_speed = tells_speed * (t->moves ? TRUST_SPEED : 1);
+    const int nearer = wg_tilt_nearer(found, &want), over = wg_tilt_other(&t->doubt, error[nearer], error[!nearer]);
+    wg_pose got = found[over ? !nearer : nearer];
+    if (over) memcpy(want.turn, got.turn, sizeof want.turn);            /* it did not turn: it was expected the wrong way round */
+    wg_turn_nearest(got.turn, want.turn);
     double turn[3], turning[3];
     for (int i = 0; i < 3; i++) turn[i] = got.turn[i] - want.turn[i];
     turns_so(turn, got.at, gone, turning);
@@ -109,7 +72,14 @@ void wg_track_see(wg_track *t, const wg_pose found[2], const double error[2], in
         t->turning[i] += trust_speed * turning[i];
         t->moving[i] += trust_speed * at / gone;
     }
-    unwind(t->pose.turn);
+    wg_turn_unwind(t->pose.turn);
     t->ms = ms;
-    t->moves = 1;
+    t->moves |= tells_speed;
+}
+
+void wg_track_turn(wg_track *t, const double turn[3]) {
+    double moving[3];
+    wg_pose_turn(&t->pose, turn);
+    wg_turn(turn, t->moving, moving);
+    memcpy(t->moving, moving, sizeof moving);
 }

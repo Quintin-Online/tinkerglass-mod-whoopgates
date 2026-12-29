@@ -79,10 +79,11 @@ const round = (gates: number, ms: number, env: Record<string, string>, debug = 1
 
 test("a picture's time is counted in all, and with a gate for itself too", () => {
   const [none, whole, work] = round(0, 30, { TG_ROOT: goggles() });
-  assert.ok(none === 0 && whole >= 30 && work < 15, `${none} ${whole} ${work}`);
+  assert.ok(none === 0 && whole >= 30 && whole < 5000 && work >= 0 && work < 15, `${none} ${whole} ${work}`);
   const [one, all, busy, ms, of, known] = round(1, 30, { TG_ROOT: goggles() });
   assert.deepEqual([one, ms, of, known], [1, all, busy, 0], "what it waited is not known");
   assert.deepEqual(round(1, 1, { TG_ROOT: goggles(12e6) }).slice(-2), [1, 0], "only what it waited meanwhile");
+  assert.deepEqual(round(1, 1, { TG_ROOT: goggles(0) }).slice(-2), [1, 0], "nothing is known too");
   assert.deepEqual(round(1, 1, { TG_ROOT: goggles(12e6) }, 0).slice(-2), [0, 0], "not asked for without the setting Debug log: it takes time");
 });
 
@@ -97,15 +98,30 @@ test("the log says how long the thread waited for a core in all, also between pi
   assert.deepEqual(each(100, goggles(600e6)), [50, 0]);
   assert.deepEqual(each(100, goggles(600e6), 5), [10, 0], "a second");
   assert.deepEqual(each(-1, goggles(600e6)), [undefined, 0], "not known before");
+  assert.deepEqual(each(0, goggles(0)), [0, 0], "nothing is known too");
 });
 
 test("with the setting Debug log it says what the work on a picture with a gate went into", () => {
   const parts = (debug: number, gates: number) => told("parts", [debug, gates, 20]).filter((l) => l.includes("ms of work")).map((l) => l.replace(/.* with a gate, /, ""));
   const [line, ...more] = parts(1, 1), ms = [...(line ?? "").matchAll(/([a-z ]+) (\d+\.\d\d)[,;]/g)].map((m) => [m[1].replace(/^ms of work: /, "").trim(), Number(m[2])] as const);
-  assert.deepEqual([more, ms.map(([name]) => name)], [[], ["copy in", "read", "hold", "wipe", "tubes", "copy out", "push"]], line);
+  assert.deepEqual([more, ms.map(([name]) => name)], [[], ["turn", "copy in", "read", "hold", "wipe", "tubes", "copy out", "push"]], line);
   for (const [name, took] of ms) assert.ok(name === "tubes" ? took >= 19 && took < 25 : took < 1, `${name} ${took}`);       // the driver works 20 ms on the tubes of each of two pictures
-  assert.match(line, /; memory fetched \d{1,3} times, 0 of them from storage$/, "since the last line, not since the program began");
+  const fetched = Number(/push \d\.\d\d; memory fetched (\d+) times, 0 of them from storage$/.exec(line)?.[1]);
+  assert.ok(fetched >= 64 && fetched < 1000, `${fetched} times: the 64 pages since the last line, not the 2048 before it`);
   assert.deepEqual([parts(1, 0), parts(0, 1)], [[], []]);
+  const turns = (debug: number, gates: number) => told("parts", [debug, gates, 20]).filter((l) => l.includes("camera's turn")).map((l) => l.replace(/.*the camera/, "the camera"));
+  assert.deepEqual([turns(1, 1), turns(1, 0), turns(0, 1)], [["the camera's turn was not known in 1 of 2 pictures"], ["the camera's turn was not known in 1 of 2 pictures"], []], "of all pictures, with a gate or not");
+});
+
+test("each part of the work on a picture with a gate is counted", () => {
+  assert.equal(f.ask(["gate_parts", [1, 2, 3, 4, 5, 6, 7, 8]])[0], "1 2 3 4 5 6 7 8");
+});
+
+test("the cores' idle time is not told when they did nothing since the last line", () => {
+  const root = goggles();
+  mkdirSync(join(root, "proc"), { recursive: true });
+  writeFileSync(join(root, "proc/stat"), "cpu 100 0 0 900 0 0 0\n");
+  assert.doesNotMatch(told("with_gate", [], root).join("\n"), /idle/);
 });
 
 test("the log begins to count at the start, then has a line a minute, or every ten seconds with the setting Debug log", () => {
@@ -115,10 +131,25 @@ test("the log begins to count at the start, then has a line a minute, or every t
   assert.deepEqual([9999, 10000].map((ms) => due(5000, 5000 + ms, 1)), ["0", "1"]);
 });
 
+test("what was counted in ten seconds is told as it is, each figure in its place", () => {
+  const root = goggles(600e6);
+  mkdirSync(join(root, "proc"), { recursive: true });
+  writeFileSync(join(root, "proc/stat"), "cpu 900 60 500 700 100 40 200\n");
+  const lines = told("known", [], root).map((l) => l.replace(/^\S+ I whoopgates\[\d+\] /, "").replace(/(fetched) \d+( times, )\d+/, "$1 n$2n")), a_second = String.raw`[\d.]+`;
+  // a second: a little less than of just ten, as the computer is a little late
+  const near = (line: string, ...rates: number[]) => { const got = [...line.matchAll(/([\d.]+)(?= pictures\/s|\/s of| ms\/s)/g)].map((m) => Number(m[1])); assert.equal(got.length, rates.length, line); rates.forEach((r, i) => assert.ok(got[i] <= r && got[i] > 0.8 * r, `${got[i]} ${r}`)); return line.replace(new RegExp(`${a_second}(?= pictures/s|/s of| ms/s)`, "g"), "r"); };
+  assert.deepEqual([near(lines[0], 50, 50), near(lines[1], 7, 15), near(lines[2], 40), ...lines.slice(3)], [
+    "r pictures/s, 3 gates, AprilTags read 450 of 480; ms: look 2.00, track 3.00, at most 21 (11 of work: 2 places, 345 thousand pixels), draw 4.00, show 5.00, in all 6.00, 3.50 of work; cores idle 47 %; waited for a core r ms/s",
+    "searches at full size: r/s of 20 ms, done after 40, copied in 5, tags in 40 of 70, rows of two pictures in 6, of these with tags 4; at half: r/s of 7 ms, done after 15, copied in 3, tags in 90 of 150",
+    "with a gate: r pictures/s of 13.00 ms, 11.00 of work, 1.50 waiting for a core, 25 longer than 17 ms",
+    "with a gate, ms of work: turn 2.60, copy in 0.20, read 2.00, hold 0.50, wipe 0.10, tubes 4.00, copy out 0.90, push 0.05; memory fetched n times, n of them from storage",
+    "the camera's turn was not known in 7 of 500 pictures"]);
+});
+
 test("no line of the log is so long that it is cut", () => {
   const root = goggles(9e12);
   writeFileSync(join(root, "proc/stat"), "cpu 1 0 0 9 0 0 0\n");
   const lines = told("most", [], root);
-  assert.equal(lines.length, 4);
-  for (const l of lines) assert.ok(l.length < device.limits.log_line - 1 && /cores idle 100 %; waited for a core [\d.]+ ms\/s$|longer than 17 ms$|from storage$|at half: .* tags in 600 of 600$/.test(l), `${l.length}: ${l}`);
+  assert.equal(lines.length, 5);
+  for (const l of lines) assert.ok(l.length < device.limits.log_line - 1 && /cores idle 100 %; waited for a core [\d.]+ ms\/s$|longer than 17 ms$|from storage$|not known in 0 of 600 pictures$|at half: .* tags in 600 of 600$/.test(l), `${l.length}: ${l}`);
 });

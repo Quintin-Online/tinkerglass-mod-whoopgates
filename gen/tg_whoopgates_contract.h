@@ -24,6 +24,8 @@
 #define TG_GATE_CLEAR_MM 60
 
 #define TG_STORE_LENS "lens"
+#define TG_STORE_TRACK "track"
+#define TG_STORE_RECORDS "records"
 
 #define TG_FLY_HOLD_MS 700
 #define TG_FLY_AHEAD_MS 20
@@ -56,6 +58,8 @@
 
 #define TG_DISPLAY_REGCFG "/proc/display/regcfg"
 #define TG_DISPLAY_PLANE "/proc/display/plane"
+
+#define TG_MEMORY_RANGES "/proc/iomem"
 
 #define TG_PAGE_ANSWERS_COUNT 6
 #define TG_PAGE_ANSWERS { "saved", "no card", "full", "failed", "no memory", "wrong" }

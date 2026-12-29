@@ -16,4 +16,7 @@ typedef struct { int n, closed; double at[WG_SHAPE_POINTS][2]; } wg_shape;
 /* The tube's middle line; the opening inside the tube has the gate's size. */
 void wg_shape_make(const wg_gate *g, wg_shape *out);
 
+/* The opening's middle, on the marker's axes, and how far it is from there to its edge; mm. */
+void wg_shape_opening(const wg_gate *g, double middle[2], double *half);
+
 #endif

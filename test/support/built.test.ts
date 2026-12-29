@@ -21,7 +21,7 @@ function sources(slow = 0) {
   const cc = spawnSync("sh", ["-c", "command -v cc"], { encoding: "utf8" }).stdout.trim();
   writeFileSync(join(tools, "cc"), `#!/bin/sh\ncase "$1" in --version) ;; *) echo asked >> '${notes}'; sleep ${slow} ;; esac\nexec '${cc}' "$@"\n`);
   chmodSync(join(tools, "cc"), 0o755);
-  const env: Record<string, string | undefined> = { ...process.env, TG_ASAN: "", PATH: `${tools}:${process.env.PATH}` };
+  const env: Record<string, string | undefined> = { ...process.env, TG_ASAN: "", TG_TSAN: "", PATH: `${tools}:${process.env.PATH}` };
   const code = (flags: string[]) => `import { built } from ${JSON.stringify(join(import.meta.dirname, "built.ts"))};
     process.stdout.write(built("says", ${JSON.stringify(join(src, "main.c"))}, ${JSON.stringify(flags)}, [${JSON.stringify(src)}], ${JSON.stringify(cache)}));`;
   /** Another test file's process asks for it; the path it gets. */
@@ -50,7 +50,23 @@ test("a changed header or flag compiles it anew", async () => {
 test("with sanitizers it is another program", async () => {
   const s = sources(), plain = await s.ask();
   Object.assign(s.env, { TG_ASAN: "1" });
-  assert.notEqual(await s.ask(), plain);
+  const memory = await s.ask();
+  Object.assign(s.env, { TG_ASAN: "", TG_TSAN: "1" });
+  assert.equal(new Set([plain, memory, await s.ask()]).size, 3);
+});
+
+test("with TG_TSAN two threads that use something at a time without a lock end the program with an error", async () => {
+  const s = sources(), run = async () => spawnSync(await s.ask("-lpthread"), { encoding: "utf8" });
+  writeFileSync(join(s.src, "main.c"), `#include <pthread.h>
+static int n;
+static void *more(void *none) { for (int i = 0; i < 1000; i++) n++; return none; }
+int main(void) { pthread_t t; pthread_create(&t, 0, more, 0); more(0); return pthread_join(t, 0); }
+`);
+  assert.equal((await run()).status, 0);
+  Object.assign(s.env, { TG_TSAN: "1" });
+  const found = await run();
+  assert.notEqual(found.status, 0);
+  assert.match(found.stderr, /ThreadSanitizer: data race/);
 });
 
 test("sources that do not compile are an error each time, and compile once they are right", async () => {

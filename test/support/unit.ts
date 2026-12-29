@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import device from "../../../../contract/device.json" with { type: "json" };
 import contract from "../../contract.json" with { type: "json" };
+import mod from "../../mod.json" with { type: "json" };
 import { built } from "./built.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -17,7 +18,9 @@ export const PLATFORM = resolve(ROOT, "../..");
 const UI = ["device/lib/ui/ui.c", "device/lib/ui/draw.c", "device/runtime/common/tgc.c"].map((f) => join(PLATFORM, f));
 const PLATFORM_DIRS = ["device/sdk", "device/lib/ui", "device/runtime/common"].map((d) => join(PLATFORM, d));
 const PLATFORM_INCLUDES = PLATFORM_DIRS.flatMap((d) => ["-isystem", d]);
-export const CFLAGS = ["-Wall", "-Wextra", "-Werror", "-std=gnu11", "-DTG_HOST", "-I", join(ROOT, "gen"), "-I", SRC, "-isystem", NAPA, "-isystem", ANDROID,
+/** How the goggles' compiler is told to do arithmetic, in all that a program is made of (host/cli/src/build.ts): mod.json has the same for each. */
+const MOD_FLAGS = mod.build.bins.fly.cflags;
+export const CFLAGS = [...MOD_FLAGS, "-Wall", "-Wextra", "-Wformat-security", "-Werror", "-std=gnu11", "-DTG_HOST", "-I", join(ROOT, "gen"), "-I", SRC, "-isystem", NAPA, "-isystem", ANDROID,
                        ...PLATFORM_INCLUDES];
 /** The folders with all that a program of the tests is made of. */
 export const SOURCES = [SRC, join(ROOT, "gen"), NAPA, HERE, join(HERE, "../camera"), ...PLATFORM_DIRS];
@@ -27,13 +30,13 @@ export const library = (name: string, flags: string[], [first, ...rest]: string[
   built(name, first, ["-w", "-std=gnu11", "-shared", "-fPIC", ...flags, ...rest, "-lm", "-lpthread"], inputs);
 
 /** as its CMakeLists.txt and mod.json have it */
-export const buildNapa = () => library("libnapa.so", ["-O2", "-ffp-contract=off"], [join(NAPA, "napa_core.c")], [NAPA]);
+export const buildNapa = () => library("libnapa.so", ["-O2", ...MOD_FLAGS], [join(NAPA, "napa_core.c")], [NAPA]);
 
 const WRAPPED = "-Wl," + ["fsync", "realloc", "calloc", "malloc", "pthread_create", "mmap", "alarm", "tgc_sleep_ms", "setpriority", "sched_setscheduler", "pthread_mutex_unlock", "tgc_read", "napa_create_family", "napa_set_threads", "napa_detect_options"].map((f) => "--wrap=" + f).join() + ",--no-as-needed";
 
 /** main with the mod's sources, the platform's screen toolkit and faults.c's failures; returns its path. */
 function build(name: string, main: string, more: string[] = []): string {
-  const ui = library("libui.so", ["-O2", "-DTG_HOST", "-Wl,--wrap=fsync", ...PLATFORM_INCLUDES], UI, PLATFORM_DIRS), theirs = [WRAPPED, buildNapa(), ui, "-lm"];
+  const ui = library("libui.so", ["-O2", ...MOD_FLAGS, "-DTG_HOST", "-Wl,--wrap=fsync", ...PLATFORM_INCLUDES], UI, PLATFORM_DIRS), theirs = [WRAPPED, buildNapa(), ui, "-lm"];
   const units = globSync("*/**/*.c", { cwd: SRC }).map((f) => join(SRC, f));
   const mod = built("libmod.so", join(HERE, "faults.c"), ["-O2", "-shared", "-fPIC", ...CFLAGS, ...units, join(ANDROID, "android.c"), ...theirs], SOURCES);
   return built(name, main, ["-O2", ...CFLAGS, ...more, WRAPPED, mod, ...theirs], SOURCES);
@@ -43,7 +46,9 @@ function build(name: string, main: string, more: string[] = []): string {
 export const buildProgram = (name: "setup" | "calibrate" | "fly" | "sheets") => build(name, join(SRC, name + ".c"));
 export const buildDriver = () => build("driver", join(HERE, "driver.c"));
 /** The driver of the flight tests, with the simulated camera. */
-export const buildFlight = () => build("flight", join(HERE, "flight.c"), ["view.c", "noise.c"].map((f) => join(HERE, "../camera", f)));
+export const buildFlight = () => build("flight", join(HERE, "flight.c"), ["../camera/view.c", "../camera/noise.c", "looked.c"].map((f) => join(HERE, f)));
+/** The driver of the tests of how the camera turned, in a made-up room. */
+export const buildSwing = () => build("swing", join(HERE, "swing.c"), [join(HERE, "../camera/noise.c")]);
 
 /** The folder with the stand-in for DJI's display library, for LD_LIBRARY_PATH; without: a call it does not have. */
 export const buildDisplay = (without = "COMPLETE") => dirname(library("libduml_hal.so", ["-I", SRC, "-D" + without], [join(ANDROID, "duml_hal.c")], [ANDROID, SRC]));
@@ -57,6 +62,15 @@ export function putAr(root: string, props: Record<string, string> = {}): void {
 export function putSetting(root: string, key: string, value: string): void {
   mkdirSync(join(root, device.paths.config), { recursive: true });
   writeFileSync(join(root, device.paths.config, "whoopgates.conf"), `${key}=${value}\n`);
+}
+
+/** The mod's settings there are, as the goggles have them from mod.json; env: where. */
+export function putSchema(root: string): { TG_CURRENT_DIR: string } {
+  const { id, config } = JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")), dir = "/current";
+  mkdirSync(join(root, dir), { recursive: true });
+  writeFileSync(join(root, dir, device.files.settings), Object.entries<{ type: string; default: boolean | string; options?: string[]; label: string; live?: boolean }>(config).map(([key, f]) =>
+    [f.type, id, key, typeof f.default === "boolean" ? Number(f.default) : f.default, f.label, ...(f.options ? [f.options.join("|")] : [])].join("\t") + "\n" + (f.live ? `live\t${id}\t${key}\n` : "")).join(""));
+  return { TG_CURRENT_DIR: dir };
 }
 
 /** What the kernel says of a thread on the goggles below root: how long it waited for a core, ns, and how many turns on one it had (clock.c). */

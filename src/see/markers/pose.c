@@ -19,13 +19,36 @@ static int unit(double a[3]) {
     return 0;
 }
 
+double wg_turn_size(const double turn[3]) { return sqrt(wg_dot(turn, turn)); }
+
 /* Rodrigues' formula */
 void wg_turn(const double turn[3], const double in[3], double out[3]) {
-    double angle = sqrt(wg_dot(turn, turn)), s = angle > 1e-9 ? sin(angle) / angle : 1, c = angle > 1e-9 ? (1 - cos(angle)) / (angle * angle) : 0.5;
+    double angle = wg_turn_size(turn), s = angle > 1e-9 ? sin(angle) / angle : 1, c = angle > 1e-9 ? (1 - cos(angle)) / (angle * angle) : 0.5;
     double once[3], twice[3];
     cross(turn, in, once);
     cross(turn, once, twice);
     for (int i = 0; i < 3; i++) out[i] = in[i] + s * once[i] + c * twice[i];
+}
+
+/* A turn's quaternion: its real part; half: the others. */
+static double quaternion(const double turn[3], double half[3]) {
+    const double angle = wg_turn_size(turn), share = angle > 1e-9 ? sin(angle / 2) / angle : 0.5;
+    for (int i = 0; i < 3; i++) half[i] = turn[i] * share;
+    return cos(angle / 2);
+}
+
+/* The turn of a quaternion, less than a whole one. */
+static void turn_from(double real, const double half[3], double turn[3]) {
+    const double side = wg_turn_size(half), angle = 2 * atan2(side, real);
+    for (int i = 0; i < 3; i++) turn[i] = side > 1e-12 ? half[i] / side * angle : 0;
+}
+
+void wg_turn_after(const double by[3], const double turn[3], double out[3]) {
+    double p[3], q[3], r[3];
+    const double a = quaternion(by, p), b = quaternion(turn, q);
+    cross(p, q, r);
+    for (int i = 0; i < 3; i++) r[i] += a * q[i] + b * p[i];
+    turn_from(a * b - wg_dot(p, q), r, out);
 }
 
 /* the turn that brings the axes to the columns of m; the way back over a quaternion holds up to half a turn */
@@ -45,8 +68,7 @@ static void turn_of(double m[3][3], double turn[3]) {
         q[j + 1] = (m[j][i] + m[i][j]) / s;
         q[k + 1] = (m[k][i] + m[i][k]) / s;
     }
-    double side = sqrt(q[1] * q[1] + q[2] * q[2] + q[3] * q[3]), angle = 2 * atan2(side, q[0]);
-    for (int i = 0; i < 3; i++) turn[i] = side > 1e-12 ? q[i + 1] / side * angle : 0;
+    turn_from(q[0], q + 1, turn);
 }
 
 wg_pose wg_pose_of(const double p[6]) { return (wg_pose){ { p[0], p[1], p[2] }, { p[3], p[4], p[5] } }; }
@@ -54,6 +76,19 @@ wg_pose wg_pose_of(const double p[6]) { return (wg_pose){ { p[0], p[1], p[2] }, 
 void wg_pose_point(const wg_pose *p, const double on_sheet[3], double point[3]) {
     wg_turn(p->turn, on_sheet, point);
     for (int i = 0; i < 3; i++) point[i] += p->at[i];
+}
+
+void wg_pose_turn(wg_pose *p, const double turn[3]) {
+    double at[3];
+    wg_turn(turn, p->at, at);
+    memcpy(p->at, at, sizeof at);
+    wg_turn_after(turn, p->turn, p->turn);
+}
+
+void wg_pose_camera(const wg_pose *p, double on_sheet[3]) {
+    double back[3], away[3];
+    for (int i = 0; i < 3; i++) { back[i] = -p->turn[i]; away[i] = -p->at[i]; }
+    wg_turn(back, away, on_sheet);
 }
 
 void wg_pose_errors(const wg_lens *l, const wg_pose *p, const double (*on_sheet)[2], const double (*pixels)[2], int n, double *errors) {

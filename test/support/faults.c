@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <sched.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,7 @@
 #include <unistd.h>
 
 #include "napa_core.h"
+#include "tg_contract.h"
 
 int __real_fsync(int fd);
 int __wrap_fsync(int fd);
@@ -126,12 +128,14 @@ int __wrap_sched_setscheduler(pid_t pid, int policy, const struct sched_param *p
     return 0;
 }
 
-/* SLOW_SCHEDSTAT: ms that reading what a thread has waited takes */
+/* SLOW_SCHEDSTAT: ms that reading what a thread has waited takes. menu_looks: how often the menu's file was read */
+atomic_int menu_looks;
 long __real_tgc_read(const char *path, char *buf, size_t n);
 long __wrap_tgc_read(const char *path, char *buf, size_t n);
 long __wrap_tgc_read(const char *path, char *buf, size_t n) {
     const char *v = getenv("SLOW_SCHEDSTAT");
     if (v && strstr(path, "schedstat")) usleep((useconds_t)atoi(v) * 1000);
+    if (strstr(path, TG_FILE_POPUP)) atomic_fetch_add(&menu_looks, 1);
     return __real_tgc_read(path, buf, n);
 }
 

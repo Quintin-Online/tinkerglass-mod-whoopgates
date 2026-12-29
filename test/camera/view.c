@@ -8,8 +8,6 @@
 #include "noise.h"
 #include "print/tag.h"
 
-#define PAPER_W 210.0
-#define PAPER_H 297.0
 #define WHITE 200.0f
 #define BLACK 40.0f
 #define ROOM 110.0f
@@ -19,7 +17,7 @@ static double rad(double degrees) { return degrees * M_PI / 180; }
 
 /* what is on the sheet at u, v mm from the marker's middle, v downwards */
 static float ink(int marker, double cell, double u, double v) {
-    if (fabs(u) > PAPER_W / 2 || fabs(v) > PAPER_H / 2) return ROOM;
+    if (fabs(u) > VIEW_PAPER_W / 2 || fabs(v) > VIEW_PAPER_H / 2) return ROOM;
     int x = (int)floor(u / cell + WG_TAG_CELLS / 2.0), y = (int)floor(v / cell + WG_TAG_CELLS / 2.0);
     if (x < 0 || y < 0 || x >= WG_TAG_CELLS || y >= WG_TAG_CELLS) return WHITE;
     return wg_tag_black(marker, y, x) ? BLACK : WHITE;
@@ -49,7 +47,7 @@ picture view_sheet(const view_camera *cam, int marker, double black_mm, double a
     double c[3] = { sin(a) * cos(up), sin(up), cos(a) * cos(up) };      /* towards the marker's middle */
     double t = a + rad(turned), across[3] = { cos(t), 0, -sin(t) }, out[3] = { sin(t), 0, cos(t) };
     double cell = black_mm / WG_TAG_CELLS;
-    double near = cos(atan(hypot(PAPER_W, PAPER_H) / 2 / away_mm) + 4 * per / h);
+    double near = cos(atan(hypot(VIEW_PAPER_W, VIEW_PAPER_H) / 2 / away_mm) + 4 * per / h);
     float *lum = malloc(sizeof *lum * (size_t)w * (size_t)h), *tmp = malloc(sizeof *tmp * (size_t)(w > h ? w : h));
     picture im = picture_of(w, h);
     if (!lum || !tmp) abort();
