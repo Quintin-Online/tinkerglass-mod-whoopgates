@@ -71,13 +71,14 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 
 - It adds **no code to the stock UI**, hooks nothing of DJI's and opens **no network connection**. AirDrop, which this mod requires together with Network, sends the PDF.
 - Calibrate lens and Show gates **only read** the video, from the display's memory (`/dev/mem`, opened for reading only), and what the display shows, from `/proc/display`. A picture is only read when all of it is in the goggles' memory, as `/proc/iomem` has it.
+- Show gates looks ten times a second at the mod's settings, and in tinkerglass's own file whether one of its windows is open, and where.
 - Show gates (the program `fly`) draws on the overlay layer (GFX1) with DJI's display library (`/dev/ion0`, `/dev/dji_display`). DJI's AR service owns that layer: Show gates stops it (the property `dji.arhome_service`),
   and starts it again when it ends, also after a crash. If the program is killed, the next run of Show gates or a restart of the goggles does.
-- DJI's menus are on top of the gates. Once Show gates has been switched off, DJI moves its menus down a layer; switched on again, the gates are then on top of the menus, until the goggles restart.
+- DJI's menus are on top of the gates. Once Show gates has been switched off, DJI moves its menus down a layer; switched on again, the gates are then on top of the menus, until the goggles restart. Over an open window of tinkerglass, its menu for example, no gates, numbers or words are drawn.
 - While the picture has another shape than the lens was calibrated for, a video from the Album for example, Show gates waits without gates. DJI's AR service stays stopped meanwhile.
 - It cannot be on together with another mod that draws over the video (OverLap, PC Display).
 - [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. The search of the whole picture is limited to 40 % of one processor core; two of three searches are at half the picture's size, where AprilTags far away are not found. Known ones are followed in a small part of every picture; one that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like. How the camera turned is measured from the whole picture, and the gates, and where their AprilTags are looked for, turn with it. Following and drawing run in real time (SCHED_FIFO at its least priority: before the goggles' ordinary programs, behind real-time ones of a higher priority), or at nice -10 where that is refused, and rest for 1 ms after every picture; the search of the whole picture does not.
-- The log says what Calibrate lens asks for and the lens it finds, when Show gates starts, stops or changes state, whether the drone flew through a gate or past it when its AprilTag went out of view near it, where DJI's menus and the gates are among the display's layers whenever that changes, and once a minute how long its steps took, how many AprilTags it read, how idle the processor is (from `/proc/stat`), and how long following and drawing waited for a core (from `/proc/thread-self/schedstat`).
+- The log says what Calibrate lens asks for and the lens it finds, when Show gates starts, stops or changes state, when a track is learned, whether the drone flew through a gate or past it when its AprilTag went out of view near it, where DJI's menus and the gates are among the display's layers whenever that changes, and once a minute how long its steps took, how many AprilTags it read, how idle the processor is (from `/proc/stat`), and how long following and drawing waited for a core (from `/proc/thread-self/schedstat`).
   With the setting **Debug log** on, it says so every 10 s, and also how many pictures a second have a gate, how long they take, what the work on them went into, in how many pictures it is not known how the camera turned, and of a gate not told as flown through where the drone was in the half second before, and at the end which real-time threads of the goggles worked most meanwhile (from `/proc`). The setting counts from the next time Show gates is switched on.
 - It **writes** only its log and these files:
 
@@ -85,6 +86,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
   |---|---|
   | `lens`, in the mod's data folder | the calibrated lens |
   | `track`, there too | the race track: its gates in the order they are flown |
+  | `records`, there too | the most gates flown in Time Attack and in Chase the Gates |
   | the mod's settings | Learn track, which goes off by itself |
   | `gates-A4.pdf` or `gates-Letter.pdf`, in `DCIM/WhoopGates` on the microSD card | the sheets to print |
   | `fly.state` and `status`, in the mod's run folder | whether Show gates is on, and what Home shows |
