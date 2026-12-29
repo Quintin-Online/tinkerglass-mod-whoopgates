@@ -133,10 +133,12 @@ test("a picture of another size begins anew: what was seen before is not told of
   };
   const p = fly({ memory: both("two", true) });
   await until("both gates", () => { const n = green(p.pane); return n && n[0] > 200 && n[1] > 200; });
-  putVideo(p.g.root, { panel: [1600, 1200] }, both("one", false));
+  // in another place in memory: until the display tells of the new size, the picture before is still there
+  const other = { panel: [1600, 1200] as [number, number], address: 0x25a00000 };
+  putVideo(p.g.root, other, both("one", false));
   await until("the picture on the other panel", () => p.log().includes("on a panel of 1600 x 1200"));
   await until("its gate", () => /the overlay shows: 1600 x 1200/.test(p.log()));
-  putVideo(p.g.root, { panel: [1600, 1200] }, Buffer.alloc(1440 * 1080, 110));
+  putVideo(p.g.root, other, Buffer.alloc(1440 * 1080, 110));
   await until("the second marker told", () => p.log().includes(`AprilTag ${below} out of view`));
   assert.doesNotMatch(p.log(), new RegExp(`AprilTag (?!${below} )\\d+ out of view`));
 });

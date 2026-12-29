@@ -50,9 +50,9 @@ The status on the mod's page says how many gates the track has, that it is being
 - **Chase the Gates** is the same, but only the gate that is told on the left counts, and its number is bright. Below it is the one after it. The goggles choose them by chance, never the same one twice in a row.
 - In both games:
   - A gate flown before the time is up counts, also when it is told only just after.
-  - The result stays until the next game.
+  - The time that is left turns amber at 10 seconds and red at 5. When it is up, GAME OVER is told over the picture for a second. The result stays until the next game.
   - Your last three games stay on the left, each with its gates, the best of them in green; over a 16:9 picture only the last one. They start at game 1 again with another game or track, or after Show gates was off.
-  - Opening the menu ends a game, and closing it begins the next one. So does any other window of tinkerglass, such as the quick bar. A game that is not played to the end is not in the list.
+  - Opening the menu ends a game, and closing it begins the next one. So does any other window of tinkerglass, such as the quick bar of the Analog mod. A game that is not played to the end is not in the list.
   - A new record is told for three seconds and kept, one for each game. They are gone when you learn another track.
 - A lap is timed from 1.2 m before the first gate's AprilTag.
 - Every gate of a track needs an AprilTag of its own: print them in one go, or make them look different.
@@ -82,7 +82,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 - Show gates looks ten times a second at the mod's settings, and in tinkerglass's own file whether one of its windows is open, and where.
 - Show gates (the program `fly`) draws on the overlay layer (GFX1) with DJI's display library (`/dev/ion0`, `/dev/dji_display`). DJI's AR service owns that layer: Show gates stops it (the property `dji.arhome_service`),
   and starts it again when it ends, also when the program itself crashes. If the program is killed, the next run of Show gates or a restart of the goggles does.
-- DJI's menus are on top of the gates. Once Show gates has been switched off, DJI moves its menus down a layer; switched on again, the gates are then on top of the menus, until the goggles restart. Over an open window of tinkerglass, its menu for example, no gates, numbers or words are drawn.
+- DJI's menus are on top of the gates. Once Show gates has been switched off, DJI moves its menus down a layer; switched on again, the gates are then on top of the menus, until the goggles restart. Over an open window of tinkerglass, its menu for example, no gates, numbers or words are drawn, only the boxes with the times, which are beside the menu.
 - While the picture has another shape than the lens was calibrated for, a video from the Album for example, Show gates waits without gates. DJI's AR service stays stopped meanwhile.
 - It cannot be on together with another mod that draws over the video (OverLap, PC Display).
 - [NAPA](https://github.com/zwatx/NAPA) finds the AprilTags. The search of the whole picture is limited to 40 % of one processor core; two of three searches are at half the picture's size, where AprilTags far away are not found. Known ones are followed in a small part of every picture; one that cannot be read, in a blurred picture for example, is followed for up to 0.7 s by what it looked like. How the camera turned is measured from the whole picture, and the gates, and where their AprilTags are looked for, turn with it. Following and drawing run in real time (SCHED_FIFO at its least priority: before the goggles' ordinary programs, behind real-time ones of a higher priority), or at nice -10 where that is refused, and rest for 1 ms after every picture; the search of the whole picture does not.
@@ -137,7 +137,7 @@ What is not perfect yet is in the [Backlog](#backlog).
 | Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; **validated on hardware** with both drones: with a DJI O4 Wide, of 125 passes in two flights 107 were told as flown through, 2 as flown past and 16 as not known, at least one of which was flown through; with analog, of 67 passes in one flight 55 as flown through and 12 as not known. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
 | The last three races below the lap, the number of gates in the status on the mod's page | host-tested; **validated on hardware**: the races with both drones, the status with analog |
 | Time Attack and Chase the Gates with their countdown and records, playing again through the first gate, the last games on the left, a new best lap being told, LEARNING TRACK and TRACK READY | host-tested; **validated on hardware** with both drones: with each, three games of Time Attack one after the other, and three of Chase the Gates; in Time Attack 17, 20 and 19 gates were counted with analog, 13, 12 and 16 with a DJI O4 Wide, as many as the log says were flown through |
-| Learning that begins by itself when a game is chosen and no track is saved | host-tested; not flown yet |
+| Learning that begins by itself when a game is chosen and no track is saved; the time in amber and red, and GAME OVER | host-tested; not flown yet |
 | The gates, their numbers and the words over the picture behind the open tinkerglass menu | host-tested; **validated on hardware** with a DJI O4 Wide: in a recording nothing of them is drawn where the menu is, up to the picture in which the mod sees that it is closed |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
@@ -166,7 +166,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3604 of 3606, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3612 of 3614, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|

@@ -40,8 +40,8 @@ int wg_racing_signs(const wg_racing *r, int64_t ms, wg_signs *out);
 /* What is to be told at ms. 0: nothing is */
 int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out);
 
-/* What is told over the picture, of learning a track. 0: nothing is */
-int wg_racing_heading(const wg_racing *r, wg_told *out);
+/* What is told over the picture at ms: of learning a track, or that a game is over. 0: nothing is */
+int wg_racing_heading(const wg_racing *r, int64_t ms, wg_told *out);
 
 /* A track is being learned: Learn track is on, or a game is chosen and there is none. */
 int wg_racing_learning(const wg_racing *r);

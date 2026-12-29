@@ -129,7 +129,12 @@ int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out) {
     return 1;
 }
 
-int wg_racing_heading(const wg_racing *r, wg_told *out) { return wg_message_words(&r->message, r->race.route.n, out); }
+int wg_racing_heading(const wg_racing *r, int64_t ms, wg_told *out) {
+    if (wg_message_words(&r->message, r->race.route.n, out)) return 1;
+    if (!wg_timed_over(&r->play.timed, ms)) return 0;
+    wg_tell(out, "GAME OVER", WG_PLAIN);
+    return 1;
+}
 
 int wg_racing_learning(const wg_racing *r) { return r->race.learning; }
 

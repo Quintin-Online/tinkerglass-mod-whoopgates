@@ -13,6 +13,8 @@ int wg_timed_calls(const wg_timed *t, int64_t ms) {
     return ms < t->go ? (int)((t->go - ms - 1) / CALL_MS) + 1 : WG_TIMED_GO;
 }
 
+int wg_timed_over(const wg_timed *t, int64_t ms) { return t->go && ms >= t->go + WG_TIMED_MS && ms < t->go + WG_TIMED_MS + CALL_MS; }
+
 double wg_timed_left(const wg_timed *t, int64_t ms) { return t->go ? fmin(fmax((double)(t->go + WG_TIMED_MS - ms), 0), WG_TIMED_MS) : WG_TIMED_MS; }
 
 int wg_timed_has(const wg_timed *t, double ms) { return t->go && ms >= (double)t->go && ms < (double)(t->go + WG_TIMED_MS); }

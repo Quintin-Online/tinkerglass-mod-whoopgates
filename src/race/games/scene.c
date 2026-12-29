@@ -6,6 +6,9 @@
 
 #include "race/games/game.h"
 
+#define LOW_MS 10000            /* with so much time left it is running out */
+#define LAST_MS 5000            /* and with so much it is nearly up */
+
 static const char *const titles[WG_GAMES] = { [WG_TIME_ATTACK] = "TIME ATTACK", [WG_CHASE] = "CHASE" };
 
 /* The last games: the best of them is good, unless the one that has just ended is better. */
@@ -22,12 +25,17 @@ static void tell_games(const wg_play *p, int ended, wg_board *b) {
     }
 }
 
+static int time_tone(double left) {
+    if (left <= LAST_MS) return WG_BAD;
+    return left <= LOW_MS ? WG_LOW : WG_PLAIN;
+}
+
 void wg_scene_make(const wg_play *p, int kind, int record, int64_t ms, wg_board *out) {
     const double left = wg_timed_left(&p->timed, ms);
     const int next = wg_play_next(p, ms);
     memset(out, 0, sizeof *out);
     wg_tell(&out->item[WG_LAP], left > 0 ? titles[kind] : "TIME UP", WG_PLAIN);
-    wg_tell_seconds(&out->item[WG_TIME], "TIME", ceil(left / 10));
+    wg_tell_seconds(&out->item[WG_TIME], "TIME", ceil(left / 10), time_tone(left));
     if (next >= 0) {
         wg_tell_count(&out->item[WG_NEXT], "FLY", next + 1, WG_PLAIN);
         wg_tell_count(&out->then, "THEN", p->chase.then + 1, WG_PLAIN);

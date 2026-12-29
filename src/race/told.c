@@ -43,8 +43,8 @@ void wg_tell_clock(wg_told *t, const char *label, double hundredths) {
     write_time(t, hundredths);
 }
 
-void wg_tell_seconds(wg_told *t, const char *label, double hundredths) {
-    wg_tell(t, label, WG_PLAIN);
+void wg_tell_seconds(wg_told *t, const char *label, double hundredths, int tone) {
+    wg_tell(t, label, tone);
     write_seconds(t, whole(hundredths));
 }
 

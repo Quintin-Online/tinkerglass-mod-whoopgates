@@ -20,6 +20,9 @@ void wg_timed_begin(wg_timed *t, int64_t ms);
 enum { WG_TIMED_SILENT, WG_TIMED_GO = 4 };
 int wg_timed_calls(const wg_timed *t, int64_t ms);
 
+/* The time was up just now: for as long as each of those is called out. */
+int wg_timed_over(const wg_timed *t, int64_t ms);
+
 /* How much time is left, ms: all of it before it goes. */
 double wg_timed_left(const wg_timed *t, int64_t ms);
 

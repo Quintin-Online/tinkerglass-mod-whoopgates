@@ -1108,13 +1108,13 @@ static void on_menu(void) {
     if (open != wg_menu_open()) printf(" or not");
 }
 
-/* whether it begins, and ms, pairs: after each what is called out then, how much time is left, and whether something done just then was in the game */
+/* whether it begins, and ms, pairs: after each what is called out then, how much time is left, whether something done just then was in the game, and whether the time was up just now */
 static void on_timed_film(void) {
     wg_timed r = { 0 };
     for (int i = 0, n = numbers(words[1]); i + 1 < n; i += 2) {
         const int64_t ms = (int64_t)num[i + 1];
         if (num[i]) wg_timed_begin(&r, ms);
-        printf("%s%d %.0f %d", i ? ", " : "", wg_timed_calls(&r, ms), wg_timed_left(&r, ms), wg_timed_has(&r, (double)ms));
+        printf("%s%d %.0f %d %d", i ? ", " : "", wg_timed_calls(&r, ms), wg_timed_left(&r, ms), wg_timed_has(&r, (double)ms), wg_timed_over(&r, ms));
     }
 }
 
@@ -1331,10 +1331,10 @@ static void on_racing_game(void) {
 }
 static void on_racing_calls(void) { printf("%d", wg_racing_calls(&racing, (int64_t)num[0])); }
 static void say_told(const wg_told *r);
-/* what is told over the picture */
+/* ms: what is told over the picture then */
 static void on_racing_heading(void) {
     wg_told t;
-    if (wg_racing_heading(&racing, &t)) say_told(&t);
+    if (wg_racing_heading(&racing, (int64_t)num[0], &t)) say_told(&t);
 }
 static wg_message message;
 static void on_message(void) { memset(&message, 0, sizeof message); }
@@ -1376,7 +1376,7 @@ static void on_racing_shows(void) {
 }
 
 static void say_told(const wg_told *r) {
-    static const char *const tones[] = { "", " good", " bad" };
+    static const char *const tones[] = { "", " good", " bad", " low" };
     if (r->label[0]) printf("[%s%s%s%s]", r->label, r->value[0] ? " " : "", r->value, tones[r->tone]);
 }
 /* of this lap | of those before, | and each race flown before */
@@ -1655,20 +1655,21 @@ static void on_places(void) {
         printf("%c", most > 200 ? 'V' : most > 150 ? 'l' : '.');
     }
     for (int side = 0; side < 2 && !num[5]; side++) {
-        int n = 0, red = 0, green = 0, white = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
+        int n = 0, red = 0, green = 0, white = 0, amber = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
         uint32_t look = 0;
         for (int i = 0; i < w * h; i++) {
-            const int x = i % w, y = i / w, r = px[i] >> 16 & 255, g = px[i] >> 8 & 255;
+            const int x = i % w, y = i / w, r = px[i] >> 16 & 255, g = px[i] >> 8 & 255, blue = px[i] & 255;
             if (x * 2 / w == side) look = look * 31 + px[i];
             if (!(px[i] >> 24) || x * 2 / w != side) continue;
             n++;
             red += r > g + 80;
             green += g > r + 80;
-            white += r > 200 && g > 200 && (px[i] & 255) > 200;
+            white += r > 200 && g > 200 && blue > 200;
+            amber += r > 200 && g > 140 && g < 200 && blue < 100;
             x0 = x < x0 ? x : x0; x1 = x > x1 ? x : x1;
             y0 = y < y0 ? y : y0; y1 = y > y1 ? y : y1;
         }
-        printf("%s%d %d %d %d %d %d %d %d %u", side ? " " : "", n, red, green, white, x0, y0, x1, y1, look);
+        printf("%s%d %d %d %d %d %d %d %d %u %d", side ? " " : "", n, red, green, white, x0, y0, x1, y1, look, amber);
     }
     free(px);
     free(tiles);

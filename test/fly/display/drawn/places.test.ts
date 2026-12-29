@@ -8,8 +8,8 @@ let f: Flight;
 before(() => { f = new Flight(); });
 const W = 1920, H = 1080, BAR = 240;            // beside a 4:3 picture
 const LEFT = "LAP,4,0,TIME,14.20,0,NEXT,1,0", RIGHT = "LAST,15.70,0,BEST,15.70,1,BEST 3,69.19,0";
-const side = ([n, red, green, white, x0, y0, x1, y1, look]: number[]) => ({ n, red, green, white, box: [x0, y0, x1, y1], look });
-const read = (said: string) => { const v = said.split(" ").map(Number); return { left: side(v.slice(0, 9)), right: side(v.slice(9)) }; };
+const side = ([n, red, green, white, x0, y0, x1, y1, look, amber]: number[]) => ({ n, red, green, white, amber, box: [x0, y0, x1, y1], look });
+const read = (said: string) => { const v = said.split(" ").map(Number); return { left: side(v.slice(0, 10)), right: side(v.slice(10)) }; };
 function look(left: string, right: string, w = W) { return read(f.ask(["places", [w, H], left, right])[0]); }
 /** What is told one after another, on a canvas that is empty each time; "mark": a red pixel in each box as it is kept. */
 function after(...told: ([string, string] | "mark")[]) {
@@ -192,4 +192,11 @@ test("a game before has a lower box than a race, and all of them stand below the
   assert.deepEqual([1, 2, 3].map((n) => left(n, "THEN,2").box[3]), [377, 483, 589]);
   assert.equal(left(3, "THEN,2", 0).box[3], 377, "over a 16:9 picture only the last one");
   assert.notEqual(left(3).look, left(2).look);
+});
+
+test("the running time is amber when it runs out, and red at the end, each time in its place", () => {
+  const time = (tone: number) => look(`TIME ATTACK,,0,TIME,9.99,${tone}`, "").left, [plain, bad, low] = [0, 2, 3].map(time);
+  assert.ok(plain.white > 300 && low.amber > 300 && bad.red > 300, JSON.stringify({ plain, bad, low }));
+  assert.deepEqual([plain.amber, plain.red, low.white, low.red, bad.white, bad.amber], [0, 0, 0, 0, 0, 0]);
+  assert.deepEqual([bad.n, low.n, bad.box, low.box], [plain.n, plain.n, plain.box, plain.box]);
 });

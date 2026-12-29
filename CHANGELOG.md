@@ -1,7 +1,7 @@
 # 0.2.5
 
 - Racing: the goggles learn a track that is flown once, by themselves when a game is chosen and no track is saved, or with Learn track. LEARNING TRACK, and TRACK READY with the number of gates, are told over the picture for three seconds. Game times the laps over the track, Gate numbers shows each gate's place in it. A race of 3, 5 or 10 laps ends at the first gate, which then has chequered flags above it, with its whole time; Practice has no end.
-- Two games against the clock, Time Attack and Chase the Gates: after the tinkerglass menu is closed 3, 2, 1, GO is called out, then 60 seconds run down. In Time Attack every gate of the track that is flown through counts, in Chase the Gates only the one that is told, chosen by chance. The most gates are kept as each game's record, until another track is learned. From five seconds after the end a flight through the first gate begins the next game. The last three games stay on the left with their gates; over a 16:9 picture only the last one.
+- Two games against the clock, Time Attack and Chase the Gates: after the tinkerglass menu is closed 3, 2, 1, GO is called out, then 60 seconds run down. In Time Attack every gate of the track that is flown through counts, in Chase the Gates only the one that is told, chosen by chance. The time that is left turns amber at 10 seconds and red at 5, and at the end GAME OVER is told for a second. The most gates are kept as each game's record, until another track is learned. From five seconds after the end a flight through the first gate begins the next game. The last three games stay on the left with their gates; over a 16:9 picture only the last one.
 - The mod's page in the web app says how to play.
 - The status on the mod's page says how many gates the track has, that it is being learned, or that there is none yet when Gate numbers is on. For a picture of another shape than the lens was calibrated for it says what to do.
 - The laps are shown in two boxes: the lap, its time and the next or a missed gate on the left; the last lap, the best one and the best three in a row on the right. When the next race starts, the last three races flown to the end stay below the lap with their whole time and best lap; over a 16:9 picture only the last one. A new best lap is told for three seconds. Times have two decimals. Beside a 4:3 picture the boxes with the times and the last races are drawn and copied to the display again only when they tell something else.
@@ -13,8 +13,9 @@
 - The gates, their numbers and the words over the picture are no longer drawn over the open tinkerglass menu.
 - With Debug log on, the log also says how long it takes to measure how the camera turned, and how often that is not known.
 - Show gates and Calibrate lens only read a picture when all of it is in the goggles' memory. For another one there is no picture, and the log says where it was.
+- LICENSE, NOTICE and THIRD-PARTY-NOTICES are in the mod's package.
 - Some source files moved into folders of their own.
-- 723 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
+- 729 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
 
 # 0.2.4
 

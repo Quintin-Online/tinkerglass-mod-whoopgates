@@ -43,7 +43,7 @@
 #define GAP 12                  /* between a label and its value */
 #define END (WIDE - ROW_INDENT) /* where a text ends at the latest */
 
-static const uint32_t value_rgb[] = { [WG_PLAIN] = WG_WHITE, [WG_GOOD] = WG_GREEN, [WG_BAD] = 0xff3c3c };
+static const uint32_t value_rgb[] = { [WG_PLAIN] = WG_WHITE, [WG_GOOD] = WG_GREEN, [WG_BAD] = 0xff3c3c, [WG_LOW] = 0xffb020 };
 
 /* A box, and the canvas it is on. */
 typedef struct { int x, y; const wg_canvas *c; } frame;
@@ -109,7 +109,7 @@ void wg_look_times(const wg_board *b, const wg_canvas *c) {
 
 void wg_look_time(const wg_board *b, const wg_canvas *c, int x, int y) {
     const wg_told *time = &b->item[WG_TIME];
-    if (time->label[0]) put(&(frame){ x, y, c }, time->value, INDENT, TIME_LINE, fit(time->value, TIME_HIGH, END - INDENT), WG_WHITE);
+    if (time->label[0]) put(&(frame){ x, y, c }, time->value, INDENT, TIME_LINE, fit(time->value, TIME_HIGH, END - INDENT), value_rgb[time->tone]);
 }
 
 void wg_look_news(const wg_board *b, const wg_canvas *c) {

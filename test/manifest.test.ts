@@ -37,3 +37,8 @@ test("it can be installed with the versions of Network and AirDrop there are, an
   for (const [id, versions] of Object.entries({ network: ["0.3.0", "0.4.0", "0.5.0"], airdrop: ["0.2.1", "0.3.0"] }))
     for (const v of versions) assert.ok(satisfies(v, requires[id]), `${id} ${v}, wanted ${requires[id]}`);
 });
+
+test("the licence and the notices of what is in the programs are in the package", () => {
+  assert.deepEqual(validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))).assets, ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"]);
+  for (const file of ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"]) assert.ok(readFileSync(join(ROOT, file)).length > 100, file);
+});
