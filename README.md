@@ -22,6 +22,9 @@ BACK goes back one screen, and from Design gates and Calibrate lens to tinkergla
 ### Racing
 
 With Show gates on, choose a **Game** in the menu, for a race also how many **Laps**, and close the menu.
+
+![The menu of Whoop Gates: Game on Race with its Laps, on Time Attack, and on Chase the Gates with Gate numbers and Learn track below](docs/screenshots/menu.jpg)
+
 Without a saved track the goggles learn it first. LEARNING TRACK is told for three seconds: fly through all gates once, and then through the first one again. Then TRACK READY is told for three seconds with the number of gates, and the track is saved. After that a race or Practice begins when you next fly through the first gate, the other games with 3, 2, 1, GO.
 When the picture is lost while a track is learned, begin again at the first gate.
 For another track, for example after moving the gates, switch **Learn track** on: it tells you the same, and switches itself off. Until the new track is complete the old one stays saved.
@@ -123,7 +126,8 @@ What is not perfect yet is in the [Backlog](#backlog).
 | Learning a track, laps, their times, the finish and the gates' numbers | host-tested; **validated on hardware** with both drones: with each, four races of three laps over three gates, and with a DJI O4 Wide one of ten laps |
 | Whether the drone flew through a gate or past it | host-tested; its limits were chosen on two flight recordings, with small gates above their AprilTag; **validated on hardware** with both drones: with a DJI O4 Wide, of 125 passes in two flights 107 were told as flown through, 2 as flown past and 16 as not known, at least one of which was flown through; with analog, of 67 passes in one flight 55 as flown through and 12 as not known. A gate counts also when the drone flies up to 39 cm outside its opening; near it, the log can also say that it is not known |
 | The last three races below the lap, the number of gates in the status on the mod's page | host-tested; **validated on hardware**: the races with both drones, the status with analog |
-| Time Attack and Chase the Gates with their countdown and records, a new best lap being told, learning that begins by itself and what is told of it | host-tested; not flown yet |
+| Time Attack and Chase the Gates with their countdown and records, playing again through the first gate, the last games on the left, a new best lap being told, LEARNING TRACK and TRACK READY | host-tested; **validated on hardware** with analog: three games of each one after the other; in Time Attack 17, 20 and 19 gates were counted, as many as the log says were flown through |
+| Learning that begins by itself when a game is chosen and no track is saved | host-tested; not flown yet |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
