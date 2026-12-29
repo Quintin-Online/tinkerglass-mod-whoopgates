@@ -6,7 +6,7 @@ tiny whoops. Each gate has a printed AprilTag, which says what the gate looks li
 ![Two gates beside their AprilTags, in the goggles' recording of a DJI O4 camera](docs/screenshots/gate.jpg)
 
 **Status: beta.** Flown on DJI Goggles 3 (firmware `01.00.1600`) with a BETAFPV Air65 II Brushless Whoop - Freestyle (analog) and a BETAFPV Meteor65 Pro II Drone HD with DJI O4 Wide (digital).
-On DJI Goggles N3 (firmware `01.00.0900`) flown with the same analog drone, and tested on the desk with a Flywoo FlyLens 85 with DJI O4 Wide (digital): see [What is and is not validated](#what-is-and-is-not-validated).
+On DJI Goggles N3 (firmware `01.00.0900`) flown with the same analog drone, and tested with a Flywoo FlyLens 85 with DJI O4 Wide (digital): see [What is and is not validated](#what-is-and-is-not-validated).
 The O4 Wide shows the gates sooner and more often: see [Flight results](#flight-results).
 
 ## Using it
@@ -142,7 +142,7 @@ On DJI Goggles 3, except where Goggles N3 is named.
 | Learning that begins by itself when a game is chosen and no track is saved | host-tested; **validated on hardware** on DJI Goggles N3 with analog: it began when a game was chosen, and the track of three gates was learned |
 | The gates, their numbers and the words over the picture behind the open tinkerglass menu | host-tested; **validated on hardware** with a DJI O4 Wide: in a recording nothing of them is drawn where the menu is, up to the picture in which the mod sees that it is closed |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
-| DJI Goggles N3 | **validated on hardware** with analog: the lens calibrated, and in one flight indoors a track of three gates learned, two races of three laps, one game of Time Attack and one of Chase the Gates; with a DJI O4 Wide on the desk, at 30 pictures a second: the lens calibrated and three gates drawn above their AprilTags |
+| DJI Goggles N3 | **validated on hardware** with analog: the lens calibrated, and in one flight indoors a track of three gates learned, two races of three laps, one game of Time Attack and one of Chase the Gates; with a DJI O4 Wide, at 30 pictures a second: the lens calibrated and three gates drawn above their AprilTags |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
 ## Backlog
