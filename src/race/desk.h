@@ -6,12 +6,13 @@
 #ifndef WHOOPGATES_DESK_H
 #define WHOOPGATES_DESK_H
 
+#include "draw/canvas.h"
 #include "race/games/game.h"
 #include "race/games/records.h"
 #include "race/track/route.h"
 
-/* The settings (mod.json, config), and whether the tinkerglass menu is open. */
-typedef struct { int learn, numbers, menu; wg_game game; } wg_switches;
+/* The settings (mod.json, config), and whether the tinkerglass menu is open, and where (wg_menu_look). */
+typedef struct { int learn, numbers, menu; wg_box menu_at; wg_game game; } wg_switches;
 
 typedef struct wg_desk wg_desk;
 

@@ -52,10 +52,11 @@ void wg_overlay_draw(wg_overlay *o, const wg_flight *f, const wg_video *v, const
     wg_places_begin(&o->places, race->board, &o->canvas, v->dx, o->canvas.w - v->dx - v->w);
     const int gates = wg_tubes_draw(f, seen, &o->canvas, v->dx, v->dy);
     if (race->signs) wg_numbers_draw(f, seen, race->signs, &o->canvas, v->dx, v->dy);
-    if (race->board) wg_places_draw(&o->places, race->board, &o->canvas);
     const wg_box picture = wg_flight_box(f, o->canvas.w, o->canvas.h, v->dx, v->dy);
     wg_countdown_draw(race->calls, &o->canvas, picture);
     if (race->heading) wg_heading_draw(race->heading, &o->canvas, picture);
+    if (race->menu) wg_canvas_cut(&o->canvas, *race->menu);
+    if (race->board) wg_places_draw(&o->places, race->board, &o->canvas);
     wg_cost_part(cost, WG_TUBES, at);
     wg_cost_add(cost, WG_DRAW, wg_clock_now() - from);
     show(o, gates, gates || race->board || race->heading, cost);

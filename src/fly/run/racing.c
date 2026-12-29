@@ -133,6 +133,8 @@ int wg_racing_heading(const wg_racing *r, wg_told *out) { return wg_message_word
 
 int wg_racing_learning(const wg_racing *r) { return r->race.learning; }
 
+const wg_box *wg_racing_menu(const wg_racing *r) { return r->now.menu ? &r->now.menu_at : NULL; }
+
 int wg_racing_calls(const wg_racing *r, int64_t ms) { return wg_timed_calls(&r->play.timed, ms); }
 
 void wg_racing_close(wg_racing *r, int64_t ms) {

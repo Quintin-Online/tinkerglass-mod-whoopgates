@@ -40,9 +40,12 @@ void wg_canvas_wipe(const wg_canvas *c) {
     for (int i = 0; wg_tiles_run(c->tiles, c->tiles, c->w, c->h, &i, &r);) clear(c, &r);
 }
 
+/* What of the box is on the canvas. */
+static wg_box within(const wg_canvas *c, wg_box b) { return (wg_box){ (int)fmax(b.x0, 0), (int)fmax(b.y0, 0), (int)fmin(b.x1, c->w), (int)fmin(b.y1, c->h) }; }
+
 void wg_canvas_keep(const wg_canvas *c, wg_box b, uint8_t mark) {
-    const int x0 = (int)fmax(b.x0, 0) / WG_TILE, y0 = (int)fmax(b.y0, 0) / WG_TILE, x1 = WG_TILES((int)fmin(b.x1, c->w)), y1 = WG_TILES((int)fmin(b.y1, c->h));
-    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
+    const wg_box is = within(c, b);
+    for (int y = is.y0 / WG_TILE; y < WG_TILES(is.y1); y++) for (int x = is.x0 / WG_TILE; x < WG_TILES(is.x1); x++) {
         uint8_t *tile = c->tiles + (size_t)y * (size_t)WG_TILES(c->w) + x;
         if (*tile) *tile = mark;
     }
@@ -53,5 +56,17 @@ void wg_canvas_drop(const wg_canvas *c) {
         if (c->tiles[k] <= WG_DRAWN) continue;
         const wg_box b = pixels_of(k, 1, c->w, c->h);
         clear(c, &b);
+    }
+}
+
+void wg_canvas_cut(const wg_canvas *c, wg_box b) {
+    const wg_box is = within(c, b);
+    for (int y = is.y0; y < is.y1; y++) {
+        const uint8_t *tiles = c->tiles + (size_t)(y / WG_TILE) * (size_t)WG_TILES(c->w);
+        for (int x = is.x0, end; x < is.x1; x = end) {
+            const int next = (x / WG_TILE + 1) * WG_TILE;
+            end = next < is.x1 ? next : is.x1;
+            if (tiles[x / WG_TILE] == WG_DRAWN) memset(c->px + (size_t)y * (size_t)c->w + x, 0, (size_t)(end - x) * sizeof *c->px);
+        }
     }
 }

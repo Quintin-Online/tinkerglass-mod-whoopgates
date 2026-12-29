@@ -128,6 +128,7 @@ What is not perfect yet is in the [Backlog](#backlog).
 | The last three races below the lap, the number of gates in the status on the mod's page | host-tested; **validated on hardware**: the races with both drones, the status with analog |
 | Time Attack and Chase the Gates with their countdown and records, playing again through the first gate, the last games on the left, a new best lap being told, LEARNING TRACK and TRACK READY | host-tested; **validated on hardware** with both drones: with each, three games of Time Attack one after the other, and three of Chase the Gates; in Time Attack 17, 20 and 19 gates were counted with analog, 13, 12 and 16 with a DJI O4 Wide, as many as the log says were flown through |
 | Learning that begins by itself when a game is chosen and no track is saved | host-tested; not flown yet |
+| The gates, their numbers and the words over the picture behind the open tinkerglass menu | host-tested; not seen on the goggles yet |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
 | The mod's page in the web app | host-tested, with the program on the goggles behind it; **validated on hardware**: three gates chosen in Chrome, their PDF saved on the microSD card |
 
@@ -155,7 +156,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3580 of 3582, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3604 of 3606, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|

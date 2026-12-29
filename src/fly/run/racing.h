@@ -46,6 +46,9 @@ int wg_racing_heading(const wg_racing *r, wg_told *out);
 /* A track is being learned: Learn track is on, or a game is chosen and there is none. */
 int wg_racing_learning(const wg_racing *r);
 
+/* Where the tinkerglass menu is; NULL: it is not open. */
+const wg_box *wg_racing_menu(const wg_racing *r);
+
 /* What is called out at ms: as wg_timed_calls. */
 int wg_racing_calls(const wg_racing *r, int64_t ms);
 

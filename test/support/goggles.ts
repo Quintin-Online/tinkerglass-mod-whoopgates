@@ -57,3 +57,6 @@ export function putCard(root: string, slot: string): void {
 
 /** Ends every program a test has left running. */
 export async function allOff() { for (const g of running.splice(0)) await g.off(); }
+
+/** What tinkerglass's file of its menu, or of another of its windows, begins with (device/sdk/tg_popup.h, tg_popup_hdr), for one there. */
+export const popupAt = (x: number, y: number, w: number, h: number) => { const b = Buffer.alloc(40); b.writeUInt32LE(0x32504754); [2, x, y, w, h].forEach((v, i) => b.writeInt32LE(v, 4 + 4 * i)); return b; };

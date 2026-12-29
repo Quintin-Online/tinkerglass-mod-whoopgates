@@ -35,8 +35,13 @@ test("when something else is told they are drawn anew", () => {
 });
 
 test("each picture is as if all of it were drawn from nothing, whatever was told before", () => {
-  const pictures = "=t=rt=btr=t9t=r4=t6=tr4t-=t=-x=tx-=tb=o=trbt=9-4=x9=4r=nt=w=nt4=e=t=e=9e=te4e=-=e=c=cc=t9c=w=c=4h=t=h=hh9h=h4h-=x=hy=r=t=h=y=r=l=L=ll-LL-=xLx=9l=L4=";
+  const pictures = "=t=rt=btr=t9t=r4=t6=tr4t-=t=-x=tx-=tb=o=trbt=9-4=x9=4r=nt=w=nt4=e=t=e=9e=te4e=-=e=c=cc=t9c=w=c=4h=t=h=hh9h=h4h-=x=hy=r=t=h=y=r=l=L=ll-LL-=xLx=9l=L4=k=K=rkkK=-K=tk9k=K4=";
   assert.equal(film("overlay_film", pictures), "1".repeat(pictures.length));
+});
+
+test("under a window as large as the panel the boxes beside the picture stay, all of them", () => {
+  // as before: the lap's box, the times' and the first race's
+  assert.equal(film("overlay_film", "r==WWW"), "111111");
 });
 
 test("so it is with a gate's glow up to the picture's sides, also where a box and the picture share a tile", () => {

@@ -1,9 +1,10 @@
 // racing.c and desk.c: the games against the clock while the gates are shown, with the menu and the saved records.
 import assert from "node:assert/strict";
-import { chmodSync, rmSync } from "node:fs";
+import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import { hostC } from "../../../../../host/testing.ts";
 import { tmpDir } from "../../../../../host/leftovers.ts";
 import { Flight } from "../../support/flight.ts";
+import { popupAt } from "../../support/goggles.ts";
 import { type Cmd, fly, racingGoggles, see, shows } from "../../support/racing.ts";
 
 const { after, before, test } = hostC;
@@ -176,4 +177,19 @@ test("only games played to the end are in the list, which stays when the menu wa
   assert.deepEqual(before_it(g.says(...first, ...given_up, shows(83000))), ["[GAME 1][GATES 2 good]"]);
   const other = [g.choose("game=Chase the Gates"), ["racing_wait", [700]] as Cmd, see(83100), shows(83100)];
   assert.deepEqual(before_it(g.says(...first, ...other)), []);
+});
+
+test("the race knows where the menu is, and that it was closed", () => {
+  const g = goggles(), WHERE: Cmd = ["racing_menu"];
+  writeFileSync(g.popup, popupAt(340, 70, 1240, 940));
+  assert.deepEqual(g.ask(menu(1, 1000), WHERE, g.closed, menu(0, 2000), WHERE).filter((s) => s && s !== "seen"), ["340 70 1580 1010", "closed"]);
+});
+
+test("another game chosen just before the menu is closed is the one that begins", () => {
+  const g = goggles(), names = ["Chase the Gates", "Time Attack"], rounds = Array.from({ length: 8 }, (_, i) => {
+    const at = 1000 + i * 1000;
+    return [g.opened, menu(1, at), g.choose(`game=${names[i % 2]}`), g.closed, menu(0, at + 500), calls(at + 500), shows(at + 500)];
+  });
+  const said = g.ask(...rounds.flat()).filter((s) => s.startsWith("no numbers") || s.includes("["));
+  assert.deepEqual(said.map((s) => /\[(CHASE|TIME ATTACK)\]/.exec(s)?.[1]), rounds.map((_, i) => ["CHASE", "TIME ATTACK"][i % 2]));
 });

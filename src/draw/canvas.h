@@ -28,6 +28,9 @@ void wg_canvas_wipe(const wg_canvas *c);
 /* What is drawn in the box's tiles is kept from now on. mark: above WG_DRAWN, and another one than what was kept there before; WG_DRAWN: it is not. */
 void wg_canvas_keep(const wg_canvas *c, wg_box b, uint8_t mark);
 
+/* Wipes what was drawn in the box for this picture; what is kept stays. */
+void wg_canvas_cut(const wg_canvas *c, wg_box b);
+
 /* Wipes what is kept, and nothing else. */
 void wg_canvas_drop(const wg_canvas *c);
 

@@ -14,7 +14,7 @@
 #include "screens/shared/menu.h"
 #include "tgc.h"
 
-#define LOOK_MS 500             /* a switch is heard after so long at most */
+#define LOOK_MS 100             /* a switch is heard, and the menu seen, after so long at most */
 
 enum { LEARN, GAME, LAPS, NUMBERS, KEYS };
 static const char *const keys[KEYS] = { [LEARN] = "learn", [GAME] = "game", [LAPS] = "laps", [NUMBERS] = "numbers" };
@@ -37,9 +37,14 @@ static void save(const wg_desk *d, const wg_route *r) {
 }
 
 static wg_switches read_switches(void) {
+    wg_switches now;
     wg_value is[KEYS];
+    now.menu = wg_menu_look(&now.menu_at);          /* before the settings: when it is closed, they are what was chosen in it */
     wg_settings(KEYS, keys, is);
-    return (wg_switches){ .learn = wg_is_on(is[LEARN]), .numbers = wg_is_on(is[NUMBERS]), .menu = wg_menu_open(), .game = wg_game_of(is[GAME], is[LAPS]) };
+    now.learn = wg_is_on(is[LEARN]);
+    now.numbers = wg_is_on(is[NUMBERS]);
+    now.game = wg_game_of(is[GAME], is[LAPS]);
+    return now;
 }
 
 static void save_records(const wg_desk *d, const wg_records *r) {

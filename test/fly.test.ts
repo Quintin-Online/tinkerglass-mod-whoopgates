@@ -11,7 +11,7 @@ import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
 import { contentOf, textOf } from "./support/files.ts";
 import { Flight } from "./support/flight.ts";
-import { allOff, Goggles, until } from "./support/goggles.ts";
+import { allOff, Goggles, popupAt, until } from "./support/goggles.ts";
 import { room } from "./support/room.ts";
 import { buildDisplay, buildProgram, putAr, putBoot, putSchema, putSetting } from "./support/unit.ts";
 
@@ -623,4 +623,16 @@ test("without memory it ends, and gives everything back", async () => {
     assert.equal(readFileSync(join(p.g.root, "props/dji.arhome_service"), "utf8"), "1");
   }
   assert.ok(ended >= 6, String(ended));
+});
+
+test("a gate and its number are behind the tinkerglass menu, and there again when it is closed", async () => {
+  const number = new Flight().marker("circle medium green right"), p = fly(racing({ numbers: 1 }, [number]));
+  await until("the gate and its number", () => (green(p.pane)?.[1] ?? 0) > 500 && drawn(p.pane, VIDEO)!.white > 100);
+  const all = drawn(p.pane, VIDEO)!.n, menu = [960, 70, 1580, 1010], [x0, y0, x1, y1] = menu;
+  writeFileSync(popup(p), popupAt(x0, y0, x1 - x0, y1 - y0));
+  await until("nothing over the menu", () => drawn(p.pane, menu)!.n === 0);
+  const beside = drawn(p.pane, VIDEO)!.n;
+  assert.ok(beside < all, `${beside} of ${all}`);
+  rmSync(popup(p));
+  await until("them back", () => drawn(p.pane, menu)!.n > 500);
 });

@@ -161,7 +161,7 @@ static void draw_all(work *w, const wg_video *v, int64_t now) {
     wg_board board;
     wg_signs signs;
     wg_told heading;
-    const wg_shown_race race = { .signs = wg_racing_signs(&w->racing, now, &signs) ? &signs : NULL, .board = wg_racing_board(&w->racing, now, &board) ? &board : NULL, .heading = wg_racing_heading(&w->racing, &heading) ? &heading : NULL, .calls = wg_racing_calls(&w->racing, now) };
+    const wg_shown_race race = { .signs = wg_racing_signs(&w->racing, now, &signs) ? &signs : NULL, .board = wg_racing_board(&w->racing, now, &board) ? &board : NULL, .heading = wg_racing_heading(&w->racing, &heading) ? &heading : NULL, .menu = wg_racing_menu(&w->racing), .calls = wg_racing_calls(&w->racing, now) };
     wg_overlay_draw(&w->overlay, &w->flight, v, &race, &w->cost);
 }
 
