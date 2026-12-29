@@ -13,9 +13,11 @@
 - The gates, their numbers and the words over the picture are no longer drawn over the open tinkerglass menu.
 - With Debug log on, the log also says how long it takes to measure how the camera turned, and how often that is not known.
 - Show gates and Calibrate lens only read a picture when all of it is in the goggles' memory. For another one there is no picture, and the log says where it was.
+- Print gates has one row, Save to microSD, in place of Send over Wi-Fi and Save to microSD. The AirDrop mod can download the PDF as before.
+- The mods AirDrop and Network are no longer required.
 - LICENSE, NOTICE and THIRD-PARTY-NOTICES are in the mod's package.
 - Some source files moved into folders of their own.
-- 729 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
+- 727 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
 
 # 0.2.4
 

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { satisfies } from "semver";
 import { validateManifest } from "../../../host/core/src/mod/manifest.ts";
 import { ROOT } from "./support/unit.ts";
 
@@ -27,15 +26,9 @@ test("all programs are compiled with the same flags, which the tests take from t
   for (const [name, { cflags }] of Object.entries(bins)) assert.deepEqual(cflags, bins.fly.cflags, name);
 });
 
-test("every mod that Send over Wi-Fi tells the user to switch on is required", () => {
+test("it needs no other mod", () => {
   const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8")));
-  assert.deepEqual(Object.keys(m.requires ?? {}).sort(), ["airdrop", "core.display", "core.menu", "network"]);
-});
-
-test("it can be installed with the versions of Network and AirDrop there are, and their next ones before 1.0.0", () => {
-  const requires = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))).requires as Record<string, string>;
-  for (const [id, versions] of Object.entries({ network: ["0.3.0", "0.4.0", "0.5.0"], airdrop: ["0.2.1", "0.3.0"] }))
-    for (const v of versions) assert.ok(satisfies(v, requires[id]), `${id} ${v}, wanted ${requires[id]}`);
+  assert.deepEqual(Object.keys(m.requires ?? {}).filter((id) => !id.startsWith("core.")), []);
 });
 
 test("the licence and the notices of what is in the programs are in the package", () => {

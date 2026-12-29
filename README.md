@@ -66,9 +66,7 @@ Several pilots can fly the same track: each needs this mod, and a lens calibrate
 1. Open **Design gates** and set **Number of gates**.
 2. Open a gate and choose its shape, size, colour and the side of the AprilTag it stands on: left, right, above or below. The picture shows how it will look. Up to three gates can be exactly the same; change the shape, size, colour or side and you can have three more.
 3. Back in the list, open **Print gates** and choose the paper, A4 or Letter.
-4. Get the PDF:
-   - **Send over Wi-Fi**: switch Network on, then [AirDrop](https://github.com/Quintin-Online/tinkerglass-mod-airdrop), and download it in a browser.
-   - **Save to microSD**: take the card out and open `DCIM/WhoopGates` on a computer.
+4. Choose **Save to microSD**. Then take the card out and open `DCIM/WhoopGates` on a computer, or download the PDF with the [AirDrop](https://github.com/Quintin-Online/tinkerglass-mod-airdrop) mod.
 5. Print all pages at 100 % size: one page for each gate, and a last page for calibrating the lens.
 
 Or choose the gates in the tinkerglass web app, on the mod's page, with the goggles connected: **Save to goggles** puts the same PDF in `DCIM/WhoopGates` on the microSD card in the goggles. Get it from there as in step 4.
@@ -77,7 +75,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 
 ## What it does on the goggles
 
-- It adds **no code to the stock UI**, hooks nothing of DJI's and opens **no network connection**. AirDrop, which this mod requires together with Network, sends the PDF.
+- It adds **no code to the stock UI**, hooks nothing of DJI's and opens **no network connection**.
 - Calibrate lens and Show gates **only read** the video, from the display's memory (`/dev/mem`, opened for reading only), and what the display shows, from `/proc/display`. A picture is only read when all of it is in the goggles' memory, as `/proc/iomem` has it.
 - Show gates looks ten times a second at the mod's settings, and in tinkerglass's own file whether one of its windows is open, and where.
 - Show gates (the program `fly`) draws on the overlay layer (GFX1) with DJI's display library (`/dev/ion0`, `/dev/dji_display`). DJI's AR service owns that layer: Show gates stops it (the property `dji.arhome_service`),
@@ -167,7 +165,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3612 of 3614, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3611 of 3613, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|
