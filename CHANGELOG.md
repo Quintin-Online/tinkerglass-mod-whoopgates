@@ -17,7 +17,7 @@
 - The mods AirDrop and Network are no longer required.
 - LICENSE, NOTICE and THIRD-PARTY-NOTICES are in the mod's package.
 - Some source files moved into folders of their own.
-- 727 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
+- 727 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`. Of 6626 small changes [Mull](https://github.com/mull-project/mull) made to the code, one at a time, they noticed 82 %.
 
 # 0.2.4
 
