@@ -13,7 +13,7 @@
 - With Debug log on, the log also says how long it takes to measure how the camera turned, and how often that is not known.
 - Show gates and Calibrate lens only read a picture when all of it is in the goggles' memory. For another one there is no picture, and the log says where it was.
 - Some source files moved into folders of their own.
-- 721 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
+- 723 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
 
 # 0.2.4
 

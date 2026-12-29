@@ -193,3 +193,17 @@ test("another game chosen just before the menu is closed is the one that begins"
   const said = g.ask(...rounds.flat()).filter((s) => s.startsWith("no numbers") || s.includes("["));
   assert.deepEqual(said.map((s) => /\[(CHASE|TIME ATTACK)\]/.exec(s)?.[1]), rounds.map((_, i) => ["CHASE", "TIME ATTACK"][i % 2]));
 });
+
+test("the settings and the menu are looked at every 0.1 s at most: in between the thread rests", () => {
+  // over a second, as the time to wait until goes over one then
+  const [looks, ms] = goggles().ask(["racing_looks", [1200]]).at(-1)!.split(" ").map(Number);
+  assert.ok(looks >= 1 && looks <= ms / 100 + 2, `${looks} in ${ms} ms`);
+});
+
+test("without a track and records before, and with both saved well, the log has no error and no warning", () => {
+  const g = racingGoggles(f, TMP, { game: "Time Attack", learn: 1 });
+  g.ask(GOES, fly(10000, A, B, A), see(17400), see(20400), fly(30000, A, B), see(34400), see(85000));
+  assert.deepEqual([g.saved(), g.records(), g.settings().match(/learn=\d/)?.[0]], [`${A} ${B}\n`, "0 0 2 0\n", "learn=0"]);
+  assert.match(g.log(), / I whoopgates\[\d+\] the track is learned: 2 gates/);
+  assert.doesNotMatch(g.log(), / [EW] whoopgates/);
+});
