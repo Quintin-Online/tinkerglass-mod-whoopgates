@@ -84,3 +84,7 @@ test("the time is amber from 10 seconds on, red from 5 on, and in the next game 
   const { cmds, go } = games(2);
   assert.equal(time(go + 1, ...cmds), "59.00");
 });
+
+test("a gate flown through before any game has begun makes none that was played", () => {
+  assert.equal(f.ask(["play", [0]], pass(1), at(2), ["play_scene", [2000]]).at(-1), "[TIME ATTACK][TIME 60.00]|[GATES 0]");
+});

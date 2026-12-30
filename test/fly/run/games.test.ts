@@ -264,3 +264,28 @@ test("the number goes too when the menu begins the next game", () => {
   const g = goggles();
   assert.equal(numbers(g, GOES, see(70000), g.opened, menu(1, 71000), g.closed, menu(0, 72000), shows(72000)), "no numbers");
 });
+
+test("a game takes as long as was chosen, in both games: its time is told before it begins, and then it is up", () => {
+  for (const game of ["Time Attack", "Chase the Gates"]) for (const time of [30, 90]) {
+    const g = goggles({ game, time }), end = 5000 + time * 1000, told = (ms: number) => /\[TIME ([\d.]+)/.exec(g.ask(g.closed, GOES, see(ms), shows(ms)).at(-1)!)![1];
+    assert.match(g.ask(g.opened, menu(1, 1000), shows(1000)).at(-1)!, new RegExp(`\\[TIME ${time}\\.00\\]`), "while the menu is open");
+    assert.deepEqual([4000, 6000, end - 10, end].map(told), [`${time}.00`, `${time - 1}.00`, "0.01", "0.00"]);
+    assert.deepEqual([end - 1, end, end + 3000].map((ms) => g.ask(GOES, see(ms), over(ms)).at(-1)), ["", "[GAME OVER]", "[FLY GATE 1 TO RESTART]"], `${game} ${time}`);
+  }
+});
+
+test("without a choice of the time a game takes 60 seconds", () => assert.match(goggles().ask(GOES, shows(2000)).at(-1)!, /\[TIME 60\.00\]/));
+
+test("another time ends the game that is flown, without a record, and the list begins anew, as with another number of laps", () => {
+  const g = goggles({ time: 60 }), other = [g.choose("game=Time Attack;time=30"), ["racing_time", [30000, 83100]] as Cmd, shows(83100), calls(83100)];
+  const said = g.ask(g.closed, GOES, fly(10000, A, B), see(14400), see(66600), fly(70000, A), see(71400), fly(75000, A, B, A), see(82400), ...other);
+  assert.deepEqual([said.at(-2), said.at(-1), g.records()], ["no numbers / [TIME ATTACK][TIME 30.00]|[GATES 0][RECORD 2]", "3", "0 0 2 0\n"]);
+});
+
+test("a record is the game's, whatever its time", () => {
+  const g = goggles({ time: 90 }, [A, B], "0 0 1 0\n");
+  g.ask(GOES, fly(10000, A, B), see(14400), see(96600), g.choose("game=Time Attack;time=30"));
+  assert.equal(g.records(), "0 0 2 0\n");
+  g.ask(GOES, fly(10000, A, B, A), see(17400), see(36600));
+  assert.equal(g.records(), "0 0 3 0\n");
+});

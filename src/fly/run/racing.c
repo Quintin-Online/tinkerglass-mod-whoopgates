@@ -21,7 +21,7 @@ void wg_racing_begin(wg_racing *r) { wg_pass_begin(&r->passes); }
 /* The game against the clock goes on. ready: it can be played */
 static void play_on(wg_racing *r, int ready, int64_t ms) {
     const int kind = r->now.game.kind;
-    if (wg_play_wait(&r->play, ready, kind == WG_CHASE ? r->race.route.n : 0, ms, &r->records.gates[kind])) wg_desk_records(r->desk, &r->records);
+    if (wg_play_wait(&r->play, ready, kind == WG_CHASE ? r->race.route.n : 0, r->now.game.ms, ms, &r->records.gates[kind])) wg_desk_records(r->desk, &r->records);
 }
 
 static void end_game(wg_racing *r, int64_t ms) {
@@ -47,7 +47,7 @@ static void obey_switches(wg_racing *r, int64_t ms) {
     wg_switches next = r->now;
     wg_desk_switches(r->desk, &next);
     const int asked = next.learn && !r->now.learn;
-    if (next.game.kind != r->now.game.kind) end_game(r, ms);
+    if (next.game.kind != r->now.game.kind || next.game.ms != r->now.game.ms) end_game(r, ms);
     r->now = next;
     wg_race_of(&r->race, r->now.game.laps);
     const int learn = is_to_learn(r);

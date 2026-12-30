@@ -14,8 +14,8 @@
 
 #define LOOK_MS 100             /* a switch is heard, and the menu seen, after so long at most */
 
-enum { LEARN, GAME, LAPS, NUMBERS, KEYS };
-static const char *const keys[KEYS] = { [LEARN] = "learn", [GAME] = "game", [LAPS] = "laps", [NUMBERS] = "numbers" };
+enum { LEARN, GAME, LAPS, TIME, NUMBERS, KEYS };
+static const char *const keys[KEYS] = { [LEARN] = "learn", [GAME] = "game", [LAPS] = "laps", [TIME] = "time", [NUMBERS] = "numbers" };
 
 /* lock: all below it. learned: Learn track is told as off, until its setting is; to_save: route is, records_to_save: records are */
 struct wg_desk {
@@ -41,7 +41,7 @@ static wg_switches read_switches(void) {
     wg_settings(KEYS, keys, is);
     now.learn = wg_is_on(is[LEARN]);
     now.numbers = wg_is_on(is[NUMBERS]);
-    now.game = wg_game_of(is[GAME], is[LAPS]);
+    now.game = wg_game_of(is[GAME], is[LAPS], is[TIME]);
     return now;
 }
 

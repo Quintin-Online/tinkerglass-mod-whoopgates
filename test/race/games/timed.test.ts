@@ -8,7 +8,9 @@ let f: Flight;
 before(() => { f = new Flight(); });
 const SILENT = 0, GO = 4, ALL = 60000;
 /** Whether it begins then, and a time, ms, one after another: what is called out, the time left, whether it is in the game, whether the time was up just now. */
-const film = (...at: [begins: number, ms: number][]) => f.ask(["timed_film", [], at.flat().join(" ")])[0].split(", ").map((s) => s.split(" ").map(Number));
+const film = (...at: [begins: number, ms: number][]) => lasts(ALL, ...at);
+/** The same of a game that takes so long, ms. */
+const lasts = (length: number, ...at: [begins: number, ms: number][]) => f.ask(["timed_film", [], [length, ...at.flat()].join(" ")])[0].split(", ").map((s) => s.split(" ").map(Number));
 /** At these times, of a game that begins at 0.5 s and goes at 3.5 s. */
 const game = (...at: number[]) => film([1, 500], ...at.map((ms) => [0, ms] as [number, number])).slice(1);
 
@@ -31,4 +33,11 @@ test("begun again it is counted down anew", () => assert.deepEqual(film([1, 500]
 test("that the time is up is told for a second, as long as each of 3, 2, 1 and GO", () => {
   assert.deepEqual(game(500, 3500, 63499, 63500, 64499, 64500, 99999).map(([, , , over]) => over), [0, 0, 0, 1, 1, 0, 0]);
   assert.deepEqual(film([1, 500], [1, 63600], [0, 64000]).map(([, , , over]) => over), [0, 0, 0], "not of the one before");
+});
+
+test("a game takes as long as it is to: all of it is left before GO, and then it is up", () => {
+  for (const length of [30000, 90000]) {
+    assert.deepEqual(lasts(length, [0, 0], [1, 500], [0, 3500], [0, 3500 + length - 1], [0, 3500 + length], [0, 3500 + length + 1000]),
+                     [[SILENT, length, 0, 0], [3, length, 0, 0], [GO, length, 1, 0], [SILENT, 1, 1, 0], [SILENT, 0, 0, 1], [SILENT, 0, 0, 0]], `${length}`);
+  }
 });
