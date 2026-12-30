@@ -52,11 +52,14 @@ static int folders_find(folders *f) {
     return 0;
 }
 
-static int fails(const folders *f, const char *why, const char *do_this) {
-    wg_log_error("gates are not shown: %s", why);
+/* fault: of the mod or the goggles; else it is the user's turn */
+static int not_shown(const folders *f, int fault, const char *why, const char *do_this) {
+    (fault ? wg_log_error : wg_log_info)("gates are not shown: %s", why);
     wg_status_say(f->status, "amber", why, do_this, 1);        /* not red: that looks like a crash */
     return 1;
 }
+
+static int fails(const folders *f, const char *why, const char *do_this) { return not_shown(f, 1, why, do_this); }
 
 /* As wg_lens_load, of the drone flown now */
 static int load_lens(const folders *f, double size[2], wg_lens *out) { return wg_lens_load(f->data, wg_lens_flown(), size, out); }
@@ -123,7 +126,7 @@ static int get_ready(const folders *f, work *w, int ar_ours) {
     w->cost.debug = wg_setting("debug");
     const int found = load_lens(f, w->lens_size, &w->lens);
     w->no_lens = found <= 0;
-    if (w->no_lens) return fails(f, lens_first(found), "Open Calibrate lens");
+    if (w->no_lens) return not_shown(f, found < 0, lens_first(found), "Open Calibrate lens");
     w->panel = wg_panel_open();
     w->finder = wg_finder_open(1);
     w->search = wg_search_begin();

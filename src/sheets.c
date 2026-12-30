@@ -34,16 +34,18 @@ static int page(const char *run) {
     if (listening < 0) return fails("cannot offer a stream");
     if (tgc_write_long(tgc_join(ready, sizeof ready, run, TG_FILE_APP_READY), getpid()) < 0) return fails("cannot say that it is ready");
     const int fd = tg_stream_accept(listening, TG_PAGE_WAIT_MS);
-    if (fd < 0) return fails("no page came");
+    if (fd < 0 && errno != ETIMEDOUT) return fails("no page came");
+    if (fd < 0) { wg_log_info("sheets for the web app: no page came"); return -1; }
     unlink(ready);
     if (tg_stream_path(WG_APP, stream, sizeof stream) == 0) unlink(stream);
     return fd;
 }
 
-/* One line of the page, without its end. 0, or -1: it is gone, too slow, or says more than there can be. */
+/* One line of the page, without its end. 0; -1: it is gone, or too slow; -2: it says more than there can be. */
 static int hear(int fd, char *text, size_t max) {
     struct pollfd p = { fd, POLLIN, 0 };
-    for (size_t n = 0; poll(&p, 1, TG_PAGE_WAIT_MS) > 0;) {
+    size_t n = 0;
+    while (n < max - 1 && poll(&p, 1, TG_PAGE_WAIT_MS) > 0) {
         const ssize_t got = recv(fd, text + n, max - 1 - n, 0);
         if (got <= 0) break;
         n += (size_t)got;
@@ -51,13 +53,14 @@ static int hear(int fd, char *text, size_t max) {
         char *end = strchr(text, '\n');
         if (end) { *end = 0; return 0; }
     }
-    return -1;
+    return n < max - 1 ? -1 : -2;
 }
 
 static void say(int fd, int did, const char *file) {
     char line[64];
     const int n = snprintf(line, sizeof line, did == WG_CARD_SAVED ? "%s %s\n" : "%s\n", answers[did], file);
-    (did == WG_CARD_SAVED ? wg_log_info : wg_log_warning)("sheets for the web app: %.*s", n - 1, line);
+    const int fault = did == WG_CARD_FAILED || did == WG_CARD_NO_MEMORY || did == WRONG;         /* else saved, or it is about the user's card */
+    (fault ? wg_log_warning : wg_log_info)("sheets for the web app: %.*s", n - 1, line);
     send(fd, line, (size_t)n, MSG_NOSIGNAL);
 }
 
@@ -73,8 +76,10 @@ int main(void) {
     }
     const int fd = page(run);
     if (fd < 0) return 1;
-    if (hear(fd, text, sizeof text) < 0) {
-        wg_log_warning("sheets for the web app: the page went away");
+    const int heard = hear(fd, text, sizeof text);
+    if (heard < 0) {
+        if (heard == -1) wg_log_info("sheets for the web app: the page went away");
+        else wg_log_warning("sheets for the web app: the page says too much");
         return 1;
     }
     say(fd, wg_request_read(text, &course, &paper) < 0 ? WRONG : wg_sheets_save(&course, paper, file), file);

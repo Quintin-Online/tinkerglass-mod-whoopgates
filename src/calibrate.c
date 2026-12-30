@@ -124,7 +124,7 @@ static int run(tg_ui *ui, eye *e, const char *data, int *back) {
             *back = tg_ui_detail(ui, saved ? "Calibration is done" : "The lens could not be saved", saved ? "The lens is saved. You can fly the gates now.\n\nPress OK to go back to tinkerglass, put up the AprilTags and switch Show gates on. If it is on already, switch it off and on again." : "Is the storage full? Open Calibrate lens and try again.", saved ? 0 : 2) >= 0;
             return saved ? 0 : -1;
         }
-        wg_log_warning("the pictures do not tell the lens");
+        wg_log_info("the pictures do not tell the lens");
         int again = tg_ui_dialog(ui, "The pictures do not fit together", "Put the page up flat, hold the drone in one place in front of it and only turn it.", "Start again", "To tinkerglass", 0);
         *back = again == 0;
         if (again <= 0) return 0;

@@ -6,7 +6,7 @@
 #ifndef WHOOPGATES_LOG_H
 #define WHOOPGATES_LOG_H
 
-/* As printf, without the line's end. */
+/* As printf, without the line's end. Warnings and errors are faults of the mod or the goggles only: what the user does, or is to do, is told as information. */
 void wg_log_info(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void wg_log_warning(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void wg_log_error(const char *format, ...) __attribute__((format(printf, 1, 2)));

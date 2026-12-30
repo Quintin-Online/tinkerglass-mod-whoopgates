@@ -405,6 +405,8 @@ test("without a calibrated lens it says so over the picture, with DJI's AR servi
     p.g.press("OK");
     assert.equal(await p.g.ended(), 1);
     assert.deepEqual([p.pane, p.state].map(existsSync), [false, false]);
+    // one that is not calibrated yet is no fault, one that cannot be read is
+    assert.match(p.log(), new RegExp(` ${why.endsWith("first") ? "I" : "E"} whoopgates\\[\\d+\\] gates are not shown: ${why}\\n`));
   }
 });
 

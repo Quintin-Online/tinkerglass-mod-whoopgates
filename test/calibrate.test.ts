@@ -166,6 +166,7 @@ test("pictures that do not fit together are said not to, and can be taken anew",
   await g.shows("To tinkerglass");
   const told = log(g).join("\n");
   assert.match(told, /calibrate: Almost done/);
+  assert.match(told, / I whoopgates\[\d+\] the pictures do not tell the lens$/, "no fault of the mod");
   assert.match(told, /lens not told by \d+ pictures: off by \d+\.\d\d pixels, focal length sure to \d+\.\d %/);
   putVideo(g.root, VIDEO, wrong[0]);
   g.press("OK");
