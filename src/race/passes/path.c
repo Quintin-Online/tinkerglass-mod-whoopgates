@@ -16,7 +16,7 @@ int wg_path_sights(const wg_trail *t, const wg_sight *out[WG_TRAIL]) {
 
 int wg_path_end(const wg_trail *t, double at[2]) {
     const wg_sight *seen[WG_TRAIL];
-    double ms[WG_TRAIL], v[3][WG_TRAIL];
+    double ms[WG_TRAIL] = { 0 }, v[3][WG_TRAIL] = { 0 };
     wg_straight way[3];
     const int n = wg_path_sights(t, seen);
     for (int i = 0; i < n; i++) {

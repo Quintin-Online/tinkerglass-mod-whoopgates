@@ -163,7 +163,7 @@ static void errors(const double *p, double *e, const void *about) {
 /* the pages' poses through a guessed lens; how badly they fit, or -1 */
 static double guess(const wg_calibration *c, const wg_lens *l, double *p) {
     double sum = 0;
-    memcpy(p, &l->fx, sizeof *p * LENS);
+    memcpy(p, l, sizeof *l);
     for (int v = 0; v < c->n; v++) {
         wg_pose pose[2];
         double e[2];

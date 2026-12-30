@@ -32,7 +32,7 @@ static int came_from_outside(const wg_trail *t, const wg_sight *first) {
 /* When the drone was at the line, by the sights from one time to another; from there on. 0, or -1: they do not say. */
 static int by_sights(const wg_trail *t, int64_t from, int64_t to, double *ms) {
     const wg_sight *seen[WG_TRAIL];
-    double at[WG_TRAIL], mm[WG_TRAIL];
+    double at[WG_TRAIL] = { 0 }, mm[WG_TRAIL] = { 0 };
     wg_straight way;
     const int n = wg_trail_between(t, from, to, seen);
     for (int i = 0; i < n; i++) {

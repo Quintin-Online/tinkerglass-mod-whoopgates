@@ -30,7 +30,7 @@ struct wg_pane {
 
 /* The display is done with a frame, and with those pushed before it: the ones it skips it does not give back
  * (the Analog FPV mod's view/screen.c, on_pop). */
-static int back(void *inst, int8_t plane, void *frame, void *user) {
+static int back(void *inst, int8_t plane, const void *frame, void *user) {
     wg_pane *p = user;
     (void)inst; (void)plane;
     pthread_mutex_lock(&p->lock);
@@ -106,7 +106,8 @@ wg_pane *wg_pane_open(int w, int h, int place) {
     one.w = w;
     one.h = h;
     one.stride = (w * 4 + 255) & ~255;
-    if ((one.hal = wg_hal_load()) && layer_open(&one, place) == 0) return &one;
+    one.hal = wg_hal_load();
+    if (one.hal && layer_open(&one, place) == 0) return &one;
     wg_pane_close(&one);
     return NULL;
 }

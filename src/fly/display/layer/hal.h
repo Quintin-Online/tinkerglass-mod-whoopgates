@@ -24,10 +24,10 @@
 #define WG_FRAME_ROWS 0x4c
 #define WG_FRAME_BYTES 0x50
 #define WG_FRAME_PLANES 0xb0
-#define WG_FRAME(type, frame, at) (*(type *)(void *)((uint8_t *)(frame) + (at)))
+#define WG_FRAME(type, frame, at) (*(type *)((uint8_t *)(frame) + (at)))
 
 typedef struct { const char *name; void *attach, *detach, *rsv; } wg_hal_device;
-typedef int wg_hal_back(void *inst, int8_t plane, void *frame, void *user);
+typedef int wg_hal_back(void *inst, int8_t plane, const void *frame, void *user);
 typedef struct __attribute__((packed)) {
     uint8_t enable, whole_alpha, pre_blend, pad0;
     uint32_t whole_alpha_value;

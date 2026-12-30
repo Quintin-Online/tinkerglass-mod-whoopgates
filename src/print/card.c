@@ -2,7 +2,7 @@
 #include "print/card.h"
 
 #include <errno.h>
-#include <libgen.h>
+#include <string.h>
 #include <sys/stat.h>
 
 #include "text/write.h"
@@ -15,7 +15,10 @@ static int mounted(const char *card) {
     char above[TGC_PATH_MAX];
     struct stat on, under;
     wg_write(above, sizeof above, "%s", card);
-    return stat(card, &on) == 0 && stat(dirname(above), &under) == 0 && on.st_dev != under.st_dev;
+    char *const last = strrchr(above, '/');
+    if (!last) return 0;
+    *last = 0;
+    return stat(card, &on) == 0 && stat(above, &under) == 0 && on.st_dev != under.st_dev;
 }
 
 int wg_card_save(const char *card, const char *name, const char *bytes, size_t n) {

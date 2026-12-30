@@ -40,7 +40,7 @@ typedef struct { wg_panel *panel; wg_finder *finder; uint8_t *room; int w, h; } 
 
 /* What the camera sees now. As wg_calibration_see; -1 without a picture, -2 without memory. */
 static int look(eye *e, wg_calibration *c, wg_video *v) {
-    wg_mark mark[MARKS];
+    wg_mark mark[MARKS] = { 0 };
     if (wg_panel_look(e->panel, v) < 0) return -1;
     if (v->w != e->w || v->h != e->h) {         /* another picture size is another start */
         free(e->room);

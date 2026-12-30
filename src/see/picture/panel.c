@@ -27,7 +27,7 @@ struct wg_panel {
     wg_memory ranges;
     int refused;                /* the log was told of a picture outside them */
     int memory, next;
-    struct { uint64_t from; size_t size; const uint8_t *at; } map[MAPS];
+    struct { uint64_t from; size_t size; void *at; } map[MAPS];
     char regcfg[TEXT], plane[TEXT];
     int64_t asked;              /* when plane was read, ms; 0: not yet */
     int menus;                  /* the place of DJI's menus the log was told; 0: none */
@@ -128,7 +128,7 @@ int wg_panel_place(wg_panel *p) {
 }
 
 static void unmap(wg_panel *p, int i) {
-    if (p->map[i].at) munmap((void *)(uintptr_t)p->map[i].at, p->map[i].size);
+    if (p->map[i].at) munmap(p->map[i].at, p->map[i].size);
     p->map[i].at = NULL;
 }
 

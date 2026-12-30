@@ -24,7 +24,7 @@ static void blur(const float *from, float *to, int lines, int line, int n, int s
 /* In the mean everything that moves is blurred: what is not stands still. */
 static void sort_out(wg_still *s) {
     const float share = (float)fmin(fmax(s->way / MEAN_FROM - 1, 0), 1);
-    float across[WG_CELLS], round[WG_CELLS];
+    float across[WG_CELLS] = { 0 }, round[WG_CELLS] = { 0 };
     blur(s->mean, across, s->h, s->w, s->w, 1);
     blur(across, round, s->w, 1, s->h, s->w);
     for (int i = 0; i < s->w * s->h; i++) {
