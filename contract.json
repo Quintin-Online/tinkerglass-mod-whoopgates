@@ -18,7 +18,7 @@
     "marker_mm": 160,
     "$marker_top_mm": "from the paper's top edge to it",
     "marker_top_mm": 72,
-    "$openings_mm": "the openings of real gates, a size's in its place: NewBeeDrone Micro Race Gate 16.5 in (racedayquads.com), MultiGP Tiny Whoop class (multigp.com/?p=17105), Tiny Whoop Cube Gate V2 62 cm (tinywhoop.com)",
+    "$openings_mm": "the openings of real gates, a size's in its place: NewBeeDrone Micro Race Gate 16.5 in (racedayquads.com), MultiGP Whoop class (multigp.com/?p=17105), a cube gate of 62 cm (tinywhoop.com)",
     "openings_mm": [420, 483, 620],
     "$rgb": "a colour's in its place",
     "rgb": ["ff1e1e", "ff7808", "ffdc00", "14e63c", "1e6eff", "a028ff", "ff50b4"],
