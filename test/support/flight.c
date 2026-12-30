@@ -728,7 +728,7 @@ static void on_searched(void) {
 }
 
 /* The panel's memory is written anew all the time, by turns dark and bright, a row after the other. */
-static volatile int repainting;
+static atomic_int repainting;
 static void *on_repaint(void *memory) {
     for (int bright = 0; repainting; bright = !bright) for (int y = 0; y < 1080; y++) memset((uint8_t *)memory + y * 1536, bright ? 200 : 40, 1440);
     return NULL;
