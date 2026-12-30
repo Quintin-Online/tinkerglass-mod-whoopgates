@@ -131,6 +131,7 @@ On DJI Goggles 3, except where Goggles N3 is named.
 | A video from the Album while Show gates is on | **validated on hardware** after gates over a DJI O4's picture, with Show gates switched off and on again in between: `fly` waited without gates, the goggles' buttons worked afterwards, and Show gates switched off |
 | The tilt of a gate on the way in | host-tested in simulated pictures of both cameras; **validated on hardware** with both drones |
 | The Calibrate lens screen | host-tested; **validated on hardware** with both drones |
+| A lens for analog and one for digital, and Show gates using the one for the drone that is flown | host-tested; **validated on hardware** with both analog and digital: each calibrated once; digital was refused until it was calibrated, and back on analog the gates were shown without calibrating again |
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
 | Following and drawing in real time, two of three searches at half the picture's size | host-tested; **validated on hardware** with both drones: see Flight results |
 | AprilTags of the family tag36h10 | host-tested; **validated on hardware** with both drones: see Flight results |
@@ -169,7 +170,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3689 of 3691, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3703 of 3705, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|
