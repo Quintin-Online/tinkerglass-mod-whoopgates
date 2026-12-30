@@ -3,9 +3,9 @@
 
 #include <errno.h>
 #include <libgen.h>
-#include <stdio.h>
 #include <sys/stat.h>
 
+#include "text/write.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -14,7 +14,7 @@
 static int mounted(const char *card) {
     char above[TGC_PATH_MAX];
     struct stat on, under;
-    snprintf(above, sizeof above, "%s", card);
+    wg_write(above, sizeof above, "%s", card);
     return stat(card, &on) == 0 && stat(dirname(above), &under) == 0 && on.st_dev != under.st_dev;
 }
 

@@ -2,8 +2,9 @@
 #include "screens/gates/gates.h"
 
 #include <ctype.h>
-#include <stdio.h>
 #include <string.h>
+
+#include "text/write.h"
 
 #define ALIKE "Too many alike"           /* short: beside a longer one the title has no room */
 
@@ -12,21 +13,21 @@ enum { ROW_COUNT, ROW_GATES };
 
 /* a contract word as the screen shows it: "Green" */
 static void word(char *out, size_t n, int pick, int place) {
-    snprintf(out, n, "%s", wg_lists[pick].words[place]);
+    wg_write(out, n, "%s", wg_lists[pick].words[place]);
     out[0] = (char)toupper((unsigned char)out[0]);
 }
 
 static void show_list(wg_gates *g) {
     const wg_course *c = &g->course;
-    snprintf(g->title, sizeof g->title, "Design gates");
-    snprintf(g->value[ROW_COUNT], sizeof g->value[0], "%d", c->n);
+    wg_write(g->title, sizeof g->title, "Design gates");
+    wg_write(g->value[ROW_COUNT], sizeof g->value[0], "%d", c->n);
     g->rows[ROW_COUNT] = (tg_ui_item){ .label = "Number of gates", .value = g->value[ROW_COUNT], .kind = TG_ITEM_CHOICE };
     for (int i = 0; i < c->n; i++) {
         char w[WG_PICKS][12];
         for (int p = 0; p < WG_PICKS; p++) word(w[p], sizeof w[p], p, c->gate[i].pick[p]);
         char *looks = g->value[ROW_GATES + i];
-        snprintf(g->label[i], sizeof g->label[i], "Gate %d", i + 1);
-        snprintf(looks, sizeof g->value[0], "%s · %s · %s · %s", w[WG_SHAPE], w[WG_SIZE], w[WG_COLOUR], w[WG_SIDE]);
+        wg_write(g->label[i], sizeof g->label[i], "Gate %d", i + 1);
+        wg_write(looks, sizeof g->value[0], "%s · %s · %s · %s", w[WG_SHAPE], w[WG_SIZE], w[WG_COLOUR], w[WG_SIDE]);
         g->rows[ROW_GATES + i] = (tg_ui_item){ .label = g->label[i], .detail = looks, .kind = TG_ITEM_SUBMENU };
     }
     g->rows[ROW_GATES + c->n] = (tg_ui_item){ .label = "Print gates", .kind = TG_ITEM_SUBMENU };
@@ -34,7 +35,7 @@ static void show_list(wg_gates *g) {
 }
 
 static void show_gate(wg_gates *g) {
-    snprintf(g->title, sizeof g->title, "Gate %d", g->open + 1);
+    wg_write(g->title, sizeof g->title, "Gate %d", g->open + 1);
     for (int p = 0; p < WG_PICKS; p++) {
         word(g->value[p], sizeof g->value[p], p, g->course.gate[g->open].pick[p]);
         g->rows[p] = (tg_ui_item){ .label = wg_lists[p].label, .value = g->value[p], .kind = TG_ITEM_CHOICE };

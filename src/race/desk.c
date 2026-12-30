@@ -3,7 +3,6 @@
 
 #include <errno.h>
 #include <pthread.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -12,6 +11,7 @@
 #include "log/log.h"
 #include "race/track/saved.h"
 #include "screens/shared/menu.h"
+#include "text/write.h"
 #include "tgc.h"
 
 #define LOOK_MS 100             /* a switch is heard, and the menu seen, after so long at most */
@@ -94,7 +94,7 @@ wg_desk *wg_desk_open(const char *folder, wg_route *saved, wg_records *records) 
     if (!d) return NULL;
     if (wg_route_load(folder, saved) < 0) wg_log_warning("the saved track cannot be read");
     if (wg_records_load(folder, records) < 0) wg_log_warning("the saved records cannot be read");
-    snprintf(d->folder, sizeof d->folder, "%s", folder);
+    wg_write(d->folder, sizeof d->folder, "%s", folder);
     pthread_condattr_t clock;
     pthread_condattr_init(&clock);
     pthread_condattr_setclock(&clock, CLOCK_MONOTONIC);

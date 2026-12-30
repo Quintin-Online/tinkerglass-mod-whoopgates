@@ -7,7 +7,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 #include <signal.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -32,6 +31,7 @@
 #include "screens/shared/notice.h"
 #include "see/picture/panel.h"
 #include "see/swing/swing.h"
+#include "text/write.h"
 #include "tgc.h"
 
 #define CRASH_S 2
@@ -173,7 +173,7 @@ static void draw_all(work *w, const wg_video *v, int64_t now) {
 static void say_on(const folders *f, const wg_racing *r) {
     char track[48];
     const int gates = wg_racing_gates(r);
-    snprintf(track, sizeof track, "Track with %d gate%s", gates, gates == 1 ? "" : "s");
+    wg_write(track, sizeof track, "Track with %d gate%s", gates, gates == 1 ? "" : "s");
     if (wg_racing_needs_track(r)) wg_status_say(f->status, "amber", "No track yet", "Switch Learn track on and fly the track once", 0);
     else if (wg_racing_learning(r)) wg_status_say(f->status, "green", "Learning the track", "Fly through all gates once, then through the first one again", 0);
     else wg_status_say(f->status, "green", "On", gates ? track : "Looking for the gates' AprilTags", 0);

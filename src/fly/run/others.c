@@ -12,6 +12,7 @@
 
 #include "log/log.h"
 #include "log/long_line.h"
+#include "text/write.h"
 #include "tgc.h"
 
 #define MOST 2048               /* more than the goggles have threads, 40 bytes each */
@@ -25,7 +26,7 @@ static int thread_of(int pid, int tid, thread *out) {
     char path[TGC_PATH_MAX], name[64], text[1024];
     long user, system;
     int policy;
-    snprintf(name, sizeof name, "/proc/%d/task/%d/stat", pid, tid);
+    wg_write(name, sizeof name, "/proc/%d/task/%d/stat", pid, tid);
     if (tgc_read(tgc_path(path, sizeof path, name), text, sizeof text) < 0) return -1;
     const char *from = strchr(text, '('), *to = strrchr(text, ')');
     if (!from || !to) return -1;
@@ -34,7 +35,8 @@ static int thread_of(int pid, int tid, thread *out) {
     out->pid = pid;
     out->tid = tid;
     out->ticks = user + system;
-    snprintf(out->name, sizeof out->name, "%.*s", (int)(to - from - 1), from + 1);
+    const int all = (int)(to - from - 1), most = (int)sizeof out->name - 1;
+    wg_write(out->name, sizeof out->name, "%.*s", all < most ? all : most, from + 1);
     return policy == SCHED_FIFO || policy == SCHED_RR ? 0 : -1;
 }
 
@@ -46,7 +48,7 @@ static int next_of(DIR *d) {
 
 static void threads_of(wg_others *o, int pid) {
     char path[TGC_PATH_MAX], name[32];
-    snprintf(name, sizeof name, "/proc/%d/task", pid);
+    wg_write(name, sizeof name, "/proc/%d/task", pid);
     DIR *d = opendir(tgc_path(path, sizeof path, name));
     if (!d) return;
     for (int tid; o->n < MOST && (tid = next_of(d));) o->n += thread_of(pid, tid, &o->at[o->n]) == 0;

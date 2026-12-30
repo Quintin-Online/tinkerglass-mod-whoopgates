@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "text/write.h"
+
 /* Objects 1 to 3 are the catalog, the page tree and the font; each page is one followed by its content. */
 #define FIRST_PAGE 4
 #define LENGTH_DIGITS 10
@@ -66,7 +68,7 @@ static void end_page(wg_pdf *p) {
     p->height = 0;
     if (p->failed) return;
     char digits[LENGTH_DIGITS + 1];
-    snprintf(digits, sizeof digits, "%0*u", LENGTH_DIGITS, (unsigned)(p->n - p->stream_at - 1));   /* its last line's end is not its own */
+    wg_write(digits, sizeof digits, "%0*u", LENGTH_DIGITS, (unsigned)(p->n - p->stream_at - 1));   /* its last line's end is not its own */
     memcpy(p->buf + p->length_at, digits, LENGTH_DIGITS);
     put(p, "endstream\nendobj\n");
 }

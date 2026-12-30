@@ -62,6 +62,11 @@ test("a thread's name is told as it is, whatever is in it", () => {
   assert.match(told([10, 10, "100%d %s", 100, 130, 40, 1]), /^real-time threads, ms\/s: 100%d %s 40 \d+; may use/);
 });
 
+test("of a long name the first 16 characters are told, and nothing else is said", () => {
+  for (const [name, is] of [["exactly16letters", "exactly16letters"], ["kworker/u9:2-events_unbound", "kworker/u9:2-eve"]])
+    assert.match(told([10, 10, name, 100, 130, 40, 1]), new RegExp(`^real-time threads, ms/s: ${is} 40 \\d+; may use [^\\n]*$`));
+});
+
 test("a thread whose line is cut short is left out", () => {
   assert.match(told([10, 10, "cut) S 0\n", 0, 90, 40, 1]), /^real-time threads, ms\/s: none; may use/);
 });

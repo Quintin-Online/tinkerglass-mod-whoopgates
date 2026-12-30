@@ -2,33 +2,34 @@
 #include "race/told.h"
 
 #include <math.h>
-#include <stdio.h>
+
+#include "text/write.h"
 
 #define LONGEST 599999.0        /* hundredths of a second: 99:59.99 */
 
 void wg_tell(wg_told *t, const char *label, int tone) {
-    snprintf(t->label, sizeof t->label, "%s", label);
+    wg_write(t->label, sizeof t->label, "%s", label);
     t->tone = tone;
 }
 
 void wg_tell_count(wg_told *t, const char *label, int count, int tone) {
     wg_tell(t, label, tone);
-    snprintf(t->value, sizeof t->value, "%d", count);
+    wg_write(t->value, sizeof t->value, "%d", count);
 }
 
 void wg_tell_gates(wg_told *t, const char *label, int gates, int tone) {
     wg_tell(t, label, tone);
-    snprintf(t->value, sizeof t->value, "%d GATE%s", gates, gates == 1 ? "" : "S");
+    wg_write(t->value, sizeof t->value, "%d GATE%s", gates, gates == 1 ? "" : "S");
 }
 
 static unsigned whole(double hundredths) { return (unsigned)fmin(fmax(hundredths, 0), LONGEST); }
 
-static void write_seconds(wg_told *t, unsigned all) { snprintf(t->value, sizeof t->value, "%u.%02u", all / 100, all % 100); }
+static void write_seconds(wg_told *t, unsigned all) { wg_write(t->value, sizeof t->value, "%u.%02u", all / 100, all % 100); }
 
 /* hundredths of a second; minutes only when there are any */
 static void write_time(wg_told *t, double hundredths) {
     const unsigned all = whole(hundredths), min = all / 6000 % 100;
-    if (min) snprintf(t->value, sizeof t->value, "%u:%02u.%02u", min, all / 100 % 60, all % 100);
+    if (min) wg_write(t->value, sizeof t->value, "%u:%02u.%02u", min, all / 100 % 60, all % 100);
     else write_seconds(t, all);
 }
 

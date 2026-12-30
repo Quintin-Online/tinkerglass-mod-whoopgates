@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fly/run/switch.h"
 
-#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
+#include "text/write.h"
 #include "tg_status.h"
 #include "tgc.h"
 
@@ -14,7 +14,7 @@
 static void boot(char *out, size_t n) {
     char path[TGC_PATH_MAX], id[64];
     out[0] = 0;
-    if (tgc_read(tgc_path(path, sizeof path, "/proc/sys/kernel/random/boot_id"), id, sizeof id) > 0) snprintf(out, n, "boot=%s", id);
+    if (tgc_read(tgc_path(path, sizeof path, "/proc/sys/kernel/random/boot_id"), id, sizeof id) > 0) wg_write(out, n, "boot=%s", id);
 }
 
 pid_t wg_switch_running(const char *file) {

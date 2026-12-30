@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stdio.h>
 
+#include "text/write.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -32,6 +33,6 @@ int wg_store_save(const char *folder, const char *name, const int numbers[], int
     char file[TGC_PATH_MAX], text[TG_GATE_MAX * NUMBER_TEXT] = "";
     int at = 0;
     for (int i = 0; i < n; i++) at += snprintf(text + at, sizeof text - (size_t)at, i ? " %d" : "%d", numbers[i]);
-    snprintf(text + at, sizeof text - (size_t)at, "\n");
+    wg_write(text + at, sizeof text - (size_t)at, "\n");
     return tgc_write_str(tgc_join(file, sizeof file, folder, name), text);
 }

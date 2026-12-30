@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "screens/gates/generate.h"
 
-#include <stdio.h>
-
 #include "print/card.h"
 #include "print/save.h"
 #include "print/sheet.h"
 #include "screens/gates/frame.h"
+#include "text/write.h"
 #include "tg_whoopgates_contract.h"
 
 enum { ROW_PAPER, ROW_SAVE, ROWS };
@@ -22,7 +21,7 @@ static const struct { const char *title, *text; int tone; } NO_SHEETS[] = {
 /* The sheets are on the card: how to get them from there. */
 static int saved(tg_ui *ui, const char *name) {
     char text[200];
-    snprintf(text, sizeof text, "Saved as %s/%s. Take the card out and print the file from a computer, or download it with the AirDrop mod.", TG_CARD_FOLDER, name);
+    wg_write(text, sizeof text, "Saved as %s/%s. Take the card out and print the file from a computer, or download it with the AirDrop mod.", TG_CARD_FOLDER, name);
     return tg_ui_detail(ui, "Print all pages at 100 % size", text, 0);
 }
 

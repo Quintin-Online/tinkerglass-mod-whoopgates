@@ -2,12 +2,12 @@
 #include "screens/lens/guide.h"
 
 #include <math.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "draw/neon.h"
 #include "lens/calibrate.h"
 #include "screens/lens/drone.h"
+#include "text/write.h"
 
 #define CARD_W 980
 #define CARD_H 190
@@ -91,7 +91,7 @@ static void foot(tg_ui *ui, int x, int right, int y, const wg_guide *g, uint32_t
     const int done = __builtin_popcount(g->seen), mid = tg_ui_line_height(ui, TG_FONT_SMALL) / 2;
     char count[24];
     for (int i = 0; i < WG_PARTS; i++) tg_ui_rect(ui, x + i * (PIP_W + 6), y + mid - PIP_H / 2, PIP_W, PIP_H, 5, i < done ? TG_UI_DOT_GREEN : DIM);
-    snprintf(count, sizeof count, "%d of %d", done, WG_PARTS);
+    wg_write(count, sizeof count, "%d of %d", done, WG_PARTS);
     tg_ui_text(ui, TG_FONT_SMALL, x + WG_PARTS * (PIP_W + 6) + 14, y, count, ink);
     tg_ui_text(ui, TG_FONT_SMALL, right - tg_ui_text_width(ui, TG_FONT_SMALL, back), y, back, tg_ui_color(ui, TG_PAL_MUTED));
 }

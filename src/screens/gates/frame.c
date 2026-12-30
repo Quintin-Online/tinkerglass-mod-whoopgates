@@ -2,10 +2,10 @@
 #include "screens/gates/frame.h"
 
 #include <stddef.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "screens/gates/preview.h"
+#include "text/write.h"
 
 /* The free part of the popup's card below four rows, above the line that tells the keys (device/lib/ui/draw.c, pane_draw). */
 #define GATE_X 690
@@ -35,7 +35,7 @@ static void show_gate(tg_ui *ui, const wg_course *course, int i) {
 void wg_frame_show(tg_ui *ui, const wg_frame *f) {
     const tg_ui_tab tab = { .label = "Gates", .icon = TG_ICON_SETTINGS };
     char hint[48];
-    snprintf(hint, sizeof hint, "BACK  %s", f->back);
+    wg_write(hint, sizeof hint, "BACK  %s", f->back);
     const tg_ui_screen screen = {
         .tabs = &tab, .ntabs = 1, .focus = 1, .dim_rail = 1,
         .head = { .title = f->title, .note = f->note, .note_failed = 1, .status = "" },
