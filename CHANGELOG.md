@@ -6,6 +6,7 @@
 - Three seconds after a game of Time Attack or Chase the Gates FLY GATE 1 TO RESTART is told over the picture for a second. From then on a flight through the first gate begins the next game, before from five seconds on. In Time Attack the first gate has its number from the same moment until the next game begins, also with Gate numbers off.
 - Time Attack and Chase the Gates take 30, 60 or 90 seconds, as chosen in Time; 60 as before when nothing is chosen.
 - The mod is no longer beta.
+- A new picture for the marketplace and the README.
 - 765 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
 
 # 0.2.6
