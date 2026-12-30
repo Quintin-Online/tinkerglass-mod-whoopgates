@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fly/display/drawn/looks.h"
 
-#include <stdio.h>
-
 #include "draw/box.h"
 #include "draw/text.h"
+#include "text/write.h"
 
 /* How it looks. Pixels; a line is what a text stands on, from the box's top */
 #define STYLE WG_SLANTED
@@ -68,7 +67,7 @@ static int put(const frame *f, const char *text, int x, int line, int high, uint
 
 static void draw_next(const frame *f, const wg_told *next, int line) {
     char gate[24];
-    snprintf(gate, sizeof gate, "GATE %s", next->value);
+    wg_write(gate, sizeof gate, "GATE %s", next->value);
     const int bad = next->tone == WG_BAD, x = GAP + put(f, next->label, INDENT, line, NEXT_HIGH, bad ? value_rgb[WG_BAD] : LABEL_RGB);
     if (next->value[0]) put(f, gate, x, line, fit(gate, GATE_HIGH, END - x), bad ? value_rgb[WG_BAD] : BAR_RGB);
 }
@@ -76,7 +75,7 @@ static void draw_next(const frame *f, const wg_told *next, int line) {
 /* What a box is about. */
 static void draw_head(const frame *f, const wg_told *t, uint32_t rgb) {
     char text[32];
-    snprintf(text, sizeof text, "%s %s", t->label, t->value);
+    wg_write(text, sizeof text, "%s %s", t->label, t->value);
     put(f, text, INDENT, HEAD_LINE, fit(text, HEAD_HIGH, WIDE - INDENT), rgb);
 }
 

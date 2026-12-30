@@ -2,6 +2,7 @@
 #include "see/markers/hold.h"
 
 #include <math.h>
+#include <stddef.h>
 
 #define N WG_HOLD_CELLS
 #define ROUND 1.5               /* sides of the marker: its white edge is part of what it looks like */
@@ -22,7 +23,7 @@ static void cells(const wg_part *p, double left, double top, double cell, int n,
     int at[WIDE];
     for (int i = 0; i < n; i++) at[i] = (int)fmin(fmax(left + i * cell, 0), p->w - 1);
     for (int j = 0; j < n; j++) {
-        const uint8_t *row = p->px + (int)fmin(fmax(top + j * cell, 0), p->h - 1) * p->w;
+        const uint8_t *row = p->px + (ptrdiff_t)fmin(fmax(top + j * cell, 0), p->h - 1) * p->w;
         for (int i = 0; i < n; i++) out[j * n + i] = row[at[i]];
     }
 }
@@ -83,7 +84,7 @@ static void try_all(const wg_held *h, const wg_part *p, double x, double y, doub
         cells(p, left, top, cell, WIDE, now);
         for (int j = 0; b + j * THIRDS <= 2 * STEPS; j++) for (int i = 0; a + i * THIRDS <= 2 * STEPS; i++) {
             if (!inside(p, left + i * FOURTHS * cell, top + j * FOURTHS * cell, cell)) continue;
-            better(best, x + (a + i * THIRDS - STEPS) * step, y + (b + j * THIRDS - STEPS) * step, side, alike(h, now + (j * WIDE + i) * FOURTHS, WIDE));
+            better(best, x + (a + i * THIRDS - STEPS) * step, y + (b + j * THIRDS - STEPS) * step, side, alike(h, now + (ptrdiff_t)(j * WIDE + i) * FOURTHS, WIDE));
         }
     }
 }
@@ -96,7 +97,7 @@ void wg_hold_keep(wg_held *h, const wg_part *p, const double corner[4][2]) {
     int64_t sum = 0, squares = 0;
     for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) h->corner[i][k] = corner[i][k];
     cells(p, left, top, cell, N, now);
-    for (int i = 0; i < N * N; i++) { sum += now[i]; squares += now[i] * now[i]; }
+    for (int i = 0; i < N * N; i++) { sum += now[i]; squares += (int64_t)now[i] * now[i]; }
     const float all = inside(p, left, top, cell) ? apart(sum, squares) : 0;
     h->known = all > 0;
     for (int i = 0; h->known && i < N * N; i++) h->cell[i] = (int16_t)lrintf(((float)now[i] - (float)sum / (N * N)) / all * ONE);

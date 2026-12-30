@@ -21,9 +21,10 @@ test("the page has Show gates first, then what is set up once, the status, and t
   assert.deepEqual(shown.sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0)).map((e) => e.label), ["Show gates", "Design gates", "Calibrate lens"]);
   assert.equal(m.menu?.find((e) => e.kind !== "hidden")?.label, "Show gates", "its row on Home");
   assert.equal(m.page?.status, true);
-  assert.deepEqual(Object.values(m.config ?? {}).map((c) => [c.label, c.default, "live" in c && c.live]), [["Game", "Off", true], ["Laps", "3", true], ["Gate numbers", false, true], ["Learn track", false, true], ["Debug log", false, true]]);
+  assert.deepEqual(Object.values(m.config ?? {}).map((c) => [c.label, c.default, "live" in c && c.live]), [["Game", "Off", true], ["Laps", "3", true], ["Time", "60", true], ["Gate numbers", false, true], ["Learn track", false, true], ["Debug log", false, true]]);
   assert.deepEqual(m.config?.game.options, ["Off", "Practice", "Race", "Time Attack", "Chase the Gates"]);
   assert.deepEqual([m.config?.laps.options, m.config?.laps.when], [["3", "5", "10"], { game: "Race" }], "Laps shows for a race only");
+  assert.deepEqual([m.config?.time.options, m.config?.time.when], [["30", "60", "90"], { game: ["Time Attack", "Chase the Gates"] }], "Time shows for the games against the clock only");
 });
 
 test("all programs are compiled with the same flags, which the tests take from the first", () => {
@@ -39,4 +40,11 @@ test("it needs no other mod", () => {
 test("the licence and the notices of what is in the programs are in the package", () => {
   assert.deepEqual(validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))).assets, ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"]);
   for (const file of ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"]) assert.ok(readFileSync(join(ROOT, file)).length > 100, file);
+});
+
+test("it is stable, and the change log and the README say the same version and status", () => {
+  const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))), text = (name: string) => readFileSync(join(ROOT, name), "utf8");
+  assert.equal(m.maturity, "stable");
+  assert.equal(text("CHANGELOG.md").split("\n")[0], `# ${m.version}`);
+  assert.ok(text("README.md").includes(`**Status: ${m.maturity}.**`));
 });

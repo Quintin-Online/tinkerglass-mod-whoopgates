@@ -8,9 +8,9 @@
   "sdk": "^1.6.0",
   "id": "whoopgates",
   "name": "Whoop Gates",
-  "version": "0.2.6",
-  "summary": "Virtual AR racing gates for tiny whoops: print an AprilTag for each gate, calibrate the drone lens and fly through it in the goggles.",
-  "description": "Set up the gates on the goggles: how many, and each one's shape, size, colour and side. The goggles make a PDF with an AprilTag for each gate and a lens calibration page and save it on the microSD card. Send it over Wi-Fi with the AirDrop mod, or copy it from the microSD card to your computer yourself, and print it. Calibrate the lens with the last page, and again for another drone camera: the screen shows you how to turn the drone. Then put up the AprilTags and switch Show gates on: each gate is drawn over the video beside, above or below its AprilTag, turned as the AprilTag is seen. The AprilTag says what its gate looks like, so the goggles save no gates. Fly the gates once and the goggles learn them as a track: race over it for 3, 5 or 10 laps, or play Time Attack and Chase the Gates, 60 seconds against the clock.",
+  "version": "1.0.0",
+  "summary": "Virtual AR racing gates for whoops: print an AprilTag for each gate, calibrate the drone lens and fly through it in the goggles.",
+  "description": "Set up the gates on the goggles: how many, and each one's shape, size, colour and side. The goggles make a PDF with an AprilTag for each gate and a lens calibration page and save it on the microSD card. Send it over Wi-Fi with the AirDrop mod, or copy it from the microSD card to your computer yourself, and print it. Calibrate the lens with the last page, once with analog and once with digital: the screen shows you how to turn the drone. Then put up the AprilTags and switch Show gates on: each gate is drawn over the video beside, above or below its AprilTag, turned as the AprilTag is seen. The AprilTag says what its gate looks like, so the goggles save no gates. Fly the gates once and the goggles learn them as a track: race over it for 3, 5 or 10 laps, or play Time Attack and Chase the Gates, 30, 60 or 90 seconds against the clock.",
   "images": ["docs/screenshots/gate.jpg"],
   "authors": [
     {
@@ -23,7 +23,7 @@
     "source": "https://github.com/Quintin-Online/tinkerglass-mod-whoopgates",
     "issues": "https://github.com/Quintin-Online/tinkerglass-mod-whoopgates/issues"
   },
-  "maturity": "beta",
+  "maturity": "stable",
   "default": false,
   "requires": {
     "core.menu": "^1.0.0",
@@ -36,7 +36,7 @@
       "default": "Off",
       "options": ["Off", "Practice", "Race", "Time Attack", "Chase the Gates"],
       "live": true,
-      "help": "Race times your laps over the saved track: it starts at the first gate and ends there after its last lap; Practice has no end. Time Attack: close this menu, and after 3, 2, 1, GO fly through as many gates as you can in 60 seconds. Chase the Gates: the same, but each time through the gate that is told. Five seconds after the end or later the first gate begins the next game. Without a saved track fly through all gates once first, and then through the first one again: the goggles learn it."
+      "help": "Race times your laps over the saved track: it starts at the first gate and ends there after its last lap; Practice has no end. Time Attack: close this menu, and after 3, 2, 1, GO fly through as many gates as you can before the time is up. Chase the Gates: the same, but each time through the gate that is told. From three seconds after the end the first gate begins the next game. Without a saved track fly through all gates once first, and then through the first one again: the goggles learn it."
     },
     "laps": {
       "type": "enum",
@@ -46,6 +46,15 @@
       "live": true,
       "when": { "game": "Race" },
       "help": "How many laps a race has. Another number begins a new race."
+    },
+    "time": {
+      "type": "enum",
+      "label": "Time",
+      "default": "60",
+      "options": ["30", "60", "90"],
+      "live": true,
+      "when": { "game": ["Time Attack", "Chase the Gates"] },
+      "help": "How many seconds a game has. Another number begins a new game."
     },
     "numbers": {
       "type": "bool",
@@ -70,11 +79,12 @@
     }
   },
   "capabilities": [
-    "saves the calibrated lens, the race track and the records of its games in its data folder; what the gates look like is not saved, their AprilTags say it",
+    "saves the calibrated lenses, one for analog and one for digital, the race track and the records of its games in its data folder; what the gates look like is not saved, their AprilTags say it",
     "switches its setting Learn track off when the track is learned",
     "writes the sheets to print to the folder DCIM/WhoopGates on the microSD card, only when you choose Save to microSD, or Save to goggles on the mod's page in the web app",
     "reads the picture on the display from memory (/dev/mem, opened for reading only) while Calibrate lens is open or Show gates is on, only when all of it is memory by /proc/iomem; it never writes there",
     "draws on the overlay layer (GFX1) while Show gates is on: stops DJI's AR service then (the property dji.arhome_service) and starts it again after, also when the program itself crashes; if it was killed, its next run or a restart of the goggles does; DJI's menus and signs are on top, but switched on again after it was off, the gates are on top of them until the goggles restart; over an open window of tinkerglass no gates, numbers or words are drawn, only the boxes with the times",
+    "looks whether the Analog FPV mod is running, to choose the lens; it changes nothing there",
     "looks ten times a second at its settings, and in tinkerglass's file whether one of its windows is open and where, while Show gates is on",
     "searches the picture for AprilTags while Show gates is on: 10 % of one processor core with analog and 24 % with a DJI O4 Wide in flight, limited to 40 %, besides following the known ones and drawing",
     "keeps two small files in its run folder while Show gates is on: that it runs, and its status, which stays when it ends because of a problem",
@@ -152,6 +162,7 @@
         "src": [
           "src/sheets.c",
           "src/log/*.c",
+          "src/text/*.c",
           "src/print/*.c",
           "src/course/*.c",
           "third_party/napa/napa_core.c"

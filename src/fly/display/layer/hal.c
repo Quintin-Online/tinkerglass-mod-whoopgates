@@ -30,10 +30,17 @@ const wg_hal *wg_hal_load(void) {
         wg_log_error("no display library: %s", dlerror());
         return NULL;
     }
-    for (size_t i = 0; i < sizeof CALLS / sizeof *CALLS; i++)
-        if (!(*(void **)(void *)((char *)&hal + CALLS[i].at) = find(lib, CALLS[i].name))) return NULL;
-    if (!(devices[0].attach = find(lib, "duss_hal_attach_ion_mem")) || !(devices[0].detach = find(lib, "duss_hal_detach_ion_mem")) ||
-        !(devices[1].attach = find(lib, "duss_hal_attach_disp")) || !(devices[1].detach = find(lib, "duss_hal_detach_disp"))) return NULL;
+    for (size_t i = 0; i < sizeof CALLS / sizeof *CALLS; i++) {
+        void **const call = (void **)((char *)&hal + CALLS[i].at);
+        *call = find(lib, CALLS[i].name);
+        if (!*call) return NULL;
+    }
+    void **const its[] = { &devices[0].attach, &devices[0].detach, &devices[1].attach, &devices[1].detach };
+    static const char *const names[] = { "duss_hal_attach_ion_mem", "duss_hal_detach_ion_mem", "duss_hal_attach_disp", "duss_hal_detach_disp" };
+    for (int i = 0; i < 4; i++) {
+        *its[i] = find(lib, names[i]);
+        if (!*its[i]) return NULL;
+    }
     int r = hal.initialize(devices);
     if (r) wg_log_error("the display library does not start: %d", r);
     started = !r;

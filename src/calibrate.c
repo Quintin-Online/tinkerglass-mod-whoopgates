@@ -10,6 +10,7 @@
 
 #include "app.h"
 #include "lens/calibrate.h"
+#include "lens/flown.h"
 #include "lens/keep.h"
 #include "log/log.h"
 #include "log/long_line.h"
@@ -39,7 +40,7 @@ typedef struct { wg_panel *panel; wg_finder *finder; uint8_t *room; int w, h; } 
 
 /* What the camera sees now. As wg_calibration_see; -1 without a picture, -2 without memory. */
 static int look(eye *e, wg_calibration *c, wg_video *v) {
-    wg_mark mark[MARKS];
+    wg_mark mark[MARKS] = { 0 };
     if (wg_panel_look(e->panel, v) < 0) return -1;
     if (v->w != e->w || v->h != e->h) {         /* another picture size is another start */
         free(e->room);
@@ -82,7 +83,7 @@ static void show_taken(tg_ui *ui, const wg_video *v, const wg_calibration *c, un
 static void show_todo(tg_ui *ui, const wg_video *v, const wg_calibration *c, int todo, progress *p) {
     if (tgc_mono_ms() - p->fresh_ms > FRESH_MS) p->fresh = 0;
     const wg_guide now = { c->seen, p->fresh, c->next, todo, todo == WG_CLOSER || todo == WG_FURTHER ? c->distance_pct : 0 };
-    if (memcmp(&now, &p->shown, sizeof now)) show(ui, v, &now, now.todo == p->shown.todo && now.distance_pct == p->shown.distance_pct);
+    if (memcmp(&now, &p->shown, sizeof now) != 0) show(ui, v, &now, now.todo == p->shown.todo && now.distance_pct == p->shown.distance_pct);
     p->shown = now;
 }
 
@@ -109,6 +110,15 @@ static int pictures(tg_ui *ui, eye *e, wg_calibration *c, wg_lens *lens) {
     }
 }
 
+/* As the lens of the drone flown now. Whether it is saved */
+static int save(const char *data, const wg_calibration *c, const wg_lens *lens) {
+    const char *const which = wg_lens_flown();
+    const int saved = wg_lens_save(data, which, c->w, c->h, lens) == 0;
+    if (saved) wg_log_info("the %s lens is saved", which);
+    else wg_log_error_why("the %s lens cannot be saved", which);
+    return saved;
+}
+
 /* 0, or -1 when it fails. back: whether the user goes back to the console. */
 static int run(tg_ui *ui, eye *e, const char *data, int *back) {
     static wg_calibration c;
@@ -119,11 +129,11 @@ static int run(tg_ui *ui, eye *e, const char *data, int *back) {
         if (done == -1) return -1;
         if (done == 0 || done == -3) return 0;
         if (done == 1) {
-            int saved = wg_lens_save(data, c.w, c.h, &lens) == 0;
+            const int saved = save(data, &c, &lens);
             *back = tg_ui_detail(ui, saved ? "Calibration is done" : "The lens could not be saved", saved ? "The lens is saved. You can fly the gates now.\n\nPress OK to go back to tinkerglass, put up the AprilTags and switch Show gates on. If it is on already, switch it off and on again." : "Is the storage full? Open Calibrate lens and try again.", saved ? 0 : 2) >= 0;
             return saved ? 0 : -1;
         }
-        wg_log_warning("the pictures do not tell the lens");
+        wg_log_info("the pictures do not tell the lens");
         int again = tg_ui_dialog(ui, "The pictures do not fit together", "Put the page up flat, hold the drone in one place in front of it and only turn it.", "Start again", "To tinkerglass", 0);
         *back = again == 0;
         if (again <= 0) return 0;

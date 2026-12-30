@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fly/run/first.h"
 
-#include <errno.h>
 #include <sched.h>
-#include <string.h>
 #include <sys/resource.h>
 
 #include "log/log.h"
 #include "tgc.h"
 
-#define NICE -10                /* setpriority(2): 0 is usual, less comes earlier */
+#define NICE (-10)              /* setpriority(2): 0 is usual, less comes earlier */
 #define REST_MS 1
 
 /* The goggles' other programs keep all four cores busy: in a flight of 2026-12-26 a picture with a gate took about 29 ms, a third of it work, and pictures come every 17 ms.
@@ -22,8 +20,8 @@ static int real_time(void) {
 
 void wg_come_first(void) {
     if (real_time() == 0) { wg_log_info("following the gates comes first: real-time"); return; }
-    wg_log_warning("following the gates is not real-time: %s", strerror(errno));
-    if (setpriority(PRIO_PROCESS, 0, NICE) < 0) wg_log_warning("following the gates waits its turn: %s", strerror(errno));
+    wg_log_warning_why("following the gates is not real-time");
+    if (setpriority(PRIO_PROCESS, 0, NICE) < 0) wg_log_warning_why("following the gates waits its turn");
 }
 
 void wg_rest(void) { tgc_sleep_ms(REST_MS); }

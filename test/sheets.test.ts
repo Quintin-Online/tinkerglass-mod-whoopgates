@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { connect, type Socket } from "node:net";
 import { constants } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import device from "../../../contract/device.json" with { type: "json" };
 import { linuxC } from "../../../host/testing.ts";
 import { tmpDir } from "../../../host/leftovers.ts";
@@ -51,6 +52,8 @@ function goggles(env: Record<string, string> = {}, slot = card) {
   return { client, there, run: join(run, mod.id) };
 }
 
+const logOf = (g: Goggles) => textOf(join(g.root, device.paths.log, device.files.log));
+
 test("the goggles save the sheets the page asks for, the same as Print gates on the goggles makes", async () => {
   for (const paper of contract.paper.names) {
     const { client, there, run } = goggles();
@@ -69,10 +72,12 @@ test("as many gates as there can be are saved too", async () => {
 
 test("the page says why nothing was saved", async () => {
   const empty = mkdtempSync(join(TMP, "slot-"));
-  for (const [env, slot, says] of [[{}, empty, /No microSD card/], [{ FAULT_FSYNC: String(constants.errno.ENOSPC), FAULT_FSYNC_OF: contract.card.folder }, card, /card is full/],
-    [{ FAULT_FSYNC: String(constants.errno.EIO), FAULT_FSYNC_OF: contract.card.folder }, card, /could not be written/], [{ FAULT_REALLOC: "1" }, card, /Not enough memory/]] as const) {
-    const said = await save(goggles(env, slot).client, gates(LOOKS), "A4");
+  for (const [env, slot, says, level] of [[{}, empty, /No microSD card/, "I"], [{ FAULT_FSYNC: String(constants.errno.ENOSPC), FAULT_FSYNC_OF: contract.card.folder }, card, /card is full/, "I"],
+    [{ FAULT_FSYNC: String(constants.errno.EIO), FAULT_FSYNC_OF: contract.card.folder }, card, /could not be written/, "W"], [{ FAULT_REALLOC: "1" }, card, /Not enough memory/, "W"]] as const) {
+    const { client, there } = goggles(env, slot), said = await save(client, gates(LOOKS), "A4");
     assert.match("problem" in said ? said.problem : "saved", says);
+    assert.equal(/ (.) whoopgates\[\d+\] sheets for the web app: /.exec(logOf(there.program!))?.[1], level, `${says}: a fault, or only the card`);
+    assert.doesNotMatch(logOf(there.program!), /\n\n/);
     assert.deepEqual(readdirSync(slot === card && existsSync(folder) ? folder : empty), []);
   }
 });
@@ -96,7 +101,16 @@ test("a page that goes away, or says too much without an end, ends the program",
     await client.stream.open();
     if (text) await client.stream.send(new TextEncoder().encode(text)); else await client.stream.close();
     assert.equal(await there.program!.ended(), 1);
+    assert.match(logOf(there.program!), text ? / W whoopgates\[\d+\] sheets for the web app: the page says too much\n$/ : / I whoopgates\[\d+\] sheets for the web app: the page went away\n$/, "only the first is a fault");
   }
+});
+
+test("a page that never comes ends the program, and is no fault of the mod", async () => {
+  const { client, there } = goggles();
+  await client.launch(mod.menu.findIndex((m) => m.run === "sheets"));
+  while (!there.program!.over()) await sleep(100);               // contract.page.wait_ms
+  assert.equal(await there.program!.ended(), 1);
+  assert.match(logOf(there.program!), / I whoopgates\[\d+\] sheets for the web app: no page came\n$/);
 });
 
 test("goggles that do not answer are said to", async () => {

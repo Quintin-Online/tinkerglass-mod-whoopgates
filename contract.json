@@ -18,7 +18,7 @@
     "marker_mm": 160,
     "$marker_top_mm": "from the paper's top edge to it",
     "marker_top_mm": 72,
-    "$openings_mm": "the openings of real gates, a size's in its place: NewBeeDrone Micro Race Gate 16.5 in (racedayquads.com), MultiGP Tiny Whoop class (multigp.com/?p=17105), Tiny Whoop Cube Gate V2 62 cm (tinywhoop.com)",
+    "$openings_mm": "the openings of real gates, a size's in its place: NewBeeDrone Micro Race Gate 16.5 in (racedayquads.com), MultiGP Whoop class (multigp.com/?p=17105), a cube gate of 62 cm",
     "openings_mm": [420, 483, 620],
     "$rgb": "a colour's in its place",
     "rgb": ["ff1e1e", "ff7808", "ffdc00", "14e63c", "1e6eff", "a028ff", "ff50b4"],
@@ -28,8 +28,12 @@
     "clear_mm": 60
   },
   "store": {
-    "$lens": "the calibrated lens, in the mod's data folder",
+    "$lens": "the calibrated lenses, in the mod's data folder: a line for each, its name first",
     "lens": "lens",
+    "$lens_digital": "the name of a digital drone's lens there",
+    "lens_digital": "digital",
+    "$lens_analog": "and of an analog one's",
+    "lens_analog": "analog",
     "$track": "there too: the race track, its gates' markers in the order they are flown",
     "track": "track",
     "$records": "there too: the most gates flown in each game against the clock",
@@ -93,6 +97,10 @@
     "answers": ["saved", "no card", "full", "failed", "no memory", "wrong"],
     "$wait_ms": "for the page to connect, and to say which gates",
     "wait_ms": 10000
+  },
+  "analog": {
+    "$lock": "in the Analog FPV mod's data folder: locked while its service runs (its view/service.h, SERVICE_LOCK, 740ea16)",
+    "lock": "service.lock"
   },
   "card": {
     "$path": "where the goggles mount the microSD card",

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fly/run/cost.h"
 
-#include <stdio.h>
+#include <limits.h>
 #include <string.h>
 #include <sys/resource.h>
 
 #include "fly/run/clock.h"
 #include "log/log.h"
 #include "log/long_line.h"
+#include "text/number.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -86,12 +87,16 @@ void wg_cost_marker(wg_cost *c, int again, int found) {
     if (found && !c->got) { c->read++; c->got = 1; }
 }
 
+#define CORES "cpu "            /* what that line begins with */
+
 /* The cores' time so far, together: proc(5), /proc/stat's first line: user nice system idle iowait irq softirq. They stay when it cannot be read. */
 static void cores(long long *idle, long long *all) {
     char path[TGC_PATH_MAX], text[512];
     long long t[7];
     if (tgc_read(tgc_path(path, sizeof path, "/proc/stat"), text, sizeof text) < 0) return;
-    if (sscanf(text, "cpu %lld %lld %lld %lld %lld %lld %lld", t, t + 1, t + 2, t + 3, t + 4, t + 5, t + 6) != 7) return;
+    const char *at = text + strlen(CORES);
+    if (strncmp(text, CORES, strlen(CORES)) != 0) return;
+    for (int i = 0; i < 7; i++) if (wg_number(&at, 0, LLONG_MAX, &t[i]) < 0) return;
     *idle = t[3] + t[4];
     *all = t[0] + t[1] + t[2] + t[3] + t[4] + t[5] + t[6];
 }

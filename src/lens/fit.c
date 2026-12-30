@@ -3,6 +3,7 @@
 
 #include <float.h>
 #include <math.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -42,7 +43,7 @@ static void slopes(const work *w, double *p) {
     for (int i = 0; i < n; i++) {
         double was = p[i], step = 1e-6 * (fabs(was) + 1e-2);
         p[i] = was + step;
-        w->f(p, j + i * m, w->about);
+        w->f(p, j + (ptrdiff_t)i * m, w->about);
         p[i] = was;
         for (int k = 0; k < m; k++) j[i * m + k] = (j[i * m + k] - w->e[k]) / step;
     }

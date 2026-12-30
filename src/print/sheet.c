@@ -2,11 +2,11 @@
 #include "print/sheet.h"
 
 #include <ctype.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "print/pdf.h"
 #include "print/tag.h"
+#include "text/write.h"
 
 const char *const wg_papers[TG_PAPER_NAMES_COUNT] = TG_PAPER_NAMES;
 
@@ -38,11 +38,11 @@ static void gate_page(sheets *s, const wg_course *c, int i) {
     for (int k = 0; word[WG_SIDE][k] && k < (int)sizeof loud - 1; k++) loud[k] = (char)toupper((unsigned char)word[WG_SIDE][k]);
     page(s);
     wg_pdf_text(&s->pdf, left, 30, 18, "Gate");
-    snprintf(line, sizeof line, "%s, %s, %s", word[WG_SHAPE], word[WG_SIZE], word[WG_COLOUR]);
+    wg_write(line, sizeof line, "%s, %s, %s", word[WG_SHAPE], word[WG_SIZE], word[WG_COLOUR]);
     wg_pdf_text(&s->pdf, left, 40, 6, line);
     wg_pdf_text(&s->pdf, left, 48, 5, "Put this up flat and upright, facing the drone.");
     const int beside = !strcmp(word[WG_SIDE], "left") || !strcmp(word[WG_SIDE], "right");
-    snprintf(line, sizeof line, "The gate appears %s%s%s this sheet.", beside ? "to the " : "", loud, beside ? " of" : "");
+    wg_write(line, sizeof line, "The gate appears %s%s%s this sheet.", beside ? "to the " : "", loud, beside ? " of" : "");
     wg_pdf_text(&s->pdf, left, 56, 5, line);
     tag(s, wg_course_marker(c, i), left, TG_GATE_MARKER_TOP_MM, TG_GATE_MARKER_MM);
 }
@@ -51,9 +51,10 @@ static void calibration_page(sheets *s) {
     double left = (s->width - (TG_CALIBRATION_COLUMNS - 1) * TG_CALIBRATION_PITCH_MM - TG_CALIBRATION_MARKER_MM) / 2;
     page(s);
     wg_pdf_text(&s->pdf, left, 20, 8, "Whoop Gates: lens calibration");
-    for (int i = 0; i < TG_CALIBRATION_COLUMNS * TG_CALIBRATION_ROWS; i++)
-        tag(s, TG_CALIBRATION_FIRST + i, left + i % TG_CALIBRATION_COLUMNS * TG_CALIBRATION_PITCH_MM,
-            34 + i / TG_CALIBRATION_COLUMNS * TG_CALIBRATION_PITCH_MM, TG_CALIBRATION_MARKER_MM);
+    for (int i = 0; i < TG_CALIBRATION_COLUMNS * TG_CALIBRATION_ROWS; i++) {
+        const int column = i % TG_CALIBRATION_COLUMNS, row = i / TG_CALIBRATION_COLUMNS;
+        tag(s, TG_CALIBRATION_FIRST + i, left + column * TG_CALIBRATION_PITCH_MM, 34 + row * TG_CALIBRATION_PITCH_MM, TG_CALIBRATION_MARKER_MM);
+    }
 }
 
 char *wg_sheets(const wg_course *c, int paper, size_t *n) {

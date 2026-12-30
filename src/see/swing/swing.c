@@ -24,7 +24,7 @@ void wg_swing_begin(wg_swing *s, const wg_lens *lens, int w, int h) {
 
 static void take(wg_swing *s, const uint8_t *small) {
     const wg_cells *fine = &s->cells[WG_FINE];
-    float all[WG_SMALL_W * WG_SMALL_H];
+    float all[WG_SMALL_W * WG_SMALL_H] = { 0 };
     s->now = !s->now;
     float *px = s->px[WG_FINE][s->now];
     for (int i = 0; i < WG_CELL * fine->h * WG_SMALL_W; i++) all[i] = small[i];

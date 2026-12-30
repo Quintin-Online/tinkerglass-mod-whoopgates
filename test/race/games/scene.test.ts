@@ -39,7 +39,7 @@ test("in a chase the gate to be flown and the one after it are told by their pla
   assert.equal(says(63), "[TIME UP][TIME 0.00 bad]|[GATES 0][RECORD 11]");
 });
 
-/** Games one after another, each of so many gates; each next one begins with the first gate, 5 s after the end of the last one or later. When the last one goes, s. */
+/** Games one after another, each of so many gates; each next one begins with the first gate, 3 s after the end of the last one or later. When the last one goes, s. */
 function games(...of: number[]) {
   const cmds: Cmd[] = [];
   let go = 3;
@@ -83,4 +83,8 @@ test("the time is amber from 10 seconds on, red from 5 on, and in the next game 
   assert.deepEqual([52.99, 53, 57.99, 58, 62.999, 63, 500].map((s) => time(s)), ["10.01", "10.00 low", "5.01 low", "5.00 bad", "0.01 bad", "0.00 bad", "0.00 bad"]);
   const { cmds, go } = games(2);
   assert.equal(time(go + 1, ...cmds), "59.00");
+});
+
+test("a gate flown through before any game has begun makes none that was played", () => {
+  assert.equal(f.ask(["play", [0]], pass(1), at(2), ["play_scene", [2000]]).at(-1), "[TIME ATTACK][TIME 60.00]|[GATES 0]");
 });

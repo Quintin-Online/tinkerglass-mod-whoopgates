@@ -1,6 +1,6 @@
 // calibrate.c: the program behind Calibrate lens: the page seen all over the picture, and the lens saved.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import device from "../../../contract/device.json" with { type: "json" };
@@ -10,7 +10,7 @@ import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
 import { textOf } from "./support/files.ts";
 import { Flight, type Lens, near, pagePose, ROUND } from "./support/flight.ts";
-import { allOff, Goggles, until } from "./support/goggles.ts";
+import { allOff, analogOn, Goggles, until } from "./support/goggles.ts";
 import { buildProgram } from "./support/unit.ts";
 
 const { after, afterEach, before, test } = linuxC;
@@ -59,13 +59,25 @@ test("the page moved over the picture gives the lens, it says that it is done an
   await hold(g, pages, "Calibration is done");
   await g.shows("You can fly the gates now");
   await g.shows("Press OK to go back to tinkerglass");
-  const [w, h, ...got] = readFileSync(lens, "utf8").trim().split(" ").map(Number);
-  assert.deepEqual([w, h], [W, H]);
+  const [name, ...numbers] = readFileSync(lens, "utf8").trim().split(" "), [w, h, ...got] = numbers.map(Number);
+  assert.deepEqual([name, w, h], [contract.store.lens_digital, W, H]);
+  assert.match(log(g).join("\n"), / I whoopgates\[\d+\] the digital lens is saved$/m);
   near(got.slice(0, 4), LENS.slice(0, 4), 12);
   assert.deepEqual(g.asked(), []);
   g.press("OK");
   assert.equal(await g.ended(), 0);
   assert.deepEqual(g.asked(), ["core.settings\n"]);
+});
+
+test("while the Analog FPV mod runs it is the analog lens that is saved, and the digital one stays", async () => {
+  const { g, lens } = calibrate(), { lens_digital, lens_analog } = contract.store, digital = `${lens_digital} 1440 1080 860 850 730 530 0 0`;
+  writeFileSync(lens, `${digital}\n`);
+  const stop = await analogOn(g.root);
+  try { await hold(g, pages, "Calibration is done"); } finally { await stop(); }
+  const [first, second, ...more] = readFileSync(lens, "utf8").split("\n"), [name, ...numbers] = second.split(" ");
+  assert.deepEqual([first, name, more], [digital, lens_analog, [""]]);
+  assert.match(log(g).join("\n"), / I whoopgates\[\d+\] the analog lens is saved$/m);
+  near(numbers.map(Number).slice(2, 6), LENS.slice(0, 4), 12);
 });
 
 test("it says which way the nose goes: a page seen at the top left has to come right or down", async () => {
@@ -80,6 +92,14 @@ test("BACK goes back to the console without saving", async () => {
   g.press("BACK");
   assert.equal(await g.ended(), 0);
   assert.ok(!existsSync(lens));
+  assert.deepEqual(g.asked(), ["core.settings\n"]);
+});
+
+test("BACK on the message that it is done goes back to the console too", async () => {
+  const { g } = calibrate();
+  await hold(g, pages, "Calibration is done");
+  g.press("BACK");
+  assert.equal(await g.ended(), 0);
   assert.deepEqual(g.asked(), ["core.settings\n"]);
 });
 
@@ -148,6 +168,7 @@ test("pictures that do not fit together are said not to, and can be taken anew",
   await g.shows("To tinkerglass");
   const told = log(g).join("\n");
   assert.match(told, /calibrate: Almost done/);
+  assert.match(told, / I whoopgates\[\d+\] the pictures do not tell the lens$/, "no fault of the mod");
   assert.match(told, /lens not told by \d+ pictures: off by \d+\.\d\d pixels, focal length sure to \d+\.\d %/);
   putVideo(g.root, VIDEO, wrong[0]);
   g.press("OK");
@@ -163,6 +184,7 @@ test("a lens that cannot be saved is said to be", { skip: process.getuid?.() ===
   const { g, data } = calibrate();
   chmodSync(data, 0o555);
   try { await hold(g, pages, "The lens could not be saved"); } finally { chmodSync(data, 0o755); }
+  assert.match(log(g).join("\n"), / E whoopgates\[\d+\] the digital lens cannot be saved: Permission denied$/m);
   g.press("OK");
   assert.equal(await g.ended(), 1);
   assert.deepEqual(g.asked(), ["core.settings\n"]);

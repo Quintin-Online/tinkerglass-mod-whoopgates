@@ -78,7 +78,8 @@ static void drone(const scene *s) {
 static void page(const scene *s) {
     line(s, (point[]){ { -PAGE_W, -PAGE_H, PAGE }, { PAGE_W, -PAGE_H, PAGE }, { PAGE_W, PAGE_H, PAGE }, { -PAGE_W, PAGE_H, PAGE } }, 4, 1, THIN, PAPER);
     for (int i = 0; i < TG_CALIBRATION_ROWS * TG_CALIBRATION_COLUMNS; i++) {
-        const double x = (i % TG_CALIBRATION_COLUMNS - (TG_CALIBRATION_COLUMNS - 1) / 2.0) * 15, y = (i / TG_CALIBRATION_COLUMNS - (TG_CALIBRATION_ROWS - 1) / 2.0) * 15;
+        const int column = i % TG_CALIBRATION_COLUMNS, row = i / TG_CALIBRATION_COLUMNS;
+        const double x = (column - (TG_CALIBRATION_COLUMNS - 1) / 2.0) * 15, y = (row - (TG_CALIBRATION_ROWS - 1) / 2.0) * 15;
         line(s, (point[]){ { x - 2, y, PAGE }, { x + 2, y, PAGE } }, 2, 0, 2.5, PAPER);
     }
 }

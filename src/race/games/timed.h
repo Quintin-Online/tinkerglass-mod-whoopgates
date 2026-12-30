@@ -8,10 +8,8 @@
 
 #include <stdint.h>
 
-#define WG_TIMED_MS 60000
-
-/* go: when its clock begins to run, ms. All zero: it has not begun */
-typedef struct { int64_t go; } wg_timed;
+/* go: when its clock begins to run, 0: it has not begun; length: how long it takes; ms */
+typedef struct { int64_t go, length; } wg_timed;
 
 /* From ms on it is counted down to. */
 void wg_timed_begin(wg_timed *t, int64_t ms);

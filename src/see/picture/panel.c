@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "see/picture/panel.h"
 
-#include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +14,7 @@
 #include "see/picture/lines.h"
 #include "see/picture/memory.h"
 #include "see/picture/small.h"
+#include "text/number.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -26,7 +27,7 @@ struct wg_panel {
     wg_memory ranges;
     int refused;                /* the log was told of a picture outside them */
     int memory, next;
-    struct { uint64_t from; size_t size; const uint8_t *at; } map[MAPS];
+    struct { uint64_t from; size_t size; void *at; } map[MAPS];
     char regcfg[TEXT], plane[TEXT];
     int64_t asked;              /* when plane was read, ms; 0: not yet */
     int menus;                  /* the place of DJI's menus the log was told; 0: none */
@@ -37,7 +38,9 @@ static int reg(const char *text, const char *name, long long *out) {
     char key[64];
     int n = snprintf(key, sizeof key, "\"%s\"", name);
     const char *at = strstr(text, key), *next = strstr(text + 1, "vop_id: ");
-    return at && (!next || at < next) && sscanf(at + n, " : %lld", out) == 1 ? 0 : -1;
+    if (!at || (next && at > next)) return -1;
+    at += n + (int)strspn(at + n, " ");
+    return *at++ == ':' ? wg_number(&at, LLONG_MIN, LLONG_MAX, out) : -1;
 }
 
 /* Where what is in the text of the layer called head ("plane 4 -") on the goggles' own panel; NULL: not there, or the layer is off. */
@@ -82,7 +85,7 @@ wg_panel *wg_panel_open(void) {
     }
     int memory = open(tgc_path(path, sizeof path, TG_PATH_DEV_MEM), O_RDONLY | O_CLOEXEC);
     if (memory < 0) {
-        wg_log_error("cannot open the panel's memory: %s", strerror(errno));
+        wg_log_error_why("cannot open the panel's memory");
         return NULL;
     }
     wg_panel *p = calloc(1, sizeof *p);
@@ -114,15 +117,18 @@ int wg_panel_look(wg_panel *p, wg_video *v) {
 }
 
 int wg_panel_place(wg_panel *p) {
-    const char *order = layer_has(p->plane, "plane 5 -", "order: ");
-    const int menus = order ? atoi(order + strlen("order: ")) : 0, place = menus && menus != 2 ? 2 : 1;
+    static const char order[] = "order: ";
+    const char *at = layer_has(p->plane, "plane 5 -", order);
+    long long told = 0;
+    if (at) { at += strlen(order); (void)wg_number(&at, INT_MIN, INT_MAX, &told); }        /* else it stays 0 */
+    const int menus = (int)told, place = menus && menus != 2 ? 2 : 1;
     if (menus && menus != p->menus) wg_log_info("DJI's menus at place %d%s: the gates go to place %d", menus, menus < 0 ? " (dropped by the display)" : "", place);
     p->menus = menus;
     return place;
 }
 
 static void unmap(wg_panel *p, int i) {
-    if (p->map[i].at) munmap((void *)(uintptr_t)p->map[i].at, p->map[i].size);
+    if (p->map[i].at) munmap(p->map[i].at, p->map[i].size);
     p->map[i].at = NULL;
 }
 

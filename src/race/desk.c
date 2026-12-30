@@ -1,23 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "race/desk.h"
 
-#include <errno.h>
 #include <pthread.h>
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <time.h>
 
 #include "config/setting.h"
 #include "log/log.h"
 #include "race/track/saved.h"
 #include "screens/shared/menu.h"
+#include "text/write.h"
 #include "tgc.h"
 
 #define LOOK_MS 100             /* a switch is heard, and the menu seen, after so long at most */
 
-enum { LEARN, GAME, LAPS, NUMBERS, KEYS };
-static const char *const keys[KEYS] = { [LEARN] = "learn", [GAME] = "game", [LAPS] = "laps", [NUMBERS] = "numbers" };
+enum { LEARN, GAME, LAPS, TIME, NUMBERS, KEYS };
+static const char *const keys[KEYS] = { [LEARN] = "learn", [GAME] = "game", [LAPS] = "laps", [TIME] = "time", [NUMBERS] = "numbers" };
 
 /* lock: all below it. learned: Learn track is told as off, until its setting is; to_save: route is, records_to_save: records are */
 struct wg_desk {
@@ -32,8 +30,8 @@ struct wg_desk {
 };
 
 static void save(const wg_desk *d, const wg_route *r) {
-    if (wg_route_save(d->folder, r) < 0) wg_log_error("the track cannot be saved: %s", strerror(errno));
-    if (wg_setting_save(keys[LEARN], 0) < 0) wg_log_error("Learn track cannot be switched off: %s", strerror(errno));
+    if (wg_route_save(d->folder, r) < 0) wg_log_error_why("the track cannot be saved");
+    if (wg_setting_save(keys[LEARN], 0) < 0) wg_log_error_why("Learn track cannot be switched off");
 }
 
 static wg_switches read_switches(void) {
@@ -43,12 +41,12 @@ static wg_switches read_switches(void) {
     wg_settings(KEYS, keys, is);
     now.learn = wg_is_on(is[LEARN]);
     now.numbers = wg_is_on(is[NUMBERS]);
-    now.game = wg_game_of(is[GAME], is[LAPS]);
+    now.game = wg_game_of(is[GAME], is[LAPS], is[TIME]);
     return now;
 }
 
 static void save_records(const wg_desk *d, const wg_records *r) {
-    if (wg_records_save(d->folder, r) < 0) wg_log_error("the records cannot be saved: %s", strerror(errno));
+    if (wg_records_save(d->folder, r) < 0) wg_log_error_why("the records cannot be saved");
 }
 
 static void look(wg_desk *d) {
@@ -94,7 +92,7 @@ wg_desk *wg_desk_open(const char *folder, wg_route *saved, wg_records *records) 
     if (!d) return NULL;
     if (wg_route_load(folder, saved) < 0) wg_log_warning("the saved track cannot be read");
     if (wg_records_load(folder, records) < 0) wg_log_warning("the saved records cannot be read");
-    snprintf(d->folder, sizeof d->folder, "%s", folder);
+    wg_write(d->folder, sizeof d->folder, "%s", folder);
     pthread_condattr_t clock;
     pthread_condattr_init(&clock);
     pthread_condattr_setclock(&clock, CLOCK_MONOTONIC);

@@ -9,7 +9,7 @@ import { putSchema } from "./unit.ts";
 
 export type Cmd = [string, ...(string | number[])[]];
 const DATA = "/data-dir";
-type Switches = { learn?: number; game?: string; laps?: number; numbers?: number; debug?: number };
+type Switches = { learn?: number; game?: string; laps?: number; time?: number; numbers?: number; debug?: number };
 
 /** records: what that file has. */
 export function racingGoggles(f: Flight, tmp: string, on: Switches = {}, track?: number[], records?: string) {

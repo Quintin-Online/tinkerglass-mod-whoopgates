@@ -7,7 +7,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 #include <signal.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -26,11 +25,13 @@
 #include "fly/run/racing.h"
 #include "fly/run/status.h"
 #include "fly/run/switch.h"
+#include "lens/flown.h"
 #include "lens/keep.h"
 #include "log/log.h"
 #include "screens/shared/notice.h"
 #include "see/picture/panel.h"
 #include "see/swing/swing.h"
+#include "text/write.h"
 #include "tgc.h"
 
 #define CRASH_S 2
@@ -51,11 +52,14 @@ static int folders_find(folders *f) {
     return 0;
 }
 
-static int fails(const folders *f, const char *why, const char *do_this) {
-    wg_log_error("gates are not shown: %s", why);
+/* fault: of the mod or the goggles; else it is the user's turn */
+static int not_shown(const folders *f, int fault, const char *why, const char *do_this) {
+    (fault ? wg_log_error : wg_log_info)("gates are not shown: %s", why);
     wg_status_say(f->status, "amber", why, do_this, 1);        /* not red: that looks like a crash */
     return 1;
 }
+
+static int fails(const folders *f, const char *why, const char *do_this) { return not_shown(f, 1, why, do_this); }
 
 /* found: as wg_lens_load */
 static const char *lens_first(int found) { return found ? "Calibrate the lens again" : "Calibrate the lens first"; }
@@ -65,7 +69,7 @@ static void tell_lens(const folders *f) {
     double size[2];
     wg_lens lens;
     if (wg_notice_wait(&stop) < 0) return;
-    const int found = wg_lens_load(f->data, size, &lens);
+    const int found = wg_lens_load(f->data, wg_lens_flown(), size, &lens);
     if (found <= 0) wg_notice_show(lens_first(found), "The gates cannot be shown without it. Open Calibrate lens in the console, then switch Show gates on again.");
 }
 
@@ -117,14 +121,17 @@ static int fit(work *w, const folders *f, const wg_video *v) {
 static int get_ready(const folders *f, work *w, int ar_ours) {
     if (wg_ar_stop(AR_WAIT_MS, ar_ours, &stop) < 0 && !stop) return fails(f, "The overlay cannot be shown", "DJI's AR service does not stop. See the log");
     w->cost.debug = wg_setting("debug");
-    const int found = wg_lens_load(f->data, w->lens_size, &w->lens);
+    const char *const which = wg_lens_flown();
+    const int found = wg_lens_load(f->data, which, w->lens_size, &w->lens);
     w->no_lens = found <= 0;
-    if (w->no_lens) return fails(f, lens_first(found), "Open Calibrate lens");
+    if (w->no_lens) return not_shown(f, found < 0, lens_first(found), "Open Calibrate lens");
     w->panel = wg_panel_open();
     w->finder = wg_finder_open(1);
     w->search = wg_search_begin();
     if (!w->panel || !w->finder || !w->search) return fails(f, "The picture cannot be read", "See the log");
-    return wg_racing_open(&w->racing, f->data, w->cost.debug) < 0 ? fails(f, "Not enough memory", "See the log") : 0;
+    if (wg_racing_open(&w->racing, f->data, w->cost.debug) < 0) return fails(f, "Not enough memory", "See the log");
+    wg_log_info("the gates are shown with the %s lens", which);
+    return 0;
 }
 
 /* seen: v is what the panel shows; fits: as fit(); before: the picture drawn over last */
@@ -169,7 +176,7 @@ static void draw_all(work *w, const wg_video *v, int64_t now) {
 static void say_on(const folders *f, const wg_racing *r) {
     char track[48];
     const int gates = wg_racing_gates(r);
-    snprintf(track, sizeof track, "Track with %d gate%s", gates, gates == 1 ? "" : "s");
+    wg_write(track, sizeof track, "Track with %d gate%s", gates, gates == 1 ? "" : "s");
     if (wg_racing_needs_track(r)) wg_status_say(f->status, "amber", "No track yet", "Switch Learn track on and fly the track once", 0);
     else if (wg_racing_learning(r)) wg_status_say(f->status, "green", "Learning the track", "Fly through all gates once, then through the first one again", 0);
     else wg_status_say(f->status, "green", "On", gates ? track : "Looking for the gates' AprilTags", 0);
@@ -228,7 +235,7 @@ static int show_gates(const folders *f, work *w, int ar_ours) {
 int main(int argc, char **argv) {
     folders f;
     static work w;
-    if (argc != 2 || strcmp(argv[1], "toggle") || folders_find(&f) < 0) {
+    if (argc != 2 || strcmp(argv[1], "toggle") != 0 || folders_find(&f) < 0) {
         wg_log_error("Show gates is started from the console");
         return 1;
     }

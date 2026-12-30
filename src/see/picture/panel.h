@@ -18,14 +18,14 @@ typedef struct {
 } wg_video;
 
 /* From the texts of /proc/display/regcfg and /proc/display/plane. 0, or -1: no video on the panel that can be read. */
-int wg_video_parse(const char *regcfg, const char *plane, wg_video *out);
+int wg_video_parse(const char *regcfg, const char *plane, wg_video *v);
 
 #define WG_NO_PICTURE_MS 100    /* without a picture, so long until the next look */
 
 typedef struct wg_panel wg_panel;
 wg_panel *wg_panel_open(void);          /* NULL: the log says why */
 /* What the panel shows now; as wg_video_parse, and -1 also for a picture that is not in the goggles' memory: it is not to be read, the log says so once. */
-int wg_panel_look(wg_panel *p, wg_video *out);
+int wg_panel_look(wg_panel *p, wg_video *v);
 /* The overlay's place among the display's layers, as of the last look: 1, over the video and under DJI's menus; 2 when those are not at 2
  * themselves. DJI's AR service, started again, takes 2 and moves them to 1 (the goggles' kernel log, 01.00.1600). Two layers at one place:
  * the display drops one (tinkerglass, device/core/display/layers.h). The log says when the menus have moved. */

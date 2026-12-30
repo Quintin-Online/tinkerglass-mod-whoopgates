@@ -1,6 +1,7 @@
 // Host driver for the flight tests: one command per line on stdin, numbers separated by blanks, one answer
 // line per command. SPDX-License-Identifier: AGPL-3.0-or-later
 #define _GNU_SOURCE
+#include <errno.h>
 #include <dirent.h>
 #include <fcntl.h>
 #include <malloc.h>
@@ -46,6 +47,7 @@
 #include "fly/follow/track.h"
 #include "lens/calibrate.h"
 #include "lens/fit.h"
+#include "lens/flown.h"
 #include "lens/keep.h"
 #include "log/long_line.h"
 #include "log/log.h"
@@ -77,6 +79,8 @@
 #include "see/picture/small.h"
 #include "see/picture/torn.h"
 #include "see/swing/swing.h"
+#include "text/number.h"
+#include "text/write.h"
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
@@ -724,7 +728,7 @@ static void on_searched(void) {
 }
 
 /* The panel's memory is written anew all the time, by turns dark and bright, a row after the other. */
-static volatile int repainting;
+static atomic_int repainting;
 static void *on_repaint(void *memory) {
     for (int bright = 0; repainting; bright = !bright) for (int y = 0; y < 1080; y++) memset((uint8_t *)memory + y * 1536, bright ? 200 : 40, 1440);
     return NULL;
@@ -947,8 +951,10 @@ static void on_part(void) {
         const int n = wg_windows(&flight, ms, look, WG_MARKS);
         for (int i = 0; i < n; i++) {
             const wg_box b = look[i].box;
-            const wg_part part = { room, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0 };
-            for (int y = 0; y < part.h; y++) memcpy(room + y * part.w, px + (b.y0 + y) * w + b.x0, (size_t)part.w);
+            const int wide = b.x1 - b.x0, high = b.y1 - b.y0;
+            uint8_t *its = room + w * h - wide * high;         /* at its end: reading on past the part is an error */
+            const wg_part part = { its, b.x0, b.y0, wide, high };
+            for (int y = 0; y < part.h; y++) memcpy(its + y * part.w, px + (b.y0 + y) * w + b.x0, (size_t)part.w);
             first |= wg_follow_part(&flight, &look[i], &part, finder, ms, &c);
             number = look[0].number;
         }
@@ -1094,10 +1100,10 @@ static void on_race_pass(void) {
     say_route();
 }
 
-/* the settings Game and Laps: the kind of game, and how many laps */
+/* the settings Game, Laps and Time: the kind of game, how many laps, and how long it takes, ms */
 static void on_game(void) {
-    const wg_game g = wg_game_of(words[1], words[2]);
-    printf("%s %d", (const char *const[]){ [WG_NO_GAME] = "none", [WG_RACE] = "race", [WG_TIME_ATTACK] = "time attack", [WG_CHASE] = "chase" }[g.kind], g.laps);
+    const wg_game g = wg_game_of(words[1], words[2], words[3]);
+    printf("%s %d %lld", (const char *const[]){ [WG_NO_GAME] = "none", [WG_RACE] = "race", [WG_TIME_ATTACK] = "time attack", [WG_CHASE] = "chase" }[g.kind], g.laps, (long long)g.ms);
 }
 
 /* whether it is open, and where */
@@ -1108,13 +1114,14 @@ static void on_menu(void) {
     if (open != wg_menu_open()) printf(" or not");
 }
 
-/* whether it begins, and ms, pairs: after each what is called out then, how much time is left, whether something done just then was in the game, and whether the time was up just now */
+/* how long it takes, ms; whether it begins, and ms, pairs: after each what is called out then, how much time is left, whether something done just then was in the game, and whether the time was up just now */
 static void on_timed_film(void) {
-    wg_timed r = { 0 };
-    for (int i = 0, n = numbers(words[1]); i + 1 < n; i += 2) {
+    const int n = numbers(words[1]);
+    wg_timed r = { .length = (int64_t)num[0] };
+    for (int i = 1; i + 1 < n; i += 2) {
         const int64_t ms = (int64_t)num[i + 1];
         if (num[i]) wg_timed_begin(&r, ms);
-        printf("%s%d %.0f %d %d", i ? ", " : "", wg_timed_calls(&r, ms), wg_timed_left(&r, ms), wg_timed_has(&r, (double)ms), wg_timed_over(&r, ms));
+        printf("%s%d %.0f %d %d", i > 1 ? ", " : "", wg_timed_calls(&r, ms), wg_timed_left(&r, ms), wg_timed_has(&r, (double)ms), wg_timed_over(&r, ms));
     }
 }
 
@@ -1141,9 +1148,9 @@ static void on_play(void) {
     record = (int)num[0];
     route = (wg_route){ .n = 3, .number = { 7, 307, 823 } };
 }
-/* ready, ms, of how many gates one is chased: whether the record is beaten just then, the gates, the record, and whether that is new and since when; chasing the markers of the gate to be flown and of the one after it too */
+/* ready, ms, of how many gates one is chased; it takes 60 s: whether the record is beaten just then, the gates, the record, and whether that is new and since when; chasing the markers of the gate to be flown and of the one after it too */
 static void on_play_wait(void) {
-    const int now = wg_play_wait(&play, (int)num[0], (int)num[2], (int64_t)num[1], &record);
+    const int now = wg_play_wait(&play, (int)num[0], (int)num[2], 60000, (int64_t)num[1], &record);
     printf("%d %d %d %d %lld", now, play.gates, record, play.beaten, (long long)play.beaten_ms);
     if (play.chase.gates) printf(" %d %d", route.number[play.chase.now], route.number[play.chase.then]);
 }
@@ -1234,6 +1241,43 @@ static void on_long_line(void) {
     l = (wg_long_line){ 0 };
     for (int i = 0; i < (int)num[0]; i++) wg_long_line_add(&l, "%s%d", words[1], i);
     printf("%d %s", l.n, l.text);
+}
+
+/* errno; w or e; a text: it is told with the reason, and what errno is after it */
+static void on_log_why(void) {
+    errno = (int)num[0];
+    (*words[1] == 'w' ? wg_log_warning_why : wg_log_error_why)("%s %d", words[2], 7);
+    printf("%d", errno);
+}
+
+/* errno: a text with a character that none can have is told with the reason */
+static void on_log_why_broken(void) {
+    errno = (int)num[0];
+    wg_log_error_why("ab%lc", (wint_t)0x7fffffff);
+}
+
+/* the least, the most; a text: every number that comes, until there is none, and what is left */
+static void on_whole(void) {
+    const char *at = words[1];
+    errno = ERANGE;             /* of something before */
+    for (long long n; wg_number(&at, (long long)num[0], (long long)num[1], &n) == 0 && *words[1];) { printf("%lld ", n); if (at == words[1]) break; }
+    printf("|%s", at);
+}
+
+/* the room; a text: what stands there after it was written with its room as a number behind it, and whether what is past the room was left alone */
+static void on_written(void) {
+    char out[64];
+    const size_t room = (size_t)num[0];
+    memset(out, '#', sizeof out);
+    wg_write(out, room, "%s%d", words[1], (int)room);
+    printf("%s|%d", out, out[room] == '#');
+}
+
+/* a character that no text can have: glibc, printf(3), EILSEQ */
+static void on_written_broken(void) {
+    char out[8] = "before";
+    wg_write(out, sizeof out, "ab%lc", (wint_t)0xdc00);
+    printf("%s|", out);
 }
 
 /* a piece that cannot be written, as no character has this number, between two that can: as long_line */
@@ -1329,6 +1373,16 @@ static void on_racing_game(void) {
     } while (tgc_mono_ms() < end);
     printf("%s", tgc_mono_ms() < end ? "seen" : "not seen");
 }
+/* how long a game is to take, and at, ms: waits until the race sees it so, at most 5 s, in pictures without a marker at that time */
+static void on_racing_time(void) {
+    const int64_t end = tgc_mono_ms() + 5000;
+    do {
+        wg_racing_see(&racing, &race_flight, (int64_t)num[1]);
+        if (racing.now.game.ms == (int64_t)num[0]) break;
+        tgc_sleep_ms(5);
+    } while (tgc_mono_ms() < end);
+    printf("%s", racing.now.game.ms == (int64_t)num[0] ? "seen" : "not seen");
+}
 static void on_racing_calls(void) { printf("%d", wg_racing_calls(&racing, (int64_t)num[0])); }
 static void say_told(const wg_told *r);
 /* ms: what is told over the picture then */
@@ -1367,7 +1421,7 @@ static void on_racing_shows(void) {
     wg_signs s;
     const int any = wg_racing_signs(&racing, (int64_t)num[0], &s);
     if (!any || !s.numbers) printf("no numbers");
-    else for (int i = 0; i < s.track->n; i++) printf("%s%d%s", i ? " " : "", s.track->number[i], i == s.next ? "*" : "");
+    else for (int i = 0; i < s.numbers; i++) printf("%s%d%s", i ? " " : "", s.track->number[i], i == s.next ? "*" : "");
     if (any && s.finish) printf(", flags");
     wg_board b;
     printf(" / ");
@@ -1675,7 +1729,7 @@ static void on_places(void) {
     free(tiles);
 }
 
-/* ms, dx, dy, w, h, next, whether the first is the finish, whether the numbers are off; the track's markers: what stands above the flight's gates, on a canvas */
+/* ms, dx, dy, w, h, next, whether the first is the finish, how many gates from the first on have their number; the track's markers: what stands above the flight's gates, on a canvas */
 static void on_numbers(void) {
     const double v[8] = { num[0], num[1], num[2], num[3], num[4], num[5], num[6], num[7] };
     const int w = (int)v[3], h = (int)v[4];
@@ -1684,7 +1738,7 @@ static void on_numbers(void) {
     const wg_canvas c = { px, tiles, w, h };
     numbers(words[1]);
     take_route();
-    wg_numbers_draw(&flight, (int64_t)v[0], &(wg_signs){ &route, !v[7], (int)v[5], (int)v[6] }, &c, (int)v[1], (int)v[2]);
+    wg_numbers_draw(&flight, (int64_t)v[0], &(wg_signs){ &route, (int)v[7], (int)v[5], (int)v[6] }, &c, (int)v[1], (int)v[2]);
     say_canvas(&c);
     free(px);
     free(tiles);
@@ -1942,17 +1996,26 @@ static void on_lens(void) {
     else { say(&l.fx, 6); printf(" "); say(&how.error, 1); }
 }
 
-/* w, h, lens; the folder */
-static void on_save(void) {
-    wg_lens l = lens(num + 2);
-    printf("%d", wg_lens_save(words[1], num[0], num[1], &l));
+/* The number the next file opened gets, the lowest free one (POSIX, dup): the same again when all opened since are closed. */
+static void on_next_file(void) {
+    const int fd = dup(STDIN_FILENO);
+    printf("%d", fd);
+    close(fd);
 }
 
-/* w, h; the folder */
+static void on_lens_flown(void) { printf("%s", wg_lens_flown()); }
+
+/* w, h, lens; the folder, the lens's name */
+static void on_save(void) {
+    wg_lens l = lens(num + 2);
+    printf("%d", wg_lens_save(words[1], words[2], num[0], num[1], &l));
+}
+
+/* w, h; the folder, the lens's name */
 static void on_load(void) {
     wg_lens l;
     double size[2];
-    int r = wg_lens_load(words[1], size, &l);
+    int r = wg_lens_load(words[1], words[2], size, &l);
     if (r > 0 && wg_lens_scale(&l, size[0], size[1], num[0], num[1], &l) < 0) r = -2;
     printf("%d", r);
     if (r > 0) { printf(" "); say(&l.fx, 6); }
@@ -1999,7 +2062,7 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "hold_cost", on_hold_cost },
     { "windows", on_windows },
     { "part", on_part },
-    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "game", on_game }, { "menu", on_menu }, { "chase", on_chase }, { "chase_none", on_chase_none }, { "play", on_play }, { "play_wait", on_play_wait }, { "play_pass", on_play_pass }, { "play_scene", on_play_scene }, { "play_rows", on_play_rows }, { "records_save", on_records_save }, { "records_load", on_records_load }, { "timed_film", on_timed_film }, { "countdown", on_countdown }, { "heading", on_heading }, { "message", on_message }, { "message_tell", on_message_tell }, { "message_wait", on_message_wait }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_end", on_racing_end }, { "racing_game", on_racing_game }, { "racing_calls", on_racing_calls }, { "racing_heading", on_racing_heading }, { "racing_set", on_racing_set }, { "racing_menu", on_racing_menu }, { "racing_looks", on_racing_looks }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "board_rows", on_board_rows }, { "places", on_places }, { "overlay", on_overlay }, { "overlay_film", on_overlay_film }, { "glow_film", on_glow_film }, { "kept", on_kept }, { "cut", on_cut }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
+    { "draw", on_draw }, { "pieces", on_pieces }, { "solid", on_solid }, { "panel_half", on_panel_half }, { "panel_small", on_panel_small }, { "turn", on_turn }, { "track_turn", on_track_turn }, { "searched", on_searched }, { "search_share", on_search_share }, { "torn_look", on_torn_look }, { "followed", on_followed }, { "runs", on_runs }, { "letter", on_letter }, { "letter_width", on_letter_width }, { "text", on_text }, { "box", on_box }, { "stamp", on_stamp }, { "race_new", on_race_new }, { "race_learn", on_race_learn }, { "race_land", on_race_land }, { "race_of", on_race_of }, { "race_wait", on_race_wait }, { "race_give_up", on_race_give_up }, { "log", on_log }, { "game", on_game }, { "menu", on_menu }, { "chase", on_chase }, { "chase_none", on_chase_none }, { "play", on_play }, { "play_wait", on_play_wait }, { "play_pass", on_play_pass }, { "play_scene", on_play_scene }, { "play_rows", on_play_rows }, { "records_save", on_records_save }, { "records_load", on_records_load }, { "timed_film", on_timed_film }, { "countdown", on_countdown }, { "heading", on_heading }, { "message", on_message }, { "message_tell", on_message_tell }, { "message_wait", on_message_wait }, { "long_line", on_long_line }, { "long_line_broken", on_long_line_broken }, { "log_why", on_log_why }, { "log_why_broken", on_log_why_broken }, { "whole", on_whole }, { "written", on_written }, { "written_broken", on_written_broken }, { "status", on_status }, { "racing", on_racing }, { "racing_switched", on_racing_switched }, { "racing_fly", on_racing_fly }, { "racing_near", on_racing_near }, { "racing_see", on_racing_see }, { "racing_end", on_racing_end }, { "racing_game", on_racing_game }, { "racing_time", on_racing_time }, { "racing_calls", on_racing_calls }, { "racing_heading", on_racing_heading }, { "racing_set", on_racing_set }, { "racing_menu", on_racing_menu }, { "racing_looks", on_racing_looks }, { "racing_lost", on_racing_lost }, { "racing_begin", on_racing_begin }, { "racing_wait", on_racing_wait }, { "racing_close", on_racing_close }, { "racing_track", on_racing_track }, { "racing_shows", on_racing_shows }, { "race_pass", on_race_pass }, { "board", on_board }, { "board_rows", on_board_rows }, { "places", on_places }, { "overlay", on_overlay }, { "overlay_film", on_overlay_film }, { "glow_film", on_glow_film }, { "kept", on_kept }, { "cut", on_cut }, { "places_mark", on_places_mark }, { "numbers", on_numbers }, { "find_half", on_find_half }, { "half", on_half }, { "lit", on_lit },
     { "marker_picture", on_marker_picture },
     { "middle", on_middle },
     { "find", on_find },
@@ -2014,6 +2077,8 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "lens", on_lens },
     { "drone", on_drone },
     { "preview", on_preview },
+    { "next_file", on_next_file },
+    { "lens_flown", on_lens_flown },
     { "save", on_save },
     { "load", on_load },
 };

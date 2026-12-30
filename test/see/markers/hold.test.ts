@@ -76,6 +76,22 @@ test("coming nearer while it cannot be read, the marker is held at its size", ()
   near(got[4].slice(1), [W / 2 + FOCAL * rad(2), H / 2], 6);
 });
 
+/** What is in a picture so many rows further down. */
+function lower(file: string, rows: number): string {
+  const px = readFileSync(file), out = Buffer.alloc(W * H, 120), to = `${file}-${rows}`;
+  px.copy(out, Math.max(rows, 0) * W, Math.max(-rows, 0) * W, (H - Math.max(rows, 0)) * W);
+  writeFileSync(to, out);
+  return to;
+}
+
+test("up and down a marker that cannot be read is held as it is to the sides", () => {
+  for (const way of [-1, 1]) {
+    const rows = [0.3, 0.6, 0.9, 1.2].map((sides) => Math.round(way * sides * SIDE)), got = looks(...rows.map((n) => lower(picture(0, true), n)));
+    // a little behind while it speeds up, as to the sides
+    got.forEach((s, i) => near(s.split(" ").map(Number), [0, W / 2, H / 2 + rows[i]], SIDE / (i < 3 ? 6 : 10), `${rows[i]} rows down`));
+  }
+});
+
 test("lost for a moment and further away than expected, the marker is found again though it cannot be read", () => {
   const empty = join(TMP, "gone.raw"), aside = 1.6 * SIDE;
   writeFileSync(empty, Buffer.alloc(W * H, 120));
@@ -116,6 +132,12 @@ test("a marker that cannot be read is held where it looks most like itself, with
   const [off, share] = f.numbers("hold_cost", [W, ...around, W / 2, H / 2, SIDE], picture(0, false), picture(4, true));
   assert.ok(off < 1 / 8, `${off} sides from the best place`);
   assert.ok(share > 0 && share < 1 / 3, `${share} times as many`);
+});
+
+test("at the lower edge of the picture a marker that cannot be read is held too, and nothing past the edge is looked at", () => {
+  const rows = Math.round(H / 2 - 0.9 * SIDE), down = rows / FOCAL, [clear, blurred] = [false, true].map((b) => lower(picture(0, b), rows));
+  const got = f.ask(START[0], ["marker", [BEGAN, 0, 0, 0, 0, MM * Math.sin(down), MM * Math.cos(down), MARK]], ...[clear, clear, blurred, blurred].map((file, i) => look(i + 1, file)));
+  near(got.at(-1)!.split(" ").map(Number), [0, W / 2, H / 2 + rows], SIDE / 10);
 });
 
 test("a marker that cannot be read for long is let go", () => {

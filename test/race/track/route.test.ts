@@ -40,11 +40,14 @@ test("a track of every gate there is comes back as it was saved, also over anoth
 
 test("a file that is no track is refused", () => {
   const max = contract.gate.max, all = Array.from({ length: max }, (_, i) => i + 1);
-  for (const bad of ["", "\n", "rubbish\n", "7 x\n", "7 0\n", "-7\n", `${max + 1}\n`, "99999999999999999999\n", "4294967303\n", "7 307 7\n", all.join(" ") + " 1\n"]) {
+  for (const bad of ["", "\n", "rubbish\n", "7 x\n", "7 0\n", "-7\n", `${max + 1}\n`, "99999999999999999999\n", "4294967303\n", "7 307 7\n", all.join(" ") + " 1\n", "7".padEnd(12 * max), "7\0 8\n"]) {
     const dir = mkdtempSync(join(TMP, "bad-"));
     writeFileSync(join(dir, contract.store.track), bad);
     assert.equal(f.ask(["route_load", [], dir])[0], "-1", JSON.stringify(bad.slice(0, 40)) + ", and leaves no gate");
   }
+  const none = mkdtempSync(join(TMP, "none-")), empty = mkdtempSync(join(TMP, "empty-"));
+  writeFileSync(join(empty, contract.store.track), "");
+  assert.deepEqual(f.ask(["route_load", [], none], ["route_load", [], empty]).map((s) => s.split(" ")[0]), ["0", "-1"], "an empty one is not taken for none, whatever was before it");
   const file = join(TMP, "file");
   writeFileSync(file, "");
   assert.equal(f.ask(["route_load", [], file])[0], "-1", "it cannot be opened");

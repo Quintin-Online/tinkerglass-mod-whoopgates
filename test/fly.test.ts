@@ -11,7 +11,7 @@ import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
 import { contentOf, textOf } from "./support/files.ts";
 import { Flight } from "./support/flight.ts";
-import { allOff, Goggles, popupAt, until } from "./support/goggles.ts";
+import { allOff, analogOn, Goggles, popupAt, until } from "./support/goggles.ts";
 import { room } from "./support/room.ts";
 import { buildDisplay, buildProgram, putAr, putBoot, putSchema, putSetting } from "./support/unit.ts";
 
@@ -33,17 +33,17 @@ afterEach(allOff);
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 /** clock: the time that passes for the program's waits, ms, instead of the real one (faults.c). */
-interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number; debug?: boolean; before?: (run: string) => void }
+interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number | null; debug?: boolean; before?: (run: string) => void }
 /** No wait of the program takes long. */
 const NO_WAIT = 1e9;
-const LENS = `1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`;
+const lensOf = (name: string) => `${name} 1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`, LENS = lensOf(contract.store.lens_digital);
 function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
   const root = from?.root ?? mkdtempSync(join(TMP, "goggles-")), data = join(root, "data-dir"), run = join(root, "run-dir"), clock = join(root, "clock");
   if (o.clock !== undefined) writeFileSync(clock, String(o.clock));
   if (!from) {
     for (const d of [data, run]) mkdirSync(d);
     if (o.lens !== "") writeFileSync(join(data, contract.store.lens), o.lens ?? LENS);
-    putVideo(root, { ui: o.ui ?? 2 }, o.memory === null ? undefined : o.memory ?? picture);
+    putVideo(root, { ui: o.ui === undefined ? 2 : o.ui }, o.memory === null ? undefined : o.memory ?? picture);
     putCores(root, 1);
     putAr(root);
     putBoot(root, "one");
@@ -91,6 +91,12 @@ test("the gates never take the place of DJI's menus, or the display drops one of
     assert.deepEqual(placed(p.calls()), [place], `menus at ${ui}`);
     assert.deepEqual(told(p.log()), [`menus ${ui}${ui < 0 ? " (dropped by the display)" : ""}, gates to ${place}`, `at ${place}`]);
   }
+});
+
+test("while DJI's menus are off the gates are in the first place, and nothing is said of the menus", async () => {
+  const p = fly({ ui: null });
+  await until("the gate", () => green(p.pane));
+  assert.deepEqual([placed(p.calls()), told(p.log())], [[1], ["at 1"]]);
 });
 
 test("when DJI's menus move, the gates make room, also without a picture", async () => {
@@ -229,6 +235,7 @@ test("without memory for the race the gates are not shown, and Home says why", a
   const without = async (n: number) => {
     const p = fly({ env: { FAULT_ALLOC: n + "+" }, before: (run) => putVideo(dirname(run), { on: false }) });
     assert.equal(await p.g.ended(), 1, `without the ${n}th`);
+    assert.doesNotMatch(p.log(), /the gates are shown with/);
     return p.status().includes("Not enough memory") || without(n + 1);
   };
   assert.ok(await without(1));
@@ -391,7 +398,7 @@ test("Home says why it does not start", async () => {
 });
 
 test("without a calibrated lens it says so over the picture, with DJI's AR service back, and shows no gates", async () => {
-  for (const [lens, why] of [["", "Calibrate the lens first"], ["rubbish", "Calibrate the lens again"]]) {
+  for (const [lens, why] of [["", "Calibrate the lens first"], ["1440 1080 860 850 730 530 0 0\n", "Calibrate the lens first"], [`${contract.store.lens_digital} rubbish\n`, "Calibrate the lens again"]]) {
     const p = fly({ lens, clock: NO_WAIT });
     await p.g.shows(why);
     assert.equal(p.ar(), "1", why);
@@ -399,7 +406,27 @@ test("without a calibrated lens it says so over the picture, with DJI's AR servi
     p.g.press("OK");
     assert.equal(await p.g.ended(), 1);
     assert.deepEqual([p.pane, p.state].map(existsSync), [false, false]);
+    // one that is not calibrated yet is no fault, one that cannot be read is
+    assert.match(p.log(), new RegExp(` ${why.endsWith("first") ? "I" : "E"} whoopgates\\[\\d+\\] gates are not shown: ${why}\\n`));
   }
+});
+
+test("while the Analog FPV mod runs the gates are shown with the analog lens, and only with that", async () => {
+  const { lens, lens_analog, lens_digital } = contract.store, p = fly();
+  await until("the gate", () => (green(p.pane)?.[1] ?? 0) > 500);
+  await p.g.off();
+  const used = () => [...p.log().matchAll(/ I whoopgates\[\d+\] the gates are shown with the (.*) lens\n/g)].map((m) => m[1]);
+  assert.deepEqual(used(), ["digital"]);
+  const stop = await analogOn(p.g.root), again = (has: string) => { rmSync(p.pane, { force: true }); writeFileSync(join(p.g.root, "data-dir", lens), has); return fly({ clock: NO_WAIT }, ["toggle"], p.g); };
+  try {
+    const none = again(lensOf(lens_digital));
+    await none.g.shows("Calibrate the lens first");
+    none.g.press("OK");
+    assert.equal(await none.g.ended(), 1);
+    const its = again(lensOf(lens_analog));
+    await until("the gate", () => (green(its.pane)?.[1] ?? 0) > 500);
+    assert.deepEqual(used(), ["digital", "analog"], "and none while there was no lens");
+  } finally { await stop(); }
 });
 
 /** The console, or an app it has started, is open. */

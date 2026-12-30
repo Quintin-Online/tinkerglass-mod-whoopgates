@@ -2,6 +2,7 @@
 #include "see/swing/cells.h"
 
 #include <math.h>
+#include <stddef.h>
 #include <string.h>
 
 #include "lens/equations.h"
@@ -49,9 +50,10 @@ void wg_cells_begin(wg_cells *c, const wg_lens *lens, int w, int h, double pixel
     c->y[1] = (float)(lens->fy / pixels);
     bend_of(lens, c->bend);
     for (int i = 0; i < w * h; i++) {
+        const int column = i % w, row = i / w;
         double p[3];
         c->ray[i][2] = NO_RAY;
-        if (wg_lens_ray(lens, (double[2]){ (i % w + 0.5) * pixels, (i / w + 0.5) * pixels }, p) < 0 || p[2] < cos(LOOKED)) continue;
+        if (wg_lens_ray(lens, (double[2]){ (column + 0.5) * pixels, (row + 0.5) * pixels }, p) < 0 || p[2] < cos(LOOKED)) continue;
         for (int k = 0; k < 3; k++) c->ray[i][k] = (float)p[k];
         way_of(c, p, c->way[i]);
     }
@@ -59,7 +61,7 @@ void wg_cells_begin(wg_cells *c, const wg_lens *lens, int w, int h, double pixel
 
 void wg_cells_coarser(const float *from, int from_w, float *to, int w, int h) {
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-        const float *p = from + WG_CELL * (y * from_w + x);
+        const float *p = from + (ptrdiff_t)WG_CELL * (y * from_w + x);
         float sum = 0;
         for (int i = 0; i < WG_CELL * WG_CELL; i++) sum += p[i / WG_CELL * from_w + i % WG_CELL];
         to[y * w + x] = sum / (WG_CELL * WG_CELL);

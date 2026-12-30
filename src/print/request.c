@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "print/request.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 #include "print/sheet.h"
+#include "text/number.h"
 
 /* What comes after the paper's name and a space, or NULL. */
 static const char *read_paper(const char *at, int *paper) {
@@ -18,11 +18,9 @@ static const char *read_paper(const char *at, int *paper) {
 /* What comes after a gate, or NULL. */
 static const char *read_gate(const char *at, wg_gate *g) {
     for (int p = 0; p < WG_PICKS; p++) {
-        char *end;
-        const long place = strtol(at, &end, 10);
-        if (end == at || place < 0 || place >= wg_lists[p].n) return NULL;
+        long long place;
+        if (wg_number(&at, 0, wg_lists[p].n - 1, &place) < 0) return NULL;
         g->pick[p] = (int)place;
-        at = end;
     }
     return *at == ';' ? at + 1 : NULL;
 }

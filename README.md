@@ -1,18 +1,18 @@
 # Whoop Gates (`whoopgates`)
 
 A [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) mod for DJI Goggles 3 and Goggles N3: virtual AR racing gates for
-tiny whoops. Each gate has a printed AprilTag, which says what the gate looks like; put it up in the room, and the gate appears beside, above or below it in the goggles.
+whoops. Each gate has a printed AprilTag, which says what the gate looks like; put it up in the room, and the gate appears beside, above or below it in the goggles.
 
 ![Two gates beside their AprilTags, in the goggles' recording of a DJI O4 camera](docs/screenshots/gate.jpg)
 
-**Status: beta.** Flown on DJI Goggles 3 (firmware `01.00.1600`) with a BETAFPV Air65 II Brushless Whoop - Freestyle (analog) and a BETAFPV Meteor65 Pro II Drone HD with DJI O4 Wide (digital).
+**Status: stable.** Flown on DJI Goggles 3 (firmware `01.00.1600`) with a BETAFPV Air65 II Brushless Whoop - Freestyle (analog) and a BETAFPV Meteor65 Pro II Drone HD with DJI O4 Wide (digital).
 Validated on DJI Goggles N3 (firmware `01.00.0900`) with both analog and digital: the same Air65 II and a Flywoo FlyLens 85 with DJI O4 Wide. See [What is and is not validated](#what-is-and-is-not-validated).
 The O4 Wide shows the gates sooner and more often: see [Flight results](#flight-results).
 
 ## Using it
 
 1. Choose and print the gates: see [Choosing and printing gates](#choosing-and-printing-gates).
-2. **Calibrate lens**: put the last page up flat and do what the screen says. One lens is saved, so do it again when you change to another drone camera.
+2. **Calibrate lens**: put the last page up flat and do what the screen says. One lens is saved for analog and one for digital. Do it again when you change to another camera of the same kind.
 3. Put the AprilTags up flat and upright, facing the drone, anywhere in the room.
 4. **Show gates**: switch it on and fly. Without a calibrated lens it shows no gates and says so over the video.
 
@@ -22,16 +22,16 @@ BACK goes back one screen, and from Design gates and Calibrate lens to tinkergla
 
 ### Racing
 
-With Show gates on, choose a **Game** in the menu, for a race also how many **Laps**, and close the menu.
+With Show gates on, choose a **Game** in the menu, for a race also how many **Laps**, for Time Attack and Chase the Gates the **Time**, and close the menu.
 
-![The menu of Whoop Gates: Game on Race with its Laps, on Time Attack, and on Chase the Gates with Gate numbers and Learn track below](docs/screenshots/menu.jpg)
+![The menu of Whoop Gates: Game on Race with its Laps, on Time Attack with its Time, and on Chase the Gates with Time, Gate numbers and Learn track below](docs/screenshots/menu.jpg)
 
 | Game | How it starts | What ends it | To play again |
 |---|---|---|---|
 | **Race** | through the first gate | its last lap | through the first gate: the clock runs at once |
 | **Practice** | through the first gate | nothing | the laps go on |
-| **Time Attack** | 3, 2, 1, GO when the menu is closed | 60 seconds | through the first gate, from five seconds after the end: 3, 2, 1, GO |
-| **Chase the Gates** | 3, 2, 1, GO when the menu is closed | 60 seconds | the same as Time Attack |
+| **Time Attack** | 3, 2, 1, GO when the menu is closed | 30, 60 or 90 seconds | through the first gate, from three seconds after the end: 3, 2, 1, GO |
+| **Chase the Gates** | 3, 2, 1, GO when the menu is closed | 30, 60 or 90 seconds | the same as Time Attack |
 
 When the drone crashes or its picture is lost, the clock of Time Attack and Chase the Gates runs on. A race without a gate for 30 seconds is over; in Practice only that lap is dropped. Then the first gate begins anew.
 
@@ -45,16 +45,16 @@ The status on the mod's page says how many gates the track has, that it is being
 - Beside the picture you see the lap, its time and the next gate, your last lap, the best one and the best three in a row. In a 16:9 picture they are over its edges.
 - A new best lap is told below them for three seconds.
 - When the next race starts, the races flown to the end stay below the lap, each with its whole time and best lap: the last three beside a 4:3 picture, the last one over a 16:9 picture. They start at race 1 again with another track or number of laps, or after another Game was chosen or Show gates was off.
-- **Gate numbers** shows each gate's place in the track above it, also with Game off. The printed sheets have no numbers: the order you fly them in is what counts.
+- **Gate numbers** shows each gate's place in the track above it, also with Game off. In Time Attack the first gate has its number also with Gate numbers off, from three seconds after the end until the next game begins. The printed sheets have no numbers: the order you fly them in is what counts.
 - A missed gate is told, and is to be flown before the race goes on: go back, or start a new lap at the first gate.
 - **Time Attack**: fly through as many gates of the track as you can, in any order. On the left is the time that is left, on the right your gates and the record.
 - **Chase the Gates** is the same, but only the gate that is told on the left counts, and its number is bright. Below it is the one after it. The goggles choose them by chance, never the same one twice in a row.
 - In both games:
   - A gate flown before the time is up counts, also when it is told only just after.
-  - The time that is left turns amber at 10 seconds and red at 5. When it is up, GAME OVER is told over the picture for a second. The result stays until the next game.
-  - Your last three games stay on the left, each with its gates, the best of them in green; over a 16:9 picture only the last one. They start at game 1 again with another game or track, or after Show gates was off.
+  - The time that is left turns amber at 10 seconds and red at 5. When it is up, GAME OVER is told over the picture for a second. Three seconds after the end FLY GATE 1 TO RESTART is told for a second: from then on a flight through the first gate begins the next game. The result stays until the next game.
+  - Your last three games stay on the left, each with its gates, the best of them in green; over a 16:9 picture only the last one. They start at game 1 again with another game, time or track, or after Show gates was off.
   - Opening the menu ends a game, and closing it begins the next one. So does any other window of tinkerglass, such as the quick bar of the Analog mod. A game that is not played to the end is not in the list.
-  - A new record is told for three seconds and kept, one for each game. They are gone when you learn another track.
+  - A new record is told for three seconds and kept, one for each game, whatever its time. They are gone when you learn another track.
 - A lap is timed from 1.2 m before the first gate's AprilTag.
 - Every gate of a track needs an AprilTag of its own: print them in one go, or make them look different.
 
@@ -91,7 +91,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 
   | File | What it is |
   |---|---|
-  | `lens`, in the mod's data folder | the calibrated lens |
+  | `lens`, in the mod's data folder | the calibrated lenses, one for analog and one for digital |
   | `track`, there too | the race track: its gates in the order they are flown |
   | `records`, there too | the most gates flown in Time Attack and in Chase the Gates |
   | the mod's settings | Learn track, which goes off by itself |
@@ -131,6 +131,7 @@ On DJI Goggles 3, except where Goggles N3 is named.
 | A video from the Album while Show gates is on | **validated on hardware** after gates over a DJI O4's picture, with Show gates switched off and on again in between: `fly` waited without gates, the goggles' buttons worked afterwards, and Show gates switched off |
 | The tilt of a gate on the way in | host-tested in simulated pictures of both cameras; **validated on hardware** with both drones |
 | The Calibrate lens screen | host-tested; **validated on hardware** with both drones |
+| A lens for analog and one for digital, and Show gates using the one for the drone that is flown | host-tested; **validated on hardware** with both analog and digital: each calibrated once; digital was refused until it was calibrated, and back on analog the gates were shown without calibrating again |
 | The picture of a gate on its page, Print gates | host-tested; **validated on hardware**: the three gates and the calibration page of the flights in Flight results were set up and printed with it |
 | Following and drawing in real time, two of three searches at half the picture's size | host-tested; **validated on hardware** with both drones: see Flight results |
 | AprilTags of the family tag36h10 | host-tested; **validated on hardware** with both drones: see Flight results |
@@ -139,6 +140,8 @@ On DJI Goggles 3, except where Goggles N3 is named.
 | The last three races below the lap, the number of gates in the status on the mod's page | host-tested; **validated on hardware**: the races with both drones, the status with analog |
 | Time Attack and Chase the Gates with their countdown and records, playing again through the first gate, the last games on the left, a new best lap being told, LEARNING TRACK and TRACK READY | host-tested; **validated on hardware** with both drones: with each, three games of Time Attack one after the other, and three of Chase the Gates; in Time Attack 17, 20 and 19 gates were counted with analog, 13, 12 and 16 with a DJI O4 Wide, as many as the log says were flown through |
 | The time in amber and red, and GAME OVER | host-tested; **validated on hardware** with a DJI O4 Wide: in a recording of three games of Chase the Gates the time turns amber at 10 seconds and red at 5, and GAME OVER is there for a second |
+| Time: games of 30, 60 and 90 seconds | host-tested; **validated on hardware** with analog: in a recording four games of Time Attack and five of Chase the Gates, each of 30 seconds; games of 60 seconds were flown with both drones. |
+| FLY GATE 1 TO RESTART, and the first gate's number after a game of Time Attack | host-tested; **validated on hardware** with analog: in the same recording it is told after each of the nine games, three seconds after the end, and seven times the first gate began the next game; with Gate numbers off the first gate had its number from then on until the next game |
 | Learning that begins by itself when a game is chosen and no track is saved | host-tested; **validated on hardware** on DJI Goggles N3 with analog: it began when a game was chosen, and the track of three gates was learned |
 | The gates, their numbers and the words over the picture behind the open tinkerglass menu | host-tested; **validated on hardware** with a DJI O4 Wide: in a recording nothing of them is drawn where the menu is, up to the picture in which the mod sees that it is closed |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
@@ -169,7 +172,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3611 of 3613, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3715 of 3717, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|
@@ -184,6 +187,7 @@ The host tests reach 99.9 % of the lines in `src/` (3611 of 3613, counted with g
 | `src/race/` | the race, its switches and what is told of it; `passes/`: whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; `track/`: the race track and its file; `laps/`: the laps over it and their times; `games/`: which game was chosen, and the games against the clock with their records |
 | `src/store/` | files of numbers in the mod's data folder: the track and the records |
 | `src/log/` | what the mod writes to the goggles' log |
+| `src/text/` | writing a text into its place, and reading a number from one |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |
 | `third_party/napa` | NAPA, with only the tag family the gates use |
