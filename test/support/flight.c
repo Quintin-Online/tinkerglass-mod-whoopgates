@@ -1942,17 +1942,17 @@ static void on_lens(void) {
     else { say(&l.fx, 6); printf(" "); say(&how.error, 1); }
 }
 
-/* w, h, lens; the folder */
+/* w, h, lens; the folder, the lens's name */
 static void on_save(void) {
     wg_lens l = lens(num + 2);
-    printf("%d", wg_lens_save(words[1], num[0], num[1], &l));
+    printf("%d", wg_lens_save(words[1], words[2], num[0], num[1], &l));
 }
 
-/* w, h; the folder */
+/* w, h; the folder, the lens's name */
 static void on_load(void) {
     wg_lens l;
     double size[2];
-    int r = wg_lens_load(words[1], size, &l);
+    int r = wg_lens_load(words[1], words[2], size, &l);
     if (r > 0 && wg_lens_scale(&l, size[0], size[1], num[0], num[1], &l) < 0) r = -2;
     printf("%d", r);
     if (r > 0) { printf(" "); say(&l.fx, 6); }

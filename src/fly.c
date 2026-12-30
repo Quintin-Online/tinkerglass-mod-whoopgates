@@ -65,7 +65,7 @@ static void tell_lens(const folders *f) {
     double size[2];
     wg_lens lens;
     if (wg_notice_wait(&stop) < 0) return;
-    const int found = wg_lens_load(f->data, size, &lens);
+    const int found = wg_lens_load(f->data, TG_STORE_LENS_DIGITAL, size, &lens);
     if (found <= 0) wg_notice_show(lens_first(found), "The gates cannot be shown without it. Open Calibrate lens in the console, then switch Show gates on again.");
 }
 
@@ -117,7 +117,7 @@ static int fit(work *w, const folders *f, const wg_video *v) {
 static int get_ready(const folders *f, work *w, int ar_ours) {
     if (wg_ar_stop(AR_WAIT_MS, ar_ours, &stop) < 0 && !stop) return fails(f, "The overlay cannot be shown", "DJI's AR service does not stop. See the log");
     w->cost.debug = wg_setting("debug");
-    const int found = wg_lens_load(f->data, w->lens_size, &w->lens);
+    const int found = wg_lens_load(f->data, TG_STORE_LENS_DIGITAL, w->lens_size, &w->lens);
     w->no_lens = found <= 0;
     if (w->no_lens) return fails(f, lens_first(found), "Open Calibrate lens");
     w->panel = wg_panel_open();

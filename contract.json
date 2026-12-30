@@ -28,8 +28,12 @@
     "clear_mm": 60
   },
   "store": {
-    "$lens": "the calibrated lens, in the mod's data folder",
+    "$lens": "the calibrated lenses, in the mod's data folder: a line for each, its name first",
     "lens": "lens",
+    "$lens_digital": "the name of a digital drone's lens there",
+    "lens_digital": "digital",
+    "$lens_analog": "and of an analog one's",
+    "lens_analog": "analog",
     "$track": "there too: the race track, its gates' markers in the order they are flown",
     "track": "track",
     "$records": "there too: the most gates flown in each game against the clock",

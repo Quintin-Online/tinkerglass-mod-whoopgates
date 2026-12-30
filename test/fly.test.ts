@@ -36,7 +36,7 @@ after(() => rmSync(TMP, { recursive: true, force: true }));
 interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number; debug?: boolean; before?: (run: string) => void }
 /** No wait of the program takes long. */
 const NO_WAIT = 1e9;
-const LENS = `1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`;
+const LENS = `${contract.store.lens_digital} 1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`;
 function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
   const root = from?.root ?? mkdtempSync(join(TMP, "goggles-")), data = join(root, "data-dir"), run = join(root, "run-dir"), clock = join(root, "clock");
   if (o.clock !== undefined) writeFileSync(clock, String(o.clock));
@@ -391,7 +391,7 @@ test("Home says why it does not start", async () => {
 });
 
 test("without a calibrated lens it says so over the picture, with DJI's AR service back, and shows no gates", async () => {
-  for (const [lens, why] of [["", "Calibrate the lens first"], ["rubbish", "Calibrate the lens again"]]) {
+  for (const [lens, why] of [["", "Calibrate the lens first"], ["1440 1080 860 850 730 530 0 0\n", "Calibrate the lens first"], [`${contract.store.lens_digital} rubbish\n`, "Calibrate the lens again"]]) {
     const p = fly({ lens, clock: NO_WAIT });
     await p.g.shows(why);
     assert.equal(p.ar(), "1", why);

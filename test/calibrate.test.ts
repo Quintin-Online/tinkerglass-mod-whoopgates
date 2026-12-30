@@ -59,8 +59,8 @@ test("the page moved over the picture gives the lens, it says that it is done an
   await hold(g, pages, "Calibration is done");
   await g.shows("You can fly the gates now");
   await g.shows("Press OK to go back to tinkerglass");
-  const [w, h, ...got] = readFileSync(lens, "utf8").trim().split(" ").map(Number);
-  assert.deepEqual([w, h], [W, H]);
+  const [name, ...numbers] = readFileSync(lens, "utf8").trim().split(" "), [w, h, ...got] = numbers.map(Number);
+  assert.deepEqual([name, w, h], [contract.store.lens_digital, W, H]);
   near(got.slice(0, 4), LENS.slice(0, 4), 12);
   assert.deepEqual(g.asked(), []);
   g.press("OK");

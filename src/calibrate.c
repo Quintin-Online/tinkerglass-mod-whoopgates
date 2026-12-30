@@ -16,6 +16,7 @@
 #include "screens/lens/guide.h"
 #include "screens/shared/console.h"
 #include "see/picture/panel.h"
+#include "tg_whoopgates_contract.h"
 #include "tg_ui.h"
 #include "tgc.h"
 
@@ -119,7 +120,7 @@ static int run(tg_ui *ui, eye *e, const char *data, int *back) {
         if (done == -1) return -1;
         if (done == 0 || done == -3) return 0;
         if (done == 1) {
-            int saved = wg_lens_save(data, c.w, c.h, &lens) == 0;
+            int saved = wg_lens_save(data, TG_STORE_LENS_DIGITAL, c.w, c.h, &lens) == 0;
             *back = tg_ui_detail(ui, saved ? "Calibration is done" : "The lens could not be saved", saved ? "The lens is saved. You can fly the gates now.\n\nPress OK to go back to tinkerglass, put up the AprilTags and switch Show gates on. If it is on already, switch it off and on again." : "Is the storage full? Open Calibrate lens and try again.", saved ? 0 : 2) >= 0;
             return saved ? 0 : -1;
         }
