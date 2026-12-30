@@ -1,7 +1,7 @@
 # Whoop Gates (`whoopgates`)
 
 A [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) mod for DJI Goggles 3 and Goggles N3: virtual AR racing gates for
-tiny whoops. Each gate has a printed AprilTag, which says what the gate looks like; put it up in the room, and the gate appears beside, above or below it in the goggles.
+whoops. Each gate has a printed AprilTag, which says what the gate looks like; put it up in the room, and the gate appears beside, above or below it in the goggles.
 
 ![Two gates beside their AprilTags, in the goggles' recording of a DJI O4 camera](docs/screenshots/gate.jpg)
 
