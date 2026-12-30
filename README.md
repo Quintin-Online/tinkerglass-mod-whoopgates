@@ -12,7 +12,7 @@ The O4 Wide shows the gates sooner and more often: see [Flight results](#flight-
 ## Using it
 
 1. Choose and print the gates: see [Choosing and printing gates](#choosing-and-printing-gates).
-2. **Calibrate lens**: put the last page up flat and do what the screen says. One lens is saved, so do it again when you change to another drone camera.
+2. **Calibrate lens**: put the last page up flat and do what the screen says. One lens is saved for analog and one for digital. Do it again when you change to another camera of the same kind.
 3. Put the AprilTags up flat and upright, facing the drone, anywhere in the room.
 4. **Show gates**: switch it on and fly. Without a calibrated lens it shows no gates and says so over the video.
 
@@ -91,7 +91,7 @@ Neither the goggles nor the web app save the gates, the printed sheets are the g
 
   | File | What it is |
   |---|---|
-  | `lens`, in the mod's data folder | the calibrated lens |
+  | `lens`, in the mod's data folder | the calibrated lenses, one for analog and one for digital |
   | `track`, there too | the race track: its gates in the order they are flown |
   | `records`, there too | the most gates flown in Time Attack and in Chase the Gates |
   | the mod's settings | Learn track, which goes off by itself |
@@ -169,7 +169,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3611 of 3613, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3689 of 3691, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|
@@ -184,6 +184,7 @@ The host tests reach 99.9 % of the lines in `src/` (3611 of 3613, counted with g
 | `src/race/` | the race, its switches and what is told of it; `passes/`: whether and when the drone flew through a gate, from where it was before its AprilTag went out of view; `track/`: the race track and its file; `laps/`: the laps over it and their times; `games/`: which game was chosen, and the games against the clock with their records |
 | `src/store/` | files of numbers in the mod's data folder: the track and the records |
 | `src/log/` | what the mod writes to the goggles' log |
+| `src/text/` | writing a text into its place, and reading a number from one |
 | `src/print/` | the sheets, as a PDF on the microSD card |
 | `test/` | the tests, in the same folders; `camera/` simulates the cameras |
 | `third_party/napa` | NAPA, with only the tag family the gates use |

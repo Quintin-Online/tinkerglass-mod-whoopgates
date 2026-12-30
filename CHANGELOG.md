@@ -1,3 +1,9 @@
+# 0.2.7
+
+- Calibrate lens saves one lens for analog and one for digital, and Show gates uses the one for the drone that is flown.
+- After the update calibrate the lens again, once with analog and once with digital: the lens saved by an earlier version is not used.
+- 750 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
+
 # 0.2.6
 
 - The mod can be installed on DJI Goggles N3 with firmware 01.00.0900 too.
