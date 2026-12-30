@@ -33,7 +33,7 @@ afterEach(allOff);
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 /** clock: the time that passes for the program's waits, ms, instead of the real one (faults.c). */
-interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number; debug?: boolean; before?: (run: string) => void }
+interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number | null; debug?: boolean; before?: (run: string) => void }
 /** No wait of the program takes long. */
 const NO_WAIT = 1e9;
 const lensOf = (name: string) => `${name} 1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`, LENS = lensOf(contract.store.lens_digital);
@@ -43,7 +43,7 @@ function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
   if (!from) {
     for (const d of [data, run]) mkdirSync(d);
     if (o.lens !== "") writeFileSync(join(data, contract.store.lens), o.lens ?? LENS);
-    putVideo(root, { ui: o.ui ?? 2 }, o.memory === null ? undefined : o.memory ?? picture);
+    putVideo(root, { ui: o.ui === undefined ? 2 : o.ui }, o.memory === null ? undefined : o.memory ?? picture);
     putCores(root, 1);
     putAr(root);
     putBoot(root, "one");
@@ -91,6 +91,12 @@ test("the gates never take the place of DJI's menus, or the display drops one of
     assert.deepEqual(placed(p.calls()), [place], `menus at ${ui}`);
     assert.deepEqual(told(p.log()), [`menus ${ui}${ui < 0 ? " (dropped by the display)" : ""}, gates to ${place}`, `at ${place}`]);
   }
+});
+
+test("while DJI's menus are off the gates are in the first place, and nothing is said of the menus", async () => {
+  const p = fly({ ui: null });
+  await until("the gate", () => green(p.pane));
+  assert.deepEqual([placed(p.calls()), told(p.log())], [[1], ["at 1"]]);
 });
 
 test("when DJI's menus move, the gates make room, also without a picture", async () => {

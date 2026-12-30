@@ -23,7 +23,7 @@ static const char *const answers[] = TG_PAGE_ANSWERS;
 _Static_assert(TG_PAGE_ANSWERS_COUNT == WRONG + 1, "an answer for all there is to say");
 
 static int fails(const char *what) {
-    wg_log_error("sheets for the web app: %s: %s", what, strerror(errno));
+    wg_log_error_why("sheets for the web app: %s", what);
     return -1;
 }
 

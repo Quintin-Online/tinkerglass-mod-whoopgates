@@ -11,4 +11,8 @@ void wg_log_info(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void wg_log_warning(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void wg_log_error(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
+/* The same, and behind it why the last call of the system failed: errno, which stays. Any thread may tell. */
+void wg_log_warning_why(const char *format, ...) __attribute__((format(printf, 1, 2)));
+void wg_log_error_why(const char *format, ...) __attribute__((format(printf, 1, 2)));
+
 #endif

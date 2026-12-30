@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "race/desk.h"
 
-#include <errno.h>
 #include <pthread.h>
 #include <stdlib.h>
-#include <string.h>
 #include <time.h>
 
 #include "config/setting.h"
@@ -32,8 +30,8 @@ struct wg_desk {
 };
 
 static void save(const wg_desk *d, const wg_route *r) {
-    if (wg_route_save(d->folder, r) < 0) wg_log_error("the track cannot be saved: %s", strerror(errno));
-    if (wg_setting_save(keys[LEARN], 0) < 0) wg_log_error("Learn track cannot be switched off: %s", strerror(errno));
+    if (wg_route_save(d->folder, r) < 0) wg_log_error_why("the track cannot be saved");
+    if (wg_setting_save(keys[LEARN], 0) < 0) wg_log_error_why("Learn track cannot be switched off");
 }
 
 static wg_switches read_switches(void) {
@@ -48,7 +46,7 @@ static wg_switches read_switches(void) {
 }
 
 static void save_records(const wg_desk *d, const wg_records *r) {
-    if (wg_records_save(d->folder, r) < 0) wg_log_error("the records cannot be saved: %s", strerror(errno));
+    if (wg_records_save(d->folder, r) < 0) wg_log_error_why("the records cannot be saved");
 }
 
 static void look(wg_desk *d) {

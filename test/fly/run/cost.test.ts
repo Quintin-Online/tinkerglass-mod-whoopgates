@@ -124,6 +124,13 @@ test("the cores' idle time is not told when they did nothing since the last line
   assert.doesNotMatch(told("with_gate", [], root).join("\n"), /idle/);
 });
 
+test("the cores' idle time is not told from a line that is not theirs", () => {
+  const root = goggles();
+  mkdirSync(join(root, "proc"), { recursive: true });
+  writeFileSync(join(root, "proc/stat"), "all 900 60 500 700 100 40 200\n");
+  assert.doesNotMatch(told("known", [], root).join("\n"), /idle/);
+});
+
 test("the log begins to count at the start, then has a line a minute, or every ten seconds with the setting Debug log", () => {
   const due = (since: number, now: number, debug: number) => f.ask(["due", [since, now, debug]])[0];
   assert.deepEqual([due(0, 70000, 0), due(0, 70000, 1)], ["1", "1"]);

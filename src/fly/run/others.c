@@ -2,16 +2,16 @@
 #define _GNU_SOURCE
 #include "fly/run/others.h"
 
-#include <ctype.h>
 #include <dirent.h>
+#include <limits.h>
 #include <sched.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "log/log.h"
 #include "log/long_line.h"
+#include "text/number.h"
 #include "text/write.h"
 #include "tgc.h"
 
@@ -21,20 +21,28 @@
 typedef struct { int pid, tid, priority; char name[17]; long ticks; } thread;
 struct wg_others { int n; int64_t ms; thread at[MOST]; };
 
+/* The so manieth field of a thread's line, by proc(5), from behind the second one, its name. 0, or -1: the line ends before, or it is no number that fits. */
+static int field(const char *behind, int which, long long *out) {
+    for (int i = 3; i < which; i++) {
+        behind += strspn(behind, " ");
+        behind += strcspn(behind, " ");
+    }
+    return wg_number(&behind, INT_MIN, INT_MAX, out);
+}
+
 /* proc(5), /proc/pid/task/tid/stat: the name in brackets, 14 and 15 its time, 40 its real-time priority, 41 its policy. 0, or -1: it is gone, or is no real-time one. */
 static int thread_of(int pid, int tid, thread *out) {
     char path[TGC_PATH_MAX], name[64], text[1024];
-    long user, system;
-    int policy;
+    long long user, system, priority, policy;
     wg_write(name, sizeof name, "/proc/%d/task/%d/stat", pid, tid);
     if (tgc_read(tgc_path(path, sizeof path, name), text, sizeof text) < 0) return -1;
     const char *from = strchr(text, '('), *to = strrchr(text, ')');
     if (!from || !to) return -1;
-    if (sscanf(to + 1, " %*c %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %ld %ld"
-                       " %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %d %d", &user, &system, &out->priority, &policy) != 4) return -1;
+    if (field(to + 1, 14, &user) < 0 || field(to + 1, 15, &system) < 0 || field(to + 1, 40, &priority) < 0 || field(to + 1, 41, &policy) < 0) return -1;
     out->pid = pid;
     out->tid = tid;
-    out->ticks = user + system;
+    out->priority = (int)priority;
+    out->ticks = (long)(user + system);
     const int all = (int)(to - from - 1), most = (int)sizeof out->name - 1;
     wg_write(out->name, sizeof out->name, "%.*s", all < most ? all : most, from + 1);
     return policy == SCHED_FIFO || policy == SCHED_RR ? 0 : -1;
@@ -42,7 +50,11 @@ static int thread_of(int pid, int tid, thread *out) {
 
 /* The next number a folder of proc has, or 0. */
 static int next_of(DIR *d) {
-    for (const struct dirent *e; (e = readdir(d));) if (isdigit((unsigned char)e->d_name[0])) return atoi(e->d_name);
+    for (const struct dirent *e; (e = readdir(d));) {
+        const char *name = e->d_name;
+        long long number;
+        if (wg_number(&name, 1, INT_MAX, &number) == 0) return (int)number;
+    }
     return 0;
 }
 
