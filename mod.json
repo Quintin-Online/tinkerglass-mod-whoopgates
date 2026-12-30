@@ -8,7 +8,7 @@
   "sdk": "^1.6.0",
   "id": "whoopgates",
   "name": "Whoop Gates",
-  "version": "0.2.7",
+  "version": "1.0.0",
   "summary": "Virtual AR racing gates for tiny whoops: print an AprilTag for each gate, calibrate the drone lens and fly through it in the goggles.",
   "description": "Set up the gates on the goggles: how many, and each one's shape, size, colour and side. The goggles make a PDF with an AprilTag for each gate and a lens calibration page and save it on the microSD card. Send it over Wi-Fi with the AirDrop mod, or copy it from the microSD card to your computer yourself, and print it. Calibrate the lens with the last page, once with analog and once with digital: the screen shows you how to turn the drone. Then put up the AprilTags and switch Show gates on: each gate is drawn over the video beside, above or below its AprilTag, turned as the AprilTag is seen. The AprilTag says what its gate looks like, so the goggles save no gates. Fly the gates once and the goggles learn them as a track: race over it for 3, 5 or 10 laps, or play Time Attack and Chase the Gates, 30, 60 or 90 seconds against the clock.",
   "images": ["docs/screenshots/gate.jpg"],
@@ -23,7 +23,7 @@
     "source": "https://github.com/Quintin-Online/tinkerglass-mod-whoopgates",
     "issues": "https://github.com/Quintin-Online/tinkerglass-mod-whoopgates/issues"
   },
-  "maturity": "beta",
+  "maturity": "stable",
   "default": false,
   "requires": {
     "core.menu": "^1.0.0",

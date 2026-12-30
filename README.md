@@ -5,7 +5,7 @@ tiny whoops. Each gate has a printed AprilTag, which says what the gate looks li
 
 ![Two gates beside their AprilTags, in the goggles' recording of a DJI O4 camera](docs/screenshots/gate.jpg)
 
-**Status: beta.** Flown on DJI Goggles 3 (firmware `01.00.1600`) with a BETAFPV Air65 II Brushless Whoop - Freestyle (analog) and a BETAFPV Meteor65 Pro II Drone HD with DJI O4 Wide (digital).
+**Status: stable.** Flown on DJI Goggles 3 (firmware `01.00.1600`) with a BETAFPV Air65 II Brushless Whoop - Freestyle (analog) and a BETAFPV Meteor65 Pro II Drone HD with DJI O4 Wide (digital).
 Validated on DJI Goggles N3 (firmware `01.00.0900`) with both analog and digital: the same Air65 II and a Flywoo FlyLens 85 with DJI O4 Wide. See [What is and is not validated](#what-is-and-is-not-validated).
 The O4 Wide shows the gates sooner and more often: see [Flight results](#flight-results).
 

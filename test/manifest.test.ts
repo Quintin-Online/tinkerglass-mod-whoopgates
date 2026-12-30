@@ -41,3 +41,10 @@ test("the licence and the notices of what is in the programs are in the package"
   assert.deepEqual(validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))).assets, ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"]);
   for (const file of ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"]) assert.ok(readFileSync(join(ROOT, file)).length > 100, file);
 });
+
+test("it is stable, and the change log and the README say the same version and status", () => {
+  const m = validateManifest(JSON.parse(readFileSync(join(ROOT, "mod.json"), "utf8"))), text = (name: string) => readFileSync(join(ROOT, name), "utf8");
+  assert.equal(m.maturity, "stable");
+  assert.equal(text("CHANGELOG.md").split("\n")[0], `# ${m.version}`);
+  assert.ok(text("README.md").includes(`**Status: ${m.maturity}.**`));
+});
