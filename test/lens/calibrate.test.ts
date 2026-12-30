@@ -36,6 +36,12 @@ test("it tells the way to the parts that are missing", () => {
     assert.equal(told(...still(places)).at(-1)![0], way, places.join());
 });
 
+test("beside the middle of the picture the page goes on to the side it is nearer to", () => {
+  const next = (aside: number) => Number(f.ask(["begin", [W, H]], ...still([4], { aside }), ["next"]).at(-1)), across = C.parts_across;
+  const [left, right] = [next(-20), next(20)].map((part) => part % across);
+  assert.ok(left < across / 2 && right >= across / 2, `${left} ${right}`);
+});
+
 test("it goes for one missing part until that is seen, however near the page comes to another", () => {
   const next = (...pages: Page[]) => Number(f.ask(["begin", [W, H]], ...pages, ["next"]).at(-1));
   assert.equal(next(), -1);
@@ -95,6 +101,12 @@ test("the lens comes back from a few pictures, with the noise of real ones", () 
     // what counts: the same directions for the same pixels
     for (const px of [[100, 100], [720, 540], [1300, 900]]) near(f.numbers("ray", [...got.slice(0, 6), ...px]), f.numbers("ray", [...lens, ...px]), rad(0.7), "direction");
   }
+});
+
+test("the lens comes back from as many pictures as there can be", () => {
+  const said = f.ask(["begin", [W, H]], ...still([...ROUND, ...ROUND], { tilt: 0.35 }), ["lens"]);
+  assert.equal(said.at(-2), `${TILT} 12`);
+  near(said.at(-1)!.split(" ").slice(0, 2).map(Number), LENS.slice(0, 2), 0.02 * LENS[0], "focal length");
 });
 
 test("the lens comes back though an analog picture's corners are off by some pixels", () => {

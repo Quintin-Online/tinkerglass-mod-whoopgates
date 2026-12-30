@@ -33,7 +33,7 @@ int wg_ar_stop(int wait_ms, int ours, const volatile sig_atomic_t *end) {
         return -1;
     }
     stopped_by_us = ours;
-    if (strcmp(on, "0")) {
+    if (strcmp(on, "0") != 0) {
         stopped_by_us = 1;                      /* first: a crash from now on gives it back */
         if (__system_property_set(SWITCH, "0") != 0) {
             wg_log_error("cannot stop DJI's AR service");

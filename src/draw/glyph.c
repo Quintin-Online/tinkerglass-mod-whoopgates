@@ -74,9 +74,9 @@ static void trace(drawing *d, const wg_glyph *g, const int16_t *outline, const p
     for (int y = 0; y < g->h; y++) for (int x = 0; x < g->w; x++) d->least[y][x] = INFINITY;
     memset(d->round, 0, sizeof d->round);
     for (const int16_t *line = outline; line[0]; line += 1 + 2 * line[0]) {
-        point a = point_at(p, line + 1 + 2 * (line[0] - 1));
+        point a = point_at(p, line + 1 + (ptrdiff_t)2 * (line[0] - 1));
         for (int i = 0; i < line[0]; i++) {
-            const point b = point_at(p, line + 1 + 2 * i);
+            const point b = point_at(p, line + 1 + (ptrdiff_t)2 * i);
             near(d, g, a, b, reach);
             go_round(d, g, a, b);
             a = b;

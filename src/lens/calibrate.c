@@ -2,6 +2,7 @@
 #include "lens/calibrate.h"
 
 #include <math.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -28,8 +29,9 @@ static void view_of(const wg_mark *marks, int n, wg_view *v) {
     for (int i = 0; i < n; i++) {
         int k = marks[i].number - TG_CALIBRATION_FIRST;
         if (k < 0 || k >= WG_PAGE_MARKS || v->n == WG_PAGE_POINTS) continue;
-        wg_mark_corners((k % TG_CALIBRATION_COLUMNS - (TG_CALIBRATION_COLUMNS - 1) / 2.0) * TG_CALIBRATION_PITCH_MM,
-                        (k / TG_CALIBRATION_COLUMNS - (TG_CALIBRATION_ROWS - 1) / 2.0) * TG_CALIBRATION_PITCH_MM, TG_CALIBRATION_MARKER_MM, v->on_page + v->n);
+        const int column = k % TG_CALIBRATION_COLUMNS, row = k / TG_CALIBRATION_COLUMNS;
+        wg_mark_corners((column - (TG_CALIBRATION_COLUMNS - 1) / 2.0) * TG_CALIBRATION_PITCH_MM,
+                        (row - (TG_CALIBRATION_ROWS - 1) / 2.0) * TG_CALIBRATION_PITCH_MM, TG_CALIBRATION_MARKER_MM, v->on_page + v->n);
         memcpy(v->pixel + v->n, marks[i].corner, sizeof marks[i].corner);
         v->n += 4;
     }
@@ -58,7 +60,7 @@ static double moved(const wg_view *a, const wg_view *b) {
     double by = 0;
     int both = 0;
     for (int i = 0; i < a->n; i += 4) for (int k = 0; k < b->n; k += 4) {
-        if (memcmp(a->on_page[i], b->on_page[k], sizeof a->on_page[i])) continue;
+        if (a->on_page[i][0] != b->on_page[k][0] || a->on_page[i][1] != b->on_page[k][1]) continue;
         for (int j = 0; j < 4; j++, both++) by += hypot(b->pixel[k + j][0] - a->pixel[i + j][0], b->pixel[k + j][1] - a->pixel[i + j][1]);
     }
     return both ? by / both : INFINITY;
@@ -86,10 +88,11 @@ static unsigned parts_of(const wg_calibration *c, const wg_view *v) {
 
 /* from the page's middle in the picture to that of a part */
 static void to_part(const wg_calibration *c, const wg_view *v, int part, double by[2]) {
+    const int column = part % TG_CALIBRATION_PARTS_ACROSS, row = part / TG_CALIBRATION_PARTS_ACROSS;
     double at[2];
     middle(v, at);
-    by[0] = (part % TG_CALIBRATION_PARTS_ACROSS + 0.5) * c->w / TG_CALIBRATION_PARTS_ACROSS - at[0];
-    by[1] = (part / TG_CALIBRATION_PARTS_ACROSS + 0.5) * c->h / TG_CALIBRATION_PARTS_DOWN - at[1];
+    by[0] = (column + 0.5) * c->w / TG_CALIBRATION_PARTS_ACROSS - at[0];
+    by[1] = (row + 0.5) * c->h / TG_CALIBRATION_PARTS_DOWN - at[1];
 }
 
 /* Once the next part has been seen: the missing one nearest to the page. */
@@ -151,7 +154,7 @@ static void errors(const double *p, double *e, const void *about) {
     const wg_calibration *c = about;
     const wg_lens l = lens_of(p);
     p += LENS;
-    for (int v = 0; v < c->n; e += 2 * c->kept[v].n, v++, p += POSE) {
+    for (int v = 0; v < c->n; e += (ptrdiff_t)2 * c->kept[v].n, v++, p += POSE) {
         const wg_pose pose = wg_pose_of(p);
         wg_pose_errors(&l, &pose, c->kept[v].on_page, c->kept[v].pixel, c->kept[v].n, e);
     }
@@ -165,8 +168,8 @@ static double guess(const wg_calibration *c, const wg_lens *l, double *p) {
         wg_pose pose[2];
         double e[2];
         if (wg_pose_find(l, c->kept[v].on_page, c->kept[v].pixel, c->kept[v].n, pose, e) < 0) return -1;
-        memcpy(p + LENS + v * POSE, pose[0].turn, sizeof pose->turn);
-        memcpy(p + LENS + v * POSE + 3, pose[0].at, sizeof pose->at);
+        memcpy(p + LENS + (ptrdiff_t)v * POSE, pose[0].turn, sizeof pose->turn);
+        memcpy(p + LENS + (ptrdiff_t)v * POSE + 3, pose[0].at, sizeof pose->at);
         sum += e[0] * e[0];
     }
     return sum;
@@ -179,7 +182,7 @@ int wg_calibration_lens(const wg_calibration *c, wg_lens *out, wg_fitted *how) {
     *how = (wg_fitted){ -1, -1 };
     if (c->seen != WG_ALL_PARTS) return -1;
     for (int v = 0; v < c->n; v++) m += 2 * c->kept[v].n;
-    for (double wide = 80; wide <= 170; wide += 15) {           /* degrees from corner to corner */
+    for (int wide = 80; wide <= 170; wide += 15) {           /* degrees from corner to corner */
         double f = hypot(c->w, c->h) / (wide * M_PI / 180), bad = guess(c, &(wg_lens){ f, f, c->w / 2.0, c->h / 2.0, 0, 0 }, p);
         if (bad < 0 || (least >= 0 && bad >= least)) continue;
         least = bad;

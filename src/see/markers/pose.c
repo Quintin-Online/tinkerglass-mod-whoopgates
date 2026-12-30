@@ -2,6 +2,7 @@
 #include "see/markers/pose.h"
 
 #include <math.h>
+#include <stddef.h>
 #include <string.h>
 
 #include "lens/fit.h"
@@ -52,7 +53,7 @@ void wg_turn_after(const double by[3], const double turn[3], double out[3]) {
 }
 
 /* the turn that brings the axes to the columns of m; the way back over a quaternion holds up to half a turn */
-static void turn_of(double m[3][3], double turn[3]) {
+static void turn_of(const double m[3][3], double turn[3]) {
     double t = m[0][0] + m[1][1] + m[2][2], q[4];
     if (t > 0) {
         double s = 2 * sqrt(t + 1);
@@ -96,8 +97,7 @@ void wg_pose_errors(const wg_lens *l, const wg_pose *p, const double (*on_sheet)
         double point[3], pixel[2];
         wg_pose_point(p, (double[3]){ on_sheet[i][0], on_sheet[i][1], 0 }, point);
         wg_lens_pixel(l, point, pixel);
-        errors[2 * i] = pixel[0] - pixels[i][0];
-        errors[2 * i + 1] = pixel[1] - pixels[i][1];
+        for (int k = 0; k < 2; k++) *errors++ = pixel[k] - pixels[i][k];
     }
 }
 
@@ -116,7 +116,10 @@ static void misses(const double *p, double *e, const void *about) {
     const pairs *s = about;
     for (int i = 0; i < s->n; i++) {
         const double x = s->pair[i][0], y = s->pair[i][1], depth = p[6] * x + p[7] * y + 1;
-        for (int k = 0; k < 2; k++) e[2 * i + k] = p[3 * k] * x + p[3 * k + 1] * y + p[3 * k + 2] - s->pair[i][2 + k] * depth;
+        for (int k = 0; k < 2; k++) {
+            const double *row = p + (ptrdiff_t)3 * k;
+            *e++ = row[0] * x + row[1] * y + row[2] - s->pair[i][2 + k] * depth;
+        }
     }
 }
 

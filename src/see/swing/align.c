@@ -4,6 +4,7 @@
 #include "see/swing/align.h"
 
 #include <math.h>
+#include <stddef.h>
 
 #include "lens/equations.h"
 #include "see/markers/pose.h"
@@ -60,7 +61,7 @@ static void warp(const wg_pair *pair, const double turn[3], both *out) {
         if (!wg_cells_seen(c, y * c->w + x) || z < behind) continue;
         wg_cells_place(c, r[0][0] * p[0] + r[0][1] * p[1] + r[0][2] * p[2], r[1][0] * p[0] + r[1][1] * p[1] + r[1][2] * p[2], z, &u, &v);
         if (!(u >= 0 && v >= 0 && u < (float)c->w - INSIDE && v < (float)c->h - INSIDE)) continue;
-        const float *q = pair->now + (int)v * c->w + (int)u, *below = q + c->w, a = u - (float)(int)u, b = v - (float)(int)v;
+        const float *q = pair->now + (ptrdiff_t)v * c->w + (int)u, *below = q + c->w, a = u - (float)(int)u, b = v - (float)(int)v;
         out->id[out->n] = (short)(y * c->w + x);
         out->there[out->n++] = (1 - b) * (q[0] + a * (q[1] - q[0])) + b * (below[0] + a * (below[1] - below[0]));
     }

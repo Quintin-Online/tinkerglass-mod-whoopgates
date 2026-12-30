@@ -5,7 +5,7 @@
 
 /* Without a branch: the compiler makes NEON of it. */
 static void row(const uint8_t *restrict from, int n, uint8_t *restrict to) {
-    for (int x = 0; x < n; x++) to[x] = (uint8_t)((from[2 * x] + from[2 * x + 1] + 1) >> 1);
+    for (int x = 0; x < n; x++) to[x] = (uint8_t)((from[(ptrdiff_t)2 * x] + from[(ptrdiff_t)2 * x + 1] + 1) >> 1);
 }
 
 void wg_half(const uint8_t *restrict picture, int stride, int w, int h, uint8_t *restrict half) {

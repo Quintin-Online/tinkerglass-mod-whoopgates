@@ -232,7 +232,7 @@ static int show_gates(const folders *f, work *w, int ar_ours) {
 int main(int argc, char **argv) {
     folders f;
     static work w;
-    if (argc != 2 || strcmp(argv[1], "toggle") || folders_find(&f) < 0) {
+    if (argc != 2 || strcmp(argv[1], "toggle") != 0 || folders_find(&f) < 0) {
         wg_log_error("Show gates is started from the console");
         return 1;
     }

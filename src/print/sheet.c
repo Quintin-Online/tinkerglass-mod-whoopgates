@@ -51,9 +51,10 @@ static void calibration_page(sheets *s) {
     double left = (s->width - (TG_CALIBRATION_COLUMNS - 1) * TG_CALIBRATION_PITCH_MM - TG_CALIBRATION_MARKER_MM) / 2;
     page(s);
     wg_pdf_text(&s->pdf, left, 20, 8, "Whoop Gates: lens calibration");
-    for (int i = 0; i < TG_CALIBRATION_COLUMNS * TG_CALIBRATION_ROWS; i++)
-        tag(s, TG_CALIBRATION_FIRST + i, left + i % TG_CALIBRATION_COLUMNS * TG_CALIBRATION_PITCH_MM,
-            34 + i / TG_CALIBRATION_COLUMNS * TG_CALIBRATION_PITCH_MM, TG_CALIBRATION_MARKER_MM);
+    for (int i = 0; i < TG_CALIBRATION_COLUMNS * TG_CALIBRATION_ROWS; i++) {
+        const int column = i % TG_CALIBRATION_COLUMNS, row = i / TG_CALIBRATION_COLUMNS;
+        tag(s, TG_CALIBRATION_FIRST + i, left + column * TG_CALIBRATION_PITCH_MM, 34 + row * TG_CALIBRATION_PITCH_MM, TG_CALIBRATION_MARKER_MM);
+    }
 }
 
 char *wg_sheets(const wg_course *c, int paper, size_t *n) {

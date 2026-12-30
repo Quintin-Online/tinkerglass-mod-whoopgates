@@ -24,8 +24,9 @@ static void sheet(const wg_canvas *c, const spot *at, int marker) {
     const double half = TG_GATE_MARKER_MM / 2.0, cell = (double)TG_GATE_MARKER_MM / WG_TAG_CELLS;
     box(c, at, -half - WHITE, -half - WHITE, half + WHITE, half + WHITE, 0xffffffff);
     for (int i = 0; i < WG_TAG_CELLS * WG_TAG_CELLS; i++) {
-        const double x = i % WG_TAG_CELLS * cell - half, y = i / WG_TAG_CELLS * cell - half;
-        if (wg_tag_black(marker, i / WG_TAG_CELLS, i % WG_TAG_CELLS)) box(c, at, x, y, x + cell, y + cell, 0xff000000);
+        const int column = i % WG_TAG_CELLS, row = i / WG_TAG_CELLS;
+        const double x = column * cell - half, y = row * cell - half;
+        if (wg_tag_black(marker, row, column)) box(c, at, x, y, x + cell, y + cell, 0xff000000);
     }
 }
 

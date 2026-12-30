@@ -9,7 +9,7 @@
 #include "log/log.h"
 #include "tgc.h"
 
-#define NICE -10                /* setpriority(2): 0 is usual, less comes earlier */
+#define NICE (-10)              /* setpriority(2): 0 is usual, less comes earlier */
 #define REST_MS 1
 
 /* The goggles' other programs keep all four cores busy: in a flight of 2026-12-26 a picture with a gate took about 29 ms, a third of it work, and pictures come every 17 ms.

@@ -948,8 +948,10 @@ static void on_part(void) {
         const int n = wg_windows(&flight, ms, look, WG_MARKS);
         for (int i = 0; i < n; i++) {
             const wg_box b = look[i].box;
-            const wg_part part = { room, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0 };
-            for (int y = 0; y < part.h; y++) memcpy(room + y * part.w, px + (b.y0 + y) * w + b.x0, (size_t)part.w);
+            const int wide = b.x1 - b.x0, high = b.y1 - b.y0;
+            uint8_t *its = room + w * h - wide * high;         /* at its end: reading on past the part is an error */
+            const wg_part part = { its, b.x0, b.y0, wide, high };
+            for (int y = 0; y < part.h; y++) memcpy(its + y * part.w, px + (b.y0 + y) * w + b.x0, (size_t)part.w);
             first |= wg_follow_part(&flight, &look[i], &part, finder, ms, &c);
             number = look[0].number;
         }

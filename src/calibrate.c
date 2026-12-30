@@ -83,7 +83,7 @@ static void show_taken(tg_ui *ui, const wg_video *v, const wg_calibration *c, un
 static void show_todo(tg_ui *ui, const wg_video *v, const wg_calibration *c, int todo, progress *p) {
     if (tgc_mono_ms() - p->fresh_ms > FRESH_MS) p->fresh = 0;
     const wg_guide now = { c->seen, p->fresh, c->next, todo, todo == WG_CLOSER || todo == WG_FURTHER ? c->distance_pct : 0 };
-    if (memcmp(&now, &p->shown, sizeof now)) show(ui, v, &now, now.todo == p->shown.todo && now.distance_pct == p->shown.distance_pct);
+    if (memcmp(&now, &p->shown, sizeof now) != 0) show(ui, v, &now, now.todo == p->shown.todo && now.distance_pct == p->shown.distance_pct);
     p->shown = now;
 }
 

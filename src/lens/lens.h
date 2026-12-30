@@ -12,7 +12,7 @@
 
 typedef struct { double fx, fy, cx, cy, k1, k2; } wg_lens;      /* pixels; k1, k2: none */
 
-void wg_lens_pixel(const wg_lens *l, const double point[3], double pixel[2]);
+void wg_lens_pixel(const wg_lens *l, const double p[3], double pixel[2]);
 
 /* How far from the picture's middle an angle from the lens's is seen, radians of its middle. */
 double wg_lens_bend(const wg_lens *l, double a);

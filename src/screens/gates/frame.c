@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "screens/gates/frame.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -20,7 +21,7 @@ static void show_gate(tg_ui *ui, const wg_course *course, int i) {
     wg_preview_draw(&(wg_canvas){ px, tiles, GATE_W, GATE_H }, course, i);
     tg_ui_rect(ui, GATE_X, GATE_Y, GATE_W, GATE_H, 18, 0xff000000 | tg_ui_color(ui, TG_PAL_TILE));
     for (int y = 0; y < GATE_H; y++) {
-        uint32_t *to = tg_ui_pixels(ui) + (GATE_Y + y) * TG_UI_W + GATE_X;
+        uint32_t *to = tg_ui_pixels(ui) + (ptrdiff_t)(GATE_Y + y) * TG_UI_W + GATE_X;
         for (int x = 0; x < GATE_W; x++) {
             const uint32_t over = px[y * GATE_W + x], a = over >> 24;
             if (!a) continue;

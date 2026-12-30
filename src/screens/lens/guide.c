@@ -26,7 +26,8 @@
 #define PIP_W 22                /* a part's place in the row that counts them */
 #define PIP_H 14
 #define DIM 0xff39454b
-#define SCALE_W 360
+#define HALF_W 180
+#define SCALE_W (2 * HALF_W)
 #define FARTHEST 4.0            /* the scale's ends: so many times too far, or too near */
 
 static const char *const TODO[] = {
@@ -60,7 +61,7 @@ static uint32_t frame_colour(int fresh, int next) {
 
 static void frames(tg_ui *ui, const wg_canvas *c, const wg_video *v, const wg_guide *g) {
     for (int i = 0; i < WG_PARTS; i++) {
-        const int fresh = g->fresh >> i & 1, next = i == g->next;
+        const int fresh = (int)(g->fresh >> i & 1), next = i == g->next;
         if (g->seen >> i & 1 && !fresh) continue;
         const wg_box b = part(v, i);
         tg_ui_outline(ui, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, ROUND, fresh || next ? 10 : 3, frame_colour(fresh, next));
@@ -73,14 +74,14 @@ static void frames(tg_ui *ui, const wg_canvas *c, const wg_video *v, const wg_gu
 
 /* Where the page is between too far and too close; the green part is right. */
 static void scale(tg_ui *ui, int x, int y, int distance_pct, uint32_t ink) {
-    const double ideal = sqrt(TG_CALIBRATION_HEIGHT_MIN_PCT * TG_CALIBRATION_HEIGHT_MAX_PCT), per = SCALE_W / 2 / log(FARTHEST);
-    const double at = fmax(-SCALE_W / 2, fmin(SCALE_W / 2, log(distance_pct / 100.0) * per));
+    const double ideal = sqrt(TG_CALIBRATION_HEIGHT_MIN_PCT * TG_CALIBRATION_HEIGHT_MAX_PCT), per = HALF_W / log(FARTHEST);
+    const double at = fmax(-HALF_W, fmin(HALF_W, log(distance_pct / 100.0) * per));
     const int good = (int)(log(TG_CALIBRATION_HEIGHT_MAX_PCT / ideal) * per), mid = tg_ui_line_height(ui, TG_FONT_SMALL) / 2;
     tg_ui_text(ui, TG_FONT_SMALL, x, y, "Too far", ink);
     x += tg_ui_text_width(ui, TG_FONT_SMALL, "Too far") + 20;
     tg_ui_rect(ui, x, y + mid - 5, SCALE_W, 10, 5, DIM);
-    tg_ui_rect(ui, x + SCALE_W / 2 - good, y + mid - 5, 2 * good, 10, 5, TG_UI_DOT_GREEN);
-    tg_ui_rect(ui, x + SCALE_W / 2 + (int)at - 5, y + mid - 16, 10, 32, 5, NEXT);
+    tg_ui_rect(ui, x + HALF_W - good, y + mid - 5, 2 * good, 10, 5, TG_UI_DOT_GREEN);
+    tg_ui_rect(ui, x + HALF_W + (int)at - 5, y + mid - 16, 10, 32, 5, NEXT);
     tg_ui_text(ui, TG_FONT_SMALL, x + SCALE_W + 20, y, "Too close", ink);
 }
 
