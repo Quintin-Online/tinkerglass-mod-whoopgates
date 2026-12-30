@@ -1410,7 +1410,7 @@ static void on_racing_shows(void) {
     wg_signs s;
     const int any = wg_racing_signs(&racing, (int64_t)num[0], &s);
     if (!any || !s.numbers) printf("no numbers");
-    else for (int i = 0; i < s.track->n; i++) printf("%s%d%s", i ? " " : "", s.track->number[i], i == s.next ? "*" : "");
+    else for (int i = 0; i < s.numbers; i++) printf("%s%d%s", i ? " " : "", s.track->number[i], i == s.next ? "*" : "");
     if (any && s.finish) printf(", flags");
     wg_board b;
     printf(" / ");
@@ -1718,7 +1718,7 @@ static void on_places(void) {
     free(tiles);
 }
 
-/* ms, dx, dy, w, h, next, whether the first is the finish, whether the numbers are off; the track's markers: what stands above the flight's gates, on a canvas */
+/* ms, dx, dy, w, h, next, whether the first is the finish, how many gates from the first on have their number; the track's markers: what stands above the flight's gates, on a canvas */
 static void on_numbers(void) {
     const double v[8] = { num[0], num[1], num[2], num[3], num[4], num[5], num[6], num[7] };
     const int w = (int)v[3], h = (int)v[4];
@@ -1727,7 +1727,7 @@ static void on_numbers(void) {
     const wg_canvas c = { px, tiles, w, h };
     numbers(words[1]);
     take_route();
-    wg_numbers_draw(&flight, (int64_t)v[0], &(wg_signs){ &route, !v[7], (int)v[5], (int)v[6] }, &c, (int)v[1], (int)v[2]);
+    wg_numbers_draw(&flight, (int64_t)v[0], &(wg_signs){ &route, (int)v[7], (int)v[5], (int)v[6] }, &c, (int)v[1], (int)v[2]);
     say_canvas(&c);
     free(px);
     free(tiles);

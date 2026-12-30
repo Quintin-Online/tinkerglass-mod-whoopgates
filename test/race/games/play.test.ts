@@ -87,11 +87,11 @@ test("in a chase only the gate that is to be flown counts, and then the one afte
   assert.equal(first.size, 3, "each gate is the first one now and then");
 });
 
-test("five seconds after the time is up a flight through the first gate begins the next game", () => {
+test("three seconds after the time is up a flight through the first gate begins the next game", () => {
   /** What is left of a game of two gates, or the next one, after one more pass. */
   const then = (s: number, gate = A, verdict = THROUGH) => after(9, READY, pass(10), pass(20), at(66), pass(s, gate, verdict), at(s + 1)).gates;
-  assert.equal(then(67.99), 2, "too soon: the result is still to be seen");
-  assert.equal(then(68), 0);
+  assert.equal(then(65.99), 2, "too soon: the result is still to be seen");
+  assert.equal(then(66), 0);
   assert.equal(then(500), 0);
   for (const [gate, verdict] of [[B, THROUGH], [A, PAST], [A, UNSURE], [9, THROUGH]]) assert.equal(then(80, gate, verdict), 2, `${gate} ${verdict}`);
   assert.equal(after(9, READY, pass(10), at(66), pass(80), at(81), pass(83.9), pass(84.1), at(90)).gates, 1, "its gates count from its own GO on");

@@ -3,7 +3,7 @@
 
 #define TOLD_MS 1500            /* so long after the time is up the gates flown in it are known, but for a very slow one */
 
-#define AGAIN_MS 5000           /* so long the result is to be seen before a flight through the first gate begins the next game */
+#define AGAIN_MS 3000           /* so long the result is to be seen before a flight through the first gate begins the next game */
 
 static int is_over(const wg_play *p, int64_t ms) { return wg_timed_left(&p->timed, ms) <= 0; }
 
@@ -51,13 +51,17 @@ int wg_play_end(wg_play *p, int64_t ms, int *record) {
 
 int wg_play_next(const wg_play *p, int64_t ms) { return p->chase.gates && wg_timed_left(&p->timed, ms) > 0 ? p->chase.now : -1; }
 
+int wg_play_again(const wg_play *p, int64_t ms) { return is_over(p, ms - AGAIN_MS); }
+
+int wg_play_asks(const wg_play *p, int64_t ms) { return wg_timed_over(&p->timed, ms - AGAIN_MS); }
+
 /* One flight through a gate, told twice: as the race knows it (race.c, finish_again). */
 static int is_again(const wg_play *p, const wg_pass *pass) { return p->gates && pass->number == p->last.number && pass->ms - p->last.ms <= WG_AGAIN_MS; }
 
 void wg_play_pass(wg_play *p, const wg_route *track, const wg_pass *pass) {
     const int place = wg_route_find(track, pass->number);
     if (pass->verdict != WG_THROUGH || place < 0) return;
-    if (!place && is_over(p, (int64_t)pass->ms - AGAIN_MS)) p->done = 1;
+    if (!place && wg_play_again(p, (int64_t)pass->ms)) p->done = 1;
     if (!wg_timed_has(&p->timed, pass->ms) || !wg_chase_wants(&p->chase, place) || is_again(p, pass)) return;
     p->gates++;
     p->last = *pass;

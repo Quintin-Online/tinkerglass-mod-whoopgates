@@ -3,7 +3,8 @@
 - Calibrate lens saves one lens for analog and one for digital, and Show gates uses the one for the drone that is flown.
 - After the update calibrate the lens again, once with analog and once with digital: the lens saved by an earlier version is not used.
 - The log says which lens is saved and used, and why one cannot be saved. What the user does, or is to do, is no longer told as a warning or an error.
-- 751 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
+- Three seconds after a game of Time Attack or Chase the Gates FLY GATE 1 TO RESTART is told over the picture for a second. From then on a flight through the first gate begins the next game, before from five seconds on. In Time Attack the first gate has its number from the same moment until the next game begins, also with Gate numbers off.
+- 758 host tests, also run under ASan and UBSan, and those of the units with threads under ThreadSanitizer. They reach 99.9 % of the lines in `src/`.
 
 # 0.2.6
 

@@ -19,7 +19,7 @@ void wg_race_learn(wg_race *r);
 /* Learning ends without a track; the one there was stays. */
 void wg_race_give_up(wg_race *r);
 
-/* What stands above the gates of a track. numbers: each one's place; next: that of the one to be flown, -1: none is; finish: the first gate is the finish now, and has the flags */
+/* What stands above the gates of a track. numbers: so many of them, from the first on, have their place there; next: that of the one to be flown, -1: none is; finish: the first gate is the finish now, and has the flags */
 typedef struct { const wg_route *track; int numbers, next, finish; } wg_signs;
 
 /* The last race's finish is what there is to tell: no other one is flown. */

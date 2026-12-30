@@ -107,7 +107,7 @@ void wg_racing_lost(wg_racing *r, const wg_flight *f, int64_t ms) {
 }
 
 static int next_gate(const wg_racing *r, int64_t ms) {
-    if (in_game(r)) return wg_play_next(&r->play, ms);
+    if (in_game(r)) return wg_play_again(&r->play, ms) ? 0 : wg_play_next(&r->play, ms);
     if (r->race.learning) return -1;
     return r->race.laps.running ? r->race.laps.next : 0;
 }
@@ -116,10 +116,17 @@ int wg_racing_needs_track(const wg_racing *r) { return r->now.numbers && !r->rac
 
 int wg_racing_gates(const wg_racing *r) { return r->race.route.n; }
 
+/* How many gates of that track have their number: all, or only the first one while it is to be flown to play again. */
+static int numbered(const wg_racing *r, const wg_route *track, int64_t ms) {
+    if (r->now.numbers || (in_game(r) && r->now.game.kind == WG_CHASE)) return track->n;
+    return in_game(r) && wg_play_again(&r->play, ms);
+}
+
 int wg_racing_signs(const wg_racing *r, int64_t ms, wg_signs *out) {
     const wg_race *race = &r->race;
-    *out = (wg_signs){ race->learning ? &race->so_far : &race->route, r->now.numbers || (in_game(r) && r->now.game.kind == WG_CHASE), next_gate(r, ms), wg_race_at_finish(race) };
-    return (out->numbers || out->finish) && out->track->n;
+    const wg_route *track = race->learning ? &race->so_far : &race->route;
+    *out = (wg_signs){ track, numbered(r, track, ms), next_gate(r, ms), wg_race_at_finish(race) };
+    return out->numbers || out->finish;
 }
 
 int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out) {
@@ -131,8 +138,9 @@ int wg_racing_board(const wg_racing *r, int64_t ms, wg_board *out) {
 
 int wg_racing_heading(const wg_racing *r, int64_t ms, wg_told *out) {
     if (wg_message_words(&r->message, r->race.route.n, out)) return 1;
-    if (!wg_timed_over(&r->play.timed, ms)) return 0;
-    wg_tell(out, "GAME OVER", WG_PLAIN);
+    if (wg_timed_over(&r->play.timed, ms)) *out = (wg_told){ "GAME OVER", "", WG_PLAIN };
+    else if (in_game(r) && wg_play_asks(&r->play, ms)) *out = (wg_told){ "FLY GATE 1", "TO RESTART", WG_PLAIN };
+    else return 0;
     return 1;
 }
 

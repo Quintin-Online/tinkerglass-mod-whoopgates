@@ -32,6 +32,6 @@ test("a text has its colour, and a dark edge", () => {
 });
 
 test("every character of what is told over and beside the picture has a drawing", () => {
-  const told = "LEARNING TRACK TRACK READY 64 GATES GAME OVER GO TIME UP FINISH TIME ATTACK CHASE NEW RECORD NEW BEST LAP LAST BEST 3 RECORD NEXT MISSED FLY THEN RACE TOTAL 1:02.35";
+  const told = "LEARNING TRACK TRACK READY 64 GATES GAME OVER FLY GATE 1 TO RESTART GO TIME UP FINISH TIME ATTACK CHASE NEW RECORD NEW BEST LAP LAST BEST 3 RECORD NEXT MISSED FLY THEN RACE TOTAL 1:02.35";
   for (const what of new Set(told.replaceAll(" ", ""))) assert.ok(look(what).n > 0, what);
 });

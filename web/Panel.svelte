@@ -88,7 +88,7 @@
       <li><strong>Time Attack</strong>: after 3, 2, 1, GO fly through as many gates as you can in 60 seconds, in any order.</li>
       <li><strong>Chase the Gates</strong>: the same, but only the gate that is told on the left counts. Below it is the one after it.</li>
     </ul>
-    <p>To play Time Attack or Chase the Gates again, fly through the first gate, five seconds after the end or later. Your last games stay on the left, and the record is kept until you learn another track.</p>
+    <p>To play Time Attack or Chase the Gates again, fly through the first gate, from when FLY GATE 1 TO RESTART is shown. Your last games stay on the left, and the record is kept until you learn another track.</p>
   </details>
 </section>
 

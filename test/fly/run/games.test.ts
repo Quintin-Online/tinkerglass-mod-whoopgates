@@ -169,7 +169,7 @@ const before_it = (said: string) => said.split("|").filter((part) => part.starts
 test("through the first gate the next game is counted down to, as a race begins there, and the last one joins the list", () => {
   const g = goggles(), said = g.ask(g.closed, GOES, fly(10000, A, B), see(14400), see(66600), fly(67000, A), see(68400), calls(68400), shows(68400), fly(72000, B), see(73400), calls(73400), fly(75000, A), see(76400), calls(76400), shows(76400));
   assert.deepEqual(said.filter((s) => /^\d$/.test(s)), [SILENT, SILENT, "3"]);
-  assert.deepEqual(said.filter((s) => s.includes("TIME")), ["no numbers / [TIME UP][TIME 0.00 bad]|[GATES 2 good][RECORD 2]|[NEW RECORD good]", "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 2]|[GAME 1][GATES 2 good]"]);
+  assert.deepEqual(said.filter((s) => s.includes("TIME")), [`${A}* / [TIME UP][TIME 0.00 bad]|[GATES 2 good][RECORD 2]|[NEW RECORD good]`, "no numbers / [TIME ATTACK][TIME 60.00]|[GATES 0][RECORD 2]|[GAME 1][GATES 2 good]"]);
 });
 
 test("only games played to the end are in the list, which stays when the menu was open and begins anew with another game", () => {
@@ -218,4 +218,49 @@ test("GAME OVER is told for a second when the time is up, but not of a game that
   assert.equal(last(other, GOES, see(65000), other.choose("game=Off"), ["racing_game", [0, 0, 65200]], over(65300)), "", "another game was chosen");
   const race = racingGoggles(f, TMP, { game: "Race", laps: 3 }, [A, B]);
   assert.equal(race.ask(["racing_switched", [0, 1, 3, 0]], fly(10000, A, B, A, B, A, B, A), see(29400), over(29400)).at(-1), "");
+});
+
+const over = (ms: number): Cmd => ["racing_heading", [ms]];
+/** What stands above the gates, * at the bright one, after all that. */
+const numbers = (g: ReturnType<typeof goggles>, ...cmds: Cmd[]) => g.ask(...cmds).at(-1)!.split(" / ")[0];
+
+test("three seconds after the time is up it is told for a second how to play again, in both games", () => {
+  for (const game of ["Time Attack", "Chase the Gates"]) {
+    const g = goggles({ game });
+    assert.deepEqual([66000, 67999, 68000, 68999, 69000].map((ms) => g.ask(GOES, see(ms), over(ms)).at(-1)), ["", "", "[FLY GATE 1 TO RESTART]", "[FLY GATE 1 TO RESTART]", ""], game);
+  }
+});
+
+test("how to play again is not told of a game that was given up, nor while a track is learned", () => {
+  const g = goggles();
+  assert.equal(g.ask(GOES, see(30000), g.opened, menu(1, 40000), over(68500)).at(-1), "", "given up");
+  const other = goggles();
+  assert.equal(other.ask(GOES, see(65000), other.choose("game=Time Attack;learn=1"), ["racing_switched", [1, 0, 0, 0, 65100]], see(65200), see(68300), over(68500)).at(-1), "", "learning");
+});
+
+test("in Time Attack the first gate has its number, bright, from then on until it is flown through", () => {
+  const g = goggles();
+  assert.deepEqual([64000, 67999, 68000, 90000].map((ms) => numbers(g, GOES, see(ms), shows(ms))), ["no numbers", "no numbers", `${A}*`, `${A}*`]);
+  assert.equal(numbers(g, GOES, see(66600), fly(70000, B), see(71400), shows(71400)), `${A}*`, "another gate was flown");
+  const again = g.ask(GOES, see(66600), fly(70000, A), see(71400), calls(71400), shows(71400));
+  assert.deepEqual([again.at(-2), again.at(-1)!.split(" / ")[0]], ["3", "no numbers"]);
+});
+
+test("where all gates have their numbers they keep them, and the first one is bright from then on", () => {
+  for (const on of [{ numbers: 1 }, { game: "Chase the Gates" }]) {
+    const g = goggles(on);
+    assert.deepEqual([67999, 68000, 90000].map((ms) => numbers(g, GOES, see(ms), shows(ms))), [`${A} ${B}`, `${A}* ${B}`, `${A}* ${B}`], JSON.stringify(on));
+  }
+  const g = goggles({ numbers: 1 });
+  assert.equal(numbers(g, GOES, see(66600), fly(70000, A), see(71400), shows(71400)), `${A} ${B}`, "they stay in the next game");
+});
+
+test("while a track is learned after a game its gates have no numbers", () => {
+  const g = goggles();
+  assert.equal(numbers(g, GOES, see(65000), g.choose("game=Time Attack;learn=1"), ["racing_switched", [1, 0, 0, 0, 65100]], fly(70000, A), see(71400), shows(71400)), "no numbers");
+});
+
+test("the number goes too when the menu begins the next game", () => {
+  const g = goggles();
+  assert.equal(numbers(g, GOES, see(70000), g.opened, menu(1, 71000), g.closed, menu(0, 72000), shows(72000)), "no numbers");
 });

@@ -39,7 +39,7 @@ test("in a chase the gate to be flown and the one after it are told by their pla
   assert.equal(says(63), "[TIME UP][TIME 0.00 bad]|[GATES 0][RECORD 11]");
 });
 
-/** Games one after another, each of so many gates; each next one begins with the first gate, 5 s after the end of the last one or later. When the last one goes, s. */
+/** Games one after another, each of so many gates; each next one begins with the first gate, 3 s after the end of the last one or later. When the last one goes, s. */
 function games(...of: number[]) {
   const cmds: Cmd[] = [];
   let go = 3;

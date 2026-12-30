@@ -30,7 +30,7 @@ With Show gates on, choose a **Game** in the menu, for a race also how many **La
 |---|---|---|---|
 | **Race** | through the first gate | its last lap | through the first gate: the clock runs at once |
 | **Practice** | through the first gate | nothing | the laps go on |
-| **Time Attack** | 3, 2, 1, GO when the menu is closed | 60 seconds | through the first gate, from five seconds after the end: 3, 2, 1, GO |
+| **Time Attack** | 3, 2, 1, GO when the menu is closed | 60 seconds | through the first gate, from three seconds after the end: 3, 2, 1, GO |
 | **Chase the Gates** | 3, 2, 1, GO when the menu is closed | 60 seconds | the same as Time Attack |
 
 When the drone crashes or its picture is lost, the clock of Time Attack and Chase the Gates runs on. A race without a gate for 30 seconds is over; in Practice only that lap is dropped. Then the first gate begins anew.
@@ -45,13 +45,13 @@ The status on the mod's page says how many gates the track has, that it is being
 - Beside the picture you see the lap, its time and the next gate, your last lap, the best one and the best three in a row. In a 16:9 picture they are over its edges.
 - A new best lap is told below them for three seconds.
 - When the next race starts, the races flown to the end stay below the lap, each with its whole time and best lap: the last three beside a 4:3 picture, the last one over a 16:9 picture. They start at race 1 again with another track or number of laps, or after another Game was chosen or Show gates was off.
-- **Gate numbers** shows each gate's place in the track above it, also with Game off. The printed sheets have no numbers: the order you fly them in is what counts.
+- **Gate numbers** shows each gate's place in the track above it, also with Game off. In Time Attack the first gate has its number also with Gate numbers off, from three seconds after the end until the next game begins. The printed sheets have no numbers: the order you fly them in is what counts.
 - A missed gate is told, and is to be flown before the race goes on: go back, or start a new lap at the first gate.
 - **Time Attack**: fly through as many gates of the track as you can, in any order. On the left is the time that is left, on the right your gates and the record.
 - **Chase the Gates** is the same, but only the gate that is told on the left counts, and its number is bright. Below it is the one after it. The goggles choose them by chance, never the same one twice in a row.
 - In both games:
   - A gate flown before the time is up counts, also when it is told only just after.
-  - The time that is left turns amber at 10 seconds and red at 5. When it is up, GAME OVER is told over the picture for a second. The result stays until the next game.
+  - The time that is left turns amber at 10 seconds and red at 5. When it is up, GAME OVER is told over the picture for a second. Three seconds after the end FLY GATE 1 TO RESTART is told for a second: from then on a flight through the first gate begins the next game. The result stays until the next game.
   - Your last three games stay on the left, each with its gates, the best of them in green; over a 16:9 picture only the last one. They start at game 1 again with another game or track, or after Show gates was off.
   - Opening the menu ends a game, and closing it begins the next one. So does any other window of tinkerglass, such as the quick bar of the Analog mod. A game that is not played to the end is not in the list.
   - A new record is told for three seconds and kept, one for each game. They are gone when you learn another track.
@@ -140,6 +140,7 @@ On DJI Goggles 3, except where Goggles N3 is named.
 | The last three races below the lap, the number of gates in the status on the mod's page | host-tested; **validated on hardware**: the races with both drones, the status with analog |
 | Time Attack and Chase the Gates with their countdown and records, playing again through the first gate, the last games on the left, a new best lap being told, LEARNING TRACK and TRACK READY | host-tested; **validated on hardware** with both drones: with each, three games of Time Attack one after the other, and three of Chase the Gates; in Time Attack 17, 20 and 19 gates were counted with analog, 13, 12 and 16 with a DJI O4 Wide, as many as the log says were flown through |
 | The time in amber and red, and GAME OVER | host-tested; **validated on hardware** with a DJI O4 Wide: in a recording of three games of Chase the Gates the time turns amber at 10 seconds and red at 5, and GAME OVER is there for a second |
+| FLY GATE 1 TO RESTART, and the first gate's number after a game of Time Attack | host-tested; not seen on the goggles yet |
 | Learning that begins by itself when a game is chosen and no track is saved | host-tested; **validated on hardware** on DJI Goggles N3 with analog: it began when a game was chosen, and the track of three gates was learned |
 | The gates, their numbers and the words over the picture behind the open tinkerglass menu | host-tested; **validated on hardware** with a DJI O4 Wide: in a recording nothing of them is drawn where the menu is, up to the picture in which the mod sees that it is closed |
 | Only the last race over a 16:9 picture, refusing a picture outside the goggles' memory | host-tested; not seen on the goggles yet |
@@ -170,7 +171,7 @@ TG_TSAN=1 node --test "mods-external/whoopgates/test/fly/{run,follow}/*.test.ts"
 node mods-external/whoopgates/test/camera/range.ts                    # how far each simulated camera reads a marker; takes about a minute
 ```
 
-The host tests reach 99.9 % of the lines in `src/` (3703 of 3705, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
+The host tests reach 99.9 % of the lines in `src/` (3710 of 3712, counted with gcov). [Mull](https://github.com/mull-project/mull) changes the code in small ways to see whether the tests notice.
 
 | Source | What it does |
 |---|---|

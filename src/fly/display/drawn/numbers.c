@@ -31,7 +31,7 @@ void wg_numbers_draw(const wg_flight *f, int64_t ms, const wg_signs *s, const wg
     const double focal = wg_lens_focal(&f->lens);
     for (int i = 0; i < r->n; i++) {
         const int flags = s->finish && !i;
-        if (!flags && !s->numbers) continue;
+        if (!flags && i >= s->numbers) continue;
         wg_pose p;
         wg_gate gate;
         double middle[2], half, at[2], away;
