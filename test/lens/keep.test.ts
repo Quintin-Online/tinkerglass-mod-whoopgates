@@ -74,6 +74,11 @@ test("a line that is no lens is refused, the other one is read all the same, and
   }
 });
 
+test("loading leaves no file open", () => {
+  const [before, said, after] = f.ask(["next_file"], ["load", [W, H], folder(`${DIGITAL} ${NUMBERS}\n`), DIGITAL], ["next_file"]);
+  assert.deepEqual([said[0], after], ["1", before]);
+});
+
 test("a lens that cannot be saved is said to be", { skip: process.getuid?.() === 0 && "root writes anything" }, () => {
   const dir = folder();
   chmodSync(dir, 0o555);

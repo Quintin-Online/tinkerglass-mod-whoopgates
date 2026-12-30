@@ -46,6 +46,7 @@
 #include "fly/follow/track.h"
 #include "lens/calibrate.h"
 #include "lens/fit.h"
+#include "lens/flown.h"
 #include "lens/keep.h"
 #include "log/long_line.h"
 #include "log/log.h"
@@ -1942,6 +1943,15 @@ static void on_lens(void) {
     else { say(&l.fx, 6); printf(" "); say(&how.error, 1); }
 }
 
+/* The number the next file opened gets, the lowest free one (POSIX, dup): the same again when all opened since are closed. */
+static void on_next_file(void) {
+    const int fd = dup(STDIN_FILENO);
+    printf("%d", fd);
+    close(fd);
+}
+
+static void on_lens_flown(void) { printf("%s", wg_lens_flown()); }
+
 /* w, h, lens; the folder, the lens's name */
 static void on_save(void) {
     wg_lens l = lens(num + 2);
@@ -2014,6 +2024,8 @@ static const struct { const char *name; void (*run)(void); } COMMANDS[] = {
     { "lens", on_lens },
     { "drone", on_drone },
     { "preview", on_preview },
+    { "next_file", on_next_file },
+    { "lens_flown", on_lens_flown },
     { "save", on_save },
     { "load", on_load },
 };

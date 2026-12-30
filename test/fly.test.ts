@@ -11,7 +11,7 @@ import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
 import { contentOf, textOf } from "./support/files.ts";
 import { Flight } from "./support/flight.ts";
-import { allOff, Goggles, popupAt, until } from "./support/goggles.ts";
+import { allOff, analogOn, Goggles, popupAt, until } from "./support/goggles.ts";
 import { room } from "./support/room.ts";
 import { buildDisplay, buildProgram, putAr, putBoot, putSchema, putSetting } from "./support/unit.ts";
 
@@ -36,7 +36,7 @@ after(() => rmSync(TMP, { recursive: true, force: true }));
 interface Setup { clock?: number; lens?: string; memory?: Buffer | null; pane?: boolean; env?: Record<string, string>; ui?: number; debug?: boolean; before?: (run: string) => void }
 /** No wait of the program takes long. */
 const NO_WAIT = 1e9;
-const LENS = `${contract.store.lens_digital} 1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`;
+const lensOf = (name: string) => `${name} 1440 1080 ${FOCAL} ${FOCAL} 720 540 0 0\n`, LENS = lensOf(contract.store.lens_digital);
 function fly(o: Setup = {}, args = ["toggle"], from?: Goggles) {
   const root = from?.root ?? mkdtempSync(join(TMP, "goggles-")), data = join(root, "data-dir"), run = join(root, "run-dir"), clock = join(root, "clock");
   if (o.clock !== undefined) writeFileSync(clock, String(o.clock));
@@ -400,6 +400,21 @@ test("without a calibrated lens it says so over the picture, with DJI's AR servi
     assert.equal(await p.g.ended(), 1);
     assert.deepEqual([p.pane, p.state].map(existsSync), [false, false]);
   }
+});
+
+test("while the Analog FPV mod runs the gates are shown with the analog lens, and only with that", async () => {
+  const { lens, lens_analog, lens_digital } = contract.store, p = fly();
+  await until("the gate", () => (green(p.pane)?.[1] ?? 0) > 500);
+  await p.g.off();
+  const stop = await analogOn(p.g.root), again = (has: string) => { rmSync(p.pane, { force: true }); writeFileSync(join(p.g.root, "data-dir", lens), has); return fly({ clock: NO_WAIT }, ["toggle"], p.g); };
+  try {
+    const none = again(lensOf(lens_digital));
+    await none.g.shows("Calibrate the lens first");
+    none.g.press("OK");
+    assert.equal(await none.g.ended(), 1);
+    const its = again(lensOf(lens_analog));
+    await until("the gate", () => (green(its.pane)?.[1] ?? 0) > 500);
+  } finally { await stop(); }
 });
 
 /** The console, or an app it has started, is open. */

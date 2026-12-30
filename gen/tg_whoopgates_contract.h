@@ -67,6 +67,8 @@
 #define TG_PAGE_ANSWERS { "saved", "no card", "full", "failed", "no memory", "wrong" }
 #define TG_PAGE_WAIT_MS 10000
 
+#define TG_ANALOG_LOCK "service.lock"
+
 #define TG_CARD_PATH "/mnt/media_rw/sdcard0"
 #define TG_CARD_FOLDER "DCIM/WhoopGates"
 

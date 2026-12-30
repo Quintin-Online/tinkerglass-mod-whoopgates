@@ -98,6 +98,10 @@
     "$wait_ms": "for the page to connect, and to say which gates",
     "wait_ms": 10000
   },
+  "analog": {
+    "$lock": "in the Analog FPV mod's data folder: locked while its service runs (its view/service.h, SERVICE_LOCK, 740ea16)",
+    "lock": "service.lock"
+  },
   "card": {
     "$path": "where the goggles mount the microSD card",
     "path": "/mnt/media_rw/sdcard0",

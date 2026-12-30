@@ -26,6 +26,7 @@
 #include "fly/run/racing.h"
 #include "fly/run/status.h"
 #include "fly/run/switch.h"
+#include "lens/flown.h"
 #include "lens/keep.h"
 #include "log/log.h"
 #include "screens/shared/notice.h"
@@ -57,7 +58,10 @@ static int fails(const folders *f, const char *why, const char *do_this) {
     return 1;
 }
 
-/* found: as wg_lens_load */
+/* As wg_lens_load, of the drone flown now */
+static int load_lens(const folders *f, double size[2], wg_lens *out) { return wg_lens_load(f->data, wg_lens_flown(), size, out); }
+
+/* found: as load_lens */
 static const char *lens_first(int found) { return found ? "Calibrate the lens again" : "Calibrate the lens first"; }
 
 /* Over the picture too, for who has the goggles on: unless the lens was calibrated since. */
@@ -65,7 +69,7 @@ static void tell_lens(const folders *f) {
     double size[2];
     wg_lens lens;
     if (wg_notice_wait(&stop) < 0) return;
-    const int found = wg_lens_load(f->data, TG_STORE_LENS_DIGITAL, size, &lens);
+    const int found = load_lens(f, size, &lens);
     if (found <= 0) wg_notice_show(lens_first(found), "The gates cannot be shown without it. Open Calibrate lens in the console, then switch Show gates on again.");
 }
 
@@ -117,7 +121,7 @@ static int fit(work *w, const folders *f, const wg_video *v) {
 static int get_ready(const folders *f, work *w, int ar_ours) {
     if (wg_ar_stop(AR_WAIT_MS, ar_ours, &stop) < 0 && !stop) return fails(f, "The overlay cannot be shown", "DJI's AR service does not stop. See the log");
     w->cost.debug = wg_setting("debug");
-    const int found = wg_lens_load(f->data, TG_STORE_LENS_DIGITAL, w->lens_size, &w->lens);
+    const int found = load_lens(f, w->lens_size, &w->lens);
     w->no_lens = found <= 0;
     if (w->no_lens) return fails(f, lens_first(found), "Open Calibrate lens");
     w->panel = wg_panel_open();

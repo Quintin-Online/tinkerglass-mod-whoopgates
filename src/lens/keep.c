@@ -4,24 +4,31 @@
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "tg_whoopgates_contract.h"
 #include "tgc.h"
 
-#define LINE 256                /* a name and eight numbers of 24 characters at most, %.17g */
+#define NUMBERS 8               /* the picture's width and height, and the lens */
+#define LINE 256                /* a name and the numbers, of 24 characters at most, %.17g */
 
 static const char *const NAMES[] = { TG_STORE_LENS_DIGITAL, TG_STORE_LENS_ANALOG };
 enum { NAMES_N = sizeof NAMES / sizeof *NAMES };
 
 /* What follows the name. 1, or -1 when it is no lens. */
 static int read_lens(const char *text, double size[2], wg_lens *out) {
-    wg_lens l;
-    char more[2];               /* something after them */
-    const int n = sscanf(text, "%lf %lf %lf %lf %lf %lf %lf %lf %1s", &size[0], &size[1], &l.fx, &l.fy, &l.cx, &l.cy, &l.k1, &l.k2, more);
-    if (n != 8 || !(size[0] > 0 && size[1] > 0 && l.fx > 0 && l.fy > 0) ||
-        !isfinite(size[0] + size[1] + l.fx + l.fy + l.cx + l.cy + l.k1 + l.k2)) return -1;
-    *out = l;
+    double v[NUMBERS];
+    for (int i = 0; i < NUMBERS; i++) {
+        char *end;
+        v[i] = strtod(text, &end);
+        if (end == text || !isfinite(v[i])) return -1;
+        text = end;
+    }
+    if (strcmp(text, "\n") != 0 || !(v[0] > 0 && v[1] > 0 && v[2] > 0 && v[3] > 0)) return -1;
+    size[0] = v[0];
+    size[1] = v[1];
+    *out = (wg_lens){ v[2], v[3], v[4], v[5], v[6], v[7] };
     return 1;
 }
 
@@ -34,7 +41,7 @@ int wg_lens_load(const char *folder, const char *name, double size[2], wg_lens *
     while (!found && fgets(line, sizeof line, f))
         if (!strncmp(line, name, n) && line[n] == ' ') found = read_lens(line + n, size, out);
     if (ferror(f)) found = -1;
-    fclose(f);
+    (void)fclose(f);            /* only read */
     return found;
 }
 

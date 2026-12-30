@@ -1,6 +1,6 @@
 // calibrate.c: the program behind Calibrate lens: the page seen all over the picture, and the lens saved.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import device from "../../../contract/device.json" with { type: "json" };
@@ -10,7 +10,7 @@ import contract from "../contract.json" with { type: "json" };
 import { putVideo } from "./support/display.ts";
 import { textOf } from "./support/files.ts";
 import { Flight, type Lens, near, pagePose, ROUND } from "./support/flight.ts";
-import { allOff, Goggles, until } from "./support/goggles.ts";
+import { allOff, analogOn, Goggles, until } from "./support/goggles.ts";
 import { buildProgram } from "./support/unit.ts";
 
 const { after, afterEach, before, test } = linuxC;
@@ -68,6 +68,16 @@ test("the page moved over the picture gives the lens, it says that it is done an
   assert.deepEqual(g.asked(), ["core.settings\n"]);
 });
 
+test("while the Analog FPV mod runs it is the analog lens that is saved, and the digital one stays", async () => {
+  const { g, lens } = calibrate(), { lens_digital, lens_analog } = contract.store, digital = `${lens_digital} 1440 1080 860 850 730 530 0 0`;
+  writeFileSync(lens, `${digital}\n`);
+  const stop = await analogOn(g.root);
+  try { await hold(g, pages, "Calibration is done"); } finally { await stop(); }
+  const [first, second, ...more] = readFileSync(lens, "utf8").split("\n"), [name, ...numbers] = second.split(" ");
+  assert.deepEqual([first, name, more], [digital, lens_analog, [""]]);
+  near(numbers.map(Number).slice(2, 6), LENS.slice(0, 4), 12);
+});
+
 test("it says which way the nose goes: a page seen at the top left has to come right or down", async () => {
   const { g } = calibrate();
   await says(g, "Turn the nose");
@@ -80,6 +90,14 @@ test("BACK goes back to the console without saving", async () => {
   g.press("BACK");
   assert.equal(await g.ended(), 0);
   assert.ok(!existsSync(lens));
+  assert.deepEqual(g.asked(), ["core.settings\n"]);
+});
+
+test("BACK on the message that it is done goes back to the console too", async () => {
+  const { g } = calibrate();
+  await hold(g, pages, "Calibration is done");
+  g.press("BACK");
+  assert.equal(await g.ended(), 0);
   assert.deepEqual(g.asked(), ["core.settings\n"]);
 });
 

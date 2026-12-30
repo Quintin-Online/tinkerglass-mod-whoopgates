@@ -1,5 +1,6 @@
 // The program on a fake goggles tree, driven button by button as the platform's tg ui does (docs/dev.md, Driving the UI).
 import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -46,6 +47,16 @@ export class Goggles {
   asked(): string[] { return readdirSync(this.menu).map((f) => readFileSync(join(this.menu, f), "utf8")); }
   stop(signal: NodeJS.Signals = "SIGTERM") { this.child.kill(signal); }
   async off() { this.child.kill("SIGKILL"); await this.ended(); }
+}
+
+/** The Analog FPV mod's service runs on the goggles below root: its lock is held; with -s only its menu looks whether it does, and shares it. Returns what stops it. */
+export async function analogOn(root: string, how: "-x" | "-s" = "-x"): Promise<() => Promise<void>> {
+  const lock = join(root, device.paths.analog_dir, contract.analog.lock);
+  mkdirSync(dirname(lock), { recursive: true });
+  const service = spawn("flock", [how, lock, "sh", "-c", "echo held; exec cat"], { stdio: ["pipe", "pipe", "inherit"] });
+  const over = once(service, "close");
+  await Promise.race([once(service.stdout, "data"), over.then(() => { throw new Error("the lock is not held"); })]);
+  return async () => { service.stdin.end(); await over; };
 }
 
 /** What is where the goggles below root mount the microSD card. */
