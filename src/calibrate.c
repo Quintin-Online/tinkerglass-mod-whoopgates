@@ -110,6 +110,15 @@ static int pictures(tg_ui *ui, eye *e, wg_calibration *c, wg_lens *lens) {
     }
 }
 
+/* As the lens of the drone flown now. Whether it is saved */
+static int save(const char *data, const wg_calibration *c, const wg_lens *lens) {
+    const char *const which = wg_lens_flown();
+    const int saved = wg_lens_save(data, which, c->w, c->h, lens) == 0;
+    if (saved) wg_log_info("the %s lens is saved", which);
+    else wg_log_error_why("the %s lens cannot be saved", which);
+    return saved;
+}
+
 /* 0, or -1 when it fails. back: whether the user goes back to the console. */
 static int run(tg_ui *ui, eye *e, const char *data, int *back) {
     static wg_calibration c;
@@ -120,7 +129,7 @@ static int run(tg_ui *ui, eye *e, const char *data, int *back) {
         if (done == -1) return -1;
         if (done == 0 || done == -3) return 0;
         if (done == 1) {
-            int saved = wg_lens_save(data, wg_lens_flown(), c.w, c.h, &lens) == 0;
+            const int saved = save(data, &c, &lens);
             *back = tg_ui_detail(ui, saved ? "Calibration is done" : "The lens could not be saved", saved ? "The lens is saved. You can fly the gates now.\n\nPress OK to go back to tinkerglass, put up the AprilTags and switch Show gates on. If it is on already, switch it off and on again." : "Is the storage full? Open Calibrate lens and try again.", saved ? 0 : 2) >= 0;
             return saved ? 0 : -1;
         }

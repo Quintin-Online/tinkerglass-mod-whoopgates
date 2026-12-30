@@ -61,6 +61,7 @@ test("the page moved over the picture gives the lens, it says that it is done an
   await g.shows("Press OK to go back to tinkerglass");
   const [name, ...numbers] = readFileSync(lens, "utf8").trim().split(" "), [w, h, ...got] = numbers.map(Number);
   assert.deepEqual([name, w, h], [contract.store.lens_digital, W, H]);
+  assert.match(log(g).join("\n"), / I whoopgates\[\d+\] the digital lens is saved$/m);
   near(got.slice(0, 4), LENS.slice(0, 4), 12);
   assert.deepEqual(g.asked(), []);
   g.press("OK");
@@ -75,6 +76,7 @@ test("while the Analog FPV mod runs it is the analog lens that is saved, and the
   try { await hold(g, pages, "Calibration is done"); } finally { await stop(); }
   const [first, second, ...more] = readFileSync(lens, "utf8").split("\n"), [name, ...numbers] = second.split(" ");
   assert.deepEqual([first, name, more], [digital, lens_analog, [""]]);
+  assert.match(log(g).join("\n"), / I whoopgates\[\d+\] the analog lens is saved$/m);
   near(numbers.map(Number).slice(2, 6), LENS.slice(0, 4), 12);
 });
 
@@ -182,6 +184,7 @@ test("a lens that cannot be saved is said to be", { skip: process.getuid?.() ===
   const { g, data } = calibrate();
   chmodSync(data, 0o555);
   try { await hold(g, pages, "The lens could not be saved"); } finally { chmodSync(data, 0o755); }
+  assert.match(log(g).join("\n"), / E whoopgates\[\d+\] the digital lens cannot be saved: Permission denied$/m);
   g.press("OK");
   assert.equal(await g.ended(), 1);
   assert.deepEqual(g.asked(), ["core.settings\n"]);

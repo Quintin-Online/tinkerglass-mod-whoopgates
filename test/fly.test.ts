@@ -235,6 +235,7 @@ test("without memory for the race the gates are not shown, and Home says why", a
   const without = async (n: number) => {
     const p = fly({ env: { FAULT_ALLOC: n + "+" }, before: (run) => putVideo(dirname(run), { on: false }) });
     assert.equal(await p.g.ended(), 1, `without the ${n}th`);
+    assert.doesNotMatch(p.log(), /the gates are shown with/);
     return p.status().includes("Not enough memory") || without(n + 1);
   };
   assert.ok(await without(1));
@@ -414,6 +415,8 @@ test("while the Analog FPV mod runs the gates are shown with the analog lens, an
   const { lens, lens_analog, lens_digital } = contract.store, p = fly();
   await until("the gate", () => (green(p.pane)?.[1] ?? 0) > 500);
   await p.g.off();
+  const used = () => [...p.log().matchAll(/ I whoopgates\[\d+\] the gates are shown with the (.*) lens\n/g)].map((m) => m[1]);
+  assert.deepEqual(used(), ["digital"]);
   const stop = await analogOn(p.g.root), again = (has: string) => { rmSync(p.pane, { force: true }); writeFileSync(join(p.g.root, "data-dir", lens), has); return fly({ clock: NO_WAIT }, ["toggle"], p.g); };
   try {
     const none = again(lensOf(lens_digital));
@@ -422,6 +425,7 @@ test("while the Analog FPV mod runs the gates are shown with the analog lens, an
     assert.equal(await none.g.ended(), 1);
     const its = again(lensOf(lens_analog));
     await until("the gate", () => (green(its.pane)?.[1] ?? 0) > 500);
+    assert.deepEqual(used(), ["digital", "analog"], "and none while there was no lens");
   } finally { await stop(); }
 });
 
